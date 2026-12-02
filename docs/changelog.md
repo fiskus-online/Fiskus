@@ -13,6 +13,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Potvrdenie o zdaniteľných príjmoch.** Na obrazovke Ročné zúčtovanie
+  sa dá vytlačiť potvrdenie podľa § 39 ods. 5 zákona o dani z príjmov
+  (vzor POT395v26) pre jedného alebo všetkých zamestnancov: príjmy,
+  poistné, preddavky, nezdaniteľná časť, mesiace a deti s daňovým bonusom.
 - **Mzdy za rok 2027.** Zákonné hodnoty na rok 2027: minimálna mzda 972 €
   (hodinová 5,586 €), maximálny vymeriavací základ 17 820 €, nezdaniteľná
   časť 6 199,62 € ročne (516,64 € mesačne), pásma dane 19/25/30/35 % od
