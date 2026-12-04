@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, contractLabel, dec4, employeeFromForm, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
+  activeIn, contractLabel, dec4, employeeFromForm, filterLeaves, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
 } from './payroll.js'
 
@@ -164,5 +164,40 @@ describe('potvrdenie o príjmoch', () => {
   })
   it('riadky potvrdenia majú kódy zo servera', () => {
     expect(certificateLines.map(([c]) => c)).toEqual(['01', '01a', '02', '02a', '02b', '03', '04', '11'])
+  })
+})
+
+describe('dovolenky', () => {
+  const list = [
+    { employee: { id: 1, firstName: 'Jana', lastName: 'Stála', position: 'účtovníčka' } },
+    { employee: { id: 2, firstName: 'Peter', lastName: 'Nový', position: 'technik' } },
+  ]
+  it.each([
+    ['', 2],
+    ['stala', 1],
+    ['uctovnicka jana', 1],
+    ['technik jana', 0],
+  ])('hľadanie „%s“', (q, n) => expect(filterLeaves(list, q)).toHaveLength(n))
+  it.each([
+    ['12.50', '12,5'],
+    ['20.00', '20'],
+    ['0.00', '0'],
+    ['-1.50', '-1,5'],
+  ])('dni %s', (v, out) => expect(leaveDays(v)).toBe(out))
+  it.each([
+    [4, '4 týždne'],
+    [5, '5 týždňov'],
+    [1, '1 týždeň'],
+  ])('výmera %i', (n, out) => expect(weeksLabel(n)).toBe(out))
+  it('druh nároku a formulár prenosu', () => {
+    expect(leaveKindLabel('pomerna')).toBe('pomerná časť')
+    expect(leaveToForm({ carrySet: true, carry: '2.50', note: 'x' })).toEqual({ carrySet: true, carry: '2,5', note: 'x' })
+    expect(leaveFromForm({ carrySet: true, carry: '2,5', note: 'x' })).toEqual({ carrySet: true, carry: '2.5', note: 'x' })
+    expect(leaveFromForm({ carrySet: false, carry: '7', note: '' })).toEqual({ carrySet: false, carry: '0', note: '' })
+  })
+  it('výmera dovolenky len pri pracovnom pomere', () => {
+    expect(employeeFromForm({ contract: 'tpp', leaveWeeks: 6, childCare: true, children: [] })).toMatchObject({ leaveWeeks: 6, childCare: true })
+    expect(employeeFromForm({ contract: 'tpp', leaveWeeks: null, children: [] })).toMatchObject({ leaveWeeks: 0, childCare: false })
+    expect(employeeFromForm({ contract: 'dovp', leaveWeeks: 6, childCare: true, children: [] })).toMatchObject({ leaveWeeks: 0, childCare: false })
   })
 })

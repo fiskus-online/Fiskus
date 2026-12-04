@@ -75,7 +75,7 @@ export function newEmployee(today = new Date()) {
 
 /** Zamestnanec z API → formulár (sumy s desatinnou čiarkou). */
 export function employeeToForm(e) {
-  return { ...e, wage: amt(e.wage), hours: amt(e.hours), children: (e.children ?? []).map((c) => ({ ...c, months: [...(c.months ?? Array(12).fill(false))] })) }
+  return { ...e, wage: amt(e.wage), hours: amt(e.hours), leaveWeeks: e.leaveWeeks || null, children: (e.children ?? []).map((c) => ({ ...c, months: [...(c.months ?? Array(12).fill(false))] })) }
 }
 
 /** Formulár → API. */
@@ -86,6 +86,8 @@ export function employeeFromForm(f) {
     hours: num(f.hours),
     regular: f.contract === 'tpp' ? true : !!f.regular,
     oop: oopAllowed(f) ? !!f.oop : false,
+    childCare: f.contract === 'tpp' ? !!f.childCare : false,
+    leaveWeeks: f.contract === 'tpp' ? Number(f.leaveWeeks) || 0 : 0,
     children: f.bonus ? f.children : [],
   }
 }
@@ -165,6 +167,34 @@ export function filterSettlements(list = [], { search = '', requested = false } 
   const terms = searchTerms(search)
   return list.filter((r) => (!requested || r.request?.requested) && matches(terms, [employeeName(r.employee), r.employee.position]))
 }
+
+/** Dovolenky: hľadanie podľa mena a funkcie. */
+export function filterLeaves(list = [], search = '') {
+  const terms = searchTerms(search)
+  return list.filter((r) => matches(terms, [employeeName(r.employee), r.employee.position]))
+}
+
+const leaveKinds = { rok: 'za kalendárny rok', pomerna: 'pomerná časť', odprac: 'za odpracované dni', bez: 'bez nároku' }
+/** Druh nároku na dovolenku. */
+export const leaveKindLabel = (k) => leaveKinds[k] ?? k
+
+/** Dni dovolenky zo servera (0,5 dňa): „12,5“, nula prázdna. */
+export function leaveDays(v) {
+  const n = Number(v)
+  if (!n) return '0'
+  return String(Math.round(n * 100) / 100).replace('.', ',')
+}
+
+/** „4 týždne“, „5 týždňov“. */
+export function weeksLabel(n) {
+  if (n === 1) return '1 týždeň'
+  if (n >= 2 && n <= 4) return `${n} týždne`
+  return `${n} týždňov`
+}
+
+/** Ručný prenos a poznámka → formulár a späť. */
+export const leaveToForm = (s = {}) => ({ carrySet: !!s.carrySet, carry: s.carrySet ? leaveDays(s.carry) : '', note: s.note ?? '' })
+export const leaveFromForm = (f) => ({ carrySet: !!f.carrySet, carry: f.carrySet ? num(f.carry) : '0', note: f.note ?? '' })
 
 /** Text výsledku ročného zúčtovania (suma zo servera: + zrazí, − vráti). */
 export function settlementOutcome(result) {

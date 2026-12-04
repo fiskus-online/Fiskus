@@ -13,6 +13,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Dovolenky.** Nová obrazovka Mzdy → Dovolenky: nárok za rok (4 alebo
+  5 týždňov podľa veku a starostlivosti o dieťa, pomerná časť pri časti
+  roka), prenos nevyčerpanej dovolenky z minulého roka, čerpanie z hodín
+  dovolenky vo mzdách a zostatok; s hľadaním a exportom.
 - **Dovolenka a PN vo mzdách.** Pri zamestnancovi stačí zadať hodiny
   dovolenky a dni PN: náhradu mzdy vypočíta Fiškus z priemerného zárobku
   predchádzajúceho štvrťroka a náhradu príjmu za 1. – 14. deň PN
