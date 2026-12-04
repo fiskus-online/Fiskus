@@ -76,6 +76,16 @@ func TestPayrollAPI(t *testing.T) {
 		t.Fatalf("DDS: %+v", rz.List[0].Rows)
 	}
 	e.do("GET", base+"/payroll-settlement/2019", nil, 422, nil)
+	// dovolenky
+	var lv struct {
+		List []struct {
+			Entitled string `json:"entitled"`
+			Carry    string `json:"carry"`
+		} `json:"list"`
+	}
+	e.do("GET", base+"/payroll-leave/2026", nil, 200, &lv)
+	e.do("PUT", base+"/payroll-leave/2026/1", `{"carrySet":true,"carry":"500"}`, 422, nil)
+	e.do("PUT", base+"/payroll-leave/2026/x", `{}`, 400, nil)
 	// zaúčtovanie miezd: iba v podvojnom účtovníctve
 	e.do("GET", base+"/payroll/2026/3/posting", nil, 422, nil)
 	e.do("PUT", base, `{"name":"Test s.r.o.","bookkeeping":"double"}`, 200, nil)

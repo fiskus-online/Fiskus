@@ -5,6 +5,7 @@ import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
+import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
@@ -163,6 +164,12 @@ function remove(e) {
           <InputText v-model="form.wage" size="small" inputmode="decimal" class="num" placeholder="0,00" />
         </FormField>
         <FormField label="Týždenný úväzok (hod)" :error="errors.hours"><InputText v-model="form.hours" size="small" inputmode="decimal" class="num" /></FormField>
+        <template v-if="form.contract === 'tpp'">
+          <FormField label="Výmera dovolenky (týždne)" :error="errors.leaveWeeks" hint="prázdne = podľa zákona (4, od 33 rokov 5)">
+            <InputNumber v-model="form.leaveWeeks" :min="4" :max="10" size="small" fluid input-class="num" />
+          </FormField>
+          <FormField label="Trvalo sa stará o dieťa" :span="2" hint="5 týždňov dovolenky aj pred 33. rokom"><ToggleSwitch v-model="form.childCare" /></FormField>
+        </template>
         <FormField v-if="agreement && form.contract !== 'dobps'" label="Pravidelný mesačný príjem" :span="2" hint="dohoda na pravidelnú mesačnú odmenu — poistenie ako pri pracovnom pomere">
           <ToggleSwitch v-model="form.regular" />
         </FormField>
