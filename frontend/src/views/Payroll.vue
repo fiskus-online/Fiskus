@@ -8,6 +8,7 @@ import { useToast } from 'primevue/usetoast'
 import { useConfirm } from 'primevue/useconfirm'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
+import DatePicker from 'primevue/datepicker'
 import Drawer from 'primevue/drawer'
 import InputText from 'primevue/inputtext'
 import FormField from '../components/FormField.vue'
@@ -18,7 +19,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatMoney } from '../lib/format.js'
 import { payrollColumns } from '../lib/columns.js'
-import { contractShort, employeeName, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
+import { contractShort, dec4, employeeName, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -77,7 +78,7 @@ async function saveInput() {
   } catch (e) {
     const idx = rows.value.findIndex((r) => r.employee.id === openId.value)
     const all = e instanceof ApiError ? e.fieldMap() : {}
-    errors.value = Object.fromEntries(Object.entries(all).filter(([k]) => k.startsWith(`inputs.${idx}.`)).map(([k, v]) => [k.split('.').pop(), v]))
+    errors.value = Object.fromEntries(Object.entries(all).filter(([k]) => k.startsWith(`inputs.${idx}.`)).map(([k, v]) => [k.slice(`inputs.${idx}.`.length), v]))
     if (!Object.keys(errors.value).length) toast.add({ severity: 'error', summary: 'Neuložené', detail: e.message, life: 6000 })
   } finally {
     busy.value = false
@@ -243,8 +244,21 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <FormField v-if="row.employee.hourly" label="Odpracované hodiny" :error="errors.hours"><InputText v-model="form.hours" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Základná mzda" :error="errors.base" hint="prázdne = podľa zmluvy"><InputText v-model="form.base" size="small" inputmode="decimal" class="num" :placeholder="formatAmount(row.result.baseWage)" :disabled="!editable" /></FormField>
           <FormField label="Odmeny a príplatky" :error="errors.extra"><InputText v-model="form.extra" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
-          <FormField label="Náhrada mzdy" :error="errors.leave" hint="dovolenka, sviatok"><InputText v-model="form.leave" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
-          <FormField label="Náhrada pri PN" :error="errors.sickPay" hint="bez odvodov, zdaňuje sa"><InputText v-model="form.sickPay" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
+          <FormField label="Dovolenka (hod.)" :error="errors.leaveHours" :hint="row.employee.hourly ? 'aj sviatok; náhrada z priemerného zárobku' : 'náhrada z priemerného zárobku'"><InputText v-model="form.leaveHours" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
+          <FormField label="Priemerný zárobok (€/h)" :error="errors.avgHourly" hint="prázdne = vypočíta Fiškus"><InputText v-model="form.avgHourly" size="small" inputmode="decimal" class="num" :placeholder="Number(row.result.avgHourly) ? dec4(row.result.avgHourly) : ''" :disabled="!editable" /></FormField>
+          <FormField label="Iná náhrada mzdy" :error="errors.leave" hint="suma, napr. prekážky v práci"><InputText v-model="form.leave" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
+          <fieldset class="sick" :disabled="!editable">
+            <legend>Dočasná pracovná neschopnosť</legend>
+            <div v-for="(s, i) in form.sick" :key="i" class="sick-row">
+              <FormField :label="i ? '' : 'Prvý deň PN'" :error="errors[`sick.${i}.start`]"><DatePicker v-model="s.start" date-format="d. m. yy" size="small" fluid :aria-label="`Prvý deň PN ${i + 1}`" /></FormField>
+              <FormField :label="i ? '' : 'Posledný deň'" :error="errors[`sick.${i}.end`]"><DatePicker v-model="s.end" date-format="d. m. yy" size="small" fluid placeholder="trvá" :aria-label="`Posledný deň PN ${i + 1}`" /></FormField>
+              <Button v-if="editable" icon="pi pi-times" text rounded size="small" severity="secondary" :aria-label="`Odstrániť PN ${i + 1}`" @click="form.sick.splice(i, 1)" />
+            </div>
+            <Button v-if="editable" label="Pridať PN" icon="pi pi-plus" text size="small" @click="form.sick.push({ start: null, end: null })" />
+            <p class="hint">Prvý deň aj vtedy, ak PN začala v minulom mesiaci. Náhradu za 1. – 14. deň vypočíta Fiškus z denného vymeriavacieho základu.</p>
+          </fieldset>
+          <FormField v-if="form.sick.length" label="DVZ (€/deň)" :error="errors.dvz" hint="prázdne = vypočíta Fiškus"><InputText v-model="form.dvz" size="small" inputmode="decimal" class="num" :placeholder="Number(row.result.dvz) ? dec4(row.result.dvz) : ''" :disabled="!editable" /></FormField>
+          <FormField label="Iná náhrada pri PN" :error="errors.sickPay" hint="suma navyše; bez odvodov"><InputText v-model="form.sickPay" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Zrážky" :error="errors.deduction" hint="z čistej mzdy"><InputText v-model="form.deduction" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Poznámka" :span="2"><InputText v-model="form.note" size="small" :disabled="!editable" /></FormField>
           <div v-if="editable" class="actions"><Button type="submit" label="Prepočítať" icon="pi pi-refresh" size="small" :loading="busy" /></div>
@@ -258,7 +272,7 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <tbody>
             <tr><td>Základná mzda</td><td class="num">{{ formatAmount(row.result.baseWage) }}</td></tr>
             <tr v-if="Number(row.input.extra)"><td>Odmeny a príplatky</td><td class="num">{{ formatAmount(row.input.extra) }}</td></tr>
-            <tr v-if="Number(row.input.leave)"><td>Náhrada mzdy</td><td class="num">{{ formatAmount(row.input.leave) }}</td></tr>
+            <tr v-if="Number(row.result.leave ?? row.input.leave)"><td>Náhrada mzdy</td><td class="num">{{ formatAmount(row.result.leave ?? row.input.leave) }}</td></tr>
             <tr class="sum"><td>Hrubá mzda</td><td class="num">{{ formatAmount(row.result.gross) }}</td></tr>
             <tr v-if="Number(row.result.sickPay)"><td>Náhrada príjmu pri PN</td><td class="num">{{ formatAmount(row.result.sickPay) }}</td></tr>
             <tr class="hd"><td colspan="2">Poistné zamestnanca</td></tr>
@@ -440,6 +454,30 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
 .in-form {
   grid-template-columns: 1fr 1fr;
   margin-bottom: 12px;
+}
+.sick {
+  grid-column: 1 / -1;
+  margin: 2px 0;
+  padding: 6px 8px 4px;
+  border: 1px solid var(--rule);
+  min-width: 0;
+}
+.sick legend {
+  padding: 0 4px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.sick-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 4px;
+}
+.sick .hint {
+  margin: 2px 0 0;
+  font-size: var(--fs-xs, 0.75rem);
+  color: var(--ink-faint);
 }
 .actions {
   grid-column: 1 / -1;

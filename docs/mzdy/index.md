@@ -39,8 +39,8 @@ V časti **Mzdy → Zamestnanci** zadáte pri každom:
 
 V časti **Mzdy** je výplatná listina mesiaca. Kliknutím na zamestnanca
 zadáte mesačné údaje — odpracované hodiny, inú základnú mzdu (časť
-mesiaca), odmeny, náhradu mzdy za dovolenku alebo sviatok, náhradu príjmu
-pri PN a zrážky — a uvidíte celú výplatnú pásku.
+mesiaca), odmeny, hodiny dovolenky, dočasnú pracovnú neschopnosť, iné
+náhrady a zrážky — a uvidíte celú výplatnú pásku.
 
 ![Výplatná listina za mesiac s odvodmi a daňou](../obrazky/mzdy.webp)
 *Výplatná listina za mesiac s odvodmi a daňou*
@@ -55,6 +55,44 @@ na hárok A4.
 zamestnanca sa uzavretý mesiac neprepočíta. Otvoriť ho môžete s uvedením
 dôvodu (zapíše sa do auditu). Zamestnanca s uzavretou mzdou nezmažete,
 zadáte mu koniec pracovného vzťahu.
+
+## Dovolenka a PN
+
+**Dovolenka (hod.)** — Fiškus vypočíta náhradu mzdy ako hodiny ×
+priemerný hodinový zárobok (§ 116 a § 134 Zákonníka práce). Pri hodinovej
+mzde sem patria aj hodiny sviatku, ktorý pripadol na pracovný deň.
+
+Priemerný zárobok sa počíta z uzavretých miezd predchádzajúceho
+kalendárneho štvrťroka: základná mzda, odmeny a príplatky delené
+odpracovanými hodinami. Pri mesačnej mzde sú odpracované hodiny fond
+pracovného času (pracovné dni × týždenný čas / 5, bez sviatkov) bez
+dovolenky a PN. Ak v štvrťroku nie je uzavretá mzda, použije sa
+pravdepodobný zárobok: hodinová sadzba alebo mesačná mzda / (týždenný
+čas × 52 / 12). Iný priemer (napr. pri odmenách za dlhšie obdobie)
+zadáte ručne.
+
+**Dočasná pracovná neschopnosť** — zadáte prvý a posledný deň PN; ak trvá
+ďalej, posledný deň necháte prázdny. Ak PN začala v minulom mesiaci,
+zadajte jej skutočný prvý deň. Náhradu príjmu platí zamestnávateľ za
+kalendárne dni: 1. až 3. deň 25 % a 4. až 14. deň 55 % denného
+vymeriavacieho základu (zákon č. 462/2003 Z. z.); od 15. dňa vypláca
+nemocenské Sociálna poisťovňa. Náhrada sa zaokrúhľuje na centy nahor.
+Patrí iba nemocensky poistenému zamestnancovi — nie dohodárovi
+s nepravidelným príjmom ani pri DoBPŠ.
+
+Denný vymeriavací základ je úhrn vymeriavacích základov na nemocenské
+poistenie z uzavretých miezd predchádzajúceho kalendárneho roka delený
+počtom jeho dní bez dní PN, zaokrúhlený na štyri desatinné miesta nadol,
+najviac do maximálneho DVZ (2 × priemerná mzda spred dvoch rokov × 12 /
+365). Ak pracovný pomer vznikol neskôr, rozhodujúce obdobie je od jeho
+začiatku do konca mesiaca pred PN; pri poistení kratšom ako 90 dní sa DVZ
+určí zo mzdy podľa zmluvy v mesiaci vzniku PN. Ak Fiškus nemá mzdy za
+celé rozhodujúce obdobie (napr. ste ho začali používať v priebehu roka),
+upozorní na chýbajúce mesiace — DVZ potom zadajte ručne.
+
+Pri mesačnej mzde Fiškus zníži základnú mzdu pomerne za hodiny dovolenky
+a pracovné dni PN; ak základnú mzdu zadáte ručne, nekráti ju. Výpočet
+priemeru, DVZ aj krátenia vidíte v poznámkach na výplatnej páske.
 
 ## Ako Fiškus počíta
 

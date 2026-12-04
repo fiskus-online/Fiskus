@@ -63,7 +63,7 @@ const print = () => window.print()
             <tr v-if="r.employee.hourly"><td>Odpracované hodiny</td><td>{{ formatAmount(r.input.hours) }}</td></tr>
             <tr><td>Základná mzda</td><td>{{ formatAmount(r.result.baseWage) }}</td></tr>
             <tr v-if="nz(r.input.extra)"><td>Odmeny a príplatky</td><td>{{ formatAmount(r.input.extra) }}</td></tr>
-            <tr v-if="nz(r.input.leave)"><td>Náhrada mzdy</td><td>{{ formatAmount(r.input.leave) }}</td></tr>
+            <tr v-if="nz(r.result.leave ?? r.input.leave)"><td>Náhrada mzdy</td><td>{{ formatAmount(r.result.leave ?? r.input.leave) }}</td></tr>
             <tr class="sum"><td>Hrubá mzda</td><td>{{ formatAmount(r.result.gross) }}</td></tr>
             <tr v-if="nz(r.result.sickPay)"><td>Náhrada príjmu pri PN</td><td>{{ formatAmount(r.result.sickPay) }}</td></tr>
             <tr v-for="f in r.result.social.filter((x) => nz(x.employee))" :key="f.fund"><td class="in">{{ f.name }} poistenie</td><td>−{{ formatAmount(f.employee) }}</td></tr>
