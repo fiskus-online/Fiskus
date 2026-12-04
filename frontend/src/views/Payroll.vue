@@ -11,6 +11,7 @@ import Dialog from 'primevue/dialog'
 import DatePicker from 'primevue/datepicker'
 import Drawer from 'primevue/drawer'
 import InputText from 'primevue/inputtext'
+import Menu from 'primevue/menu'
 import FormField from '../components/FormField.vue'
 import ExportButton from '../components/ExportButton.vue'
 import PayrollPayDialog from '../components/PayrollPayDialog.vue'
@@ -19,7 +20,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatMoney } from '../lib/format.js'
 import { payrollColumns } from '../lib/columns.js'
-import { contractShort, dec4, employeeName, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
+import { contractShort, dec4, employeeName, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -136,6 +137,31 @@ async function downloadMVPP() {
   }
 }
 
+// mesačné výkazy preddavkov pre zdravotné poisťovne (dávka 514)
+const zpMenu = ref(null)
+const zpBusy = ref(false)
+const zpItems = computed(() =>
+  healthInsurersOf(rows.value).map((code) => ({
+    label: insurerLabel(code),
+    items: [
+      { label: 'Výkaz preddavkov', icon: 'pi pi-file-export', command: () => downloadZP(code, 'N') },
+      { label: 'Opravný výkaz', icon: 'pi pi-replay', command: () => downloadZP(code, 'O') },
+    ],
+  })),
+)
+async function downloadZP(code, kind) {
+  zpBusy.value = true
+  try {
+    const { blob, name } = await api.payrollHealthReport(session.companyId, year.value, month.value, code, kind)
+    saveBlob(blob, name)
+    toast.add({ severity: 'success', summary: 'Výkaz stiahnutý', detail: `${name} nahrajte v elektronickej pobočke ${insurerLabel(code)}.`, life: 8000 })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Výkaz sa nedá zostaviť', detail: e.message, life: 10000 })
+  } finally {
+    zpBusy.value = false
+  }
+}
+
 async function loadPosting() {
   posting.value = null
   if (!double.value || !view.value?.closed) return
@@ -177,6 +203,11 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
       <div class="spacer" />
       <ExportButton v-if="rows.length" :name="`Mzdy ${periodLabel(year, month)}`" :columns="payrollColumns" :rows="rows" />
       <Button v-if="view?.closed && rows.length && year >= 2026" label="Výkaz SP (XML)" icon="pi pi-file-export" severity="secondary" size="small" outlined :loading="mvppBusy" @click="downloadMVPP" />
+      <template v-if="view?.closed && rows.length">
+        <Button label="Výkazy ZP" icon="pi pi-angle-down" icon-pos="right" severity="secondary" size="small" outlined :loading="zpBusy"
+          aria-haspopup="true" aria-controls="zp-menu" @click="(e) => zpMenu.toggle(e)" />
+        <Menu id="zp-menu" ref="zpMenu" :model="zpItems" popup />
+      </template>
       <Button v-if="view?.closed && rows.length && canWrite" label="Príkaz na úhradu…" icon="pi pi-send" severity="secondary" size="small" outlined @click="payOpen = true" />
       <Button v-if="rows.length" label="Výplatné pásky" icon="pi pi-print" severity="secondary" size="small" outlined
         @click="router.push({ path: '/mzdy/tlac', query: { rok: year, mesiac: month } })" />

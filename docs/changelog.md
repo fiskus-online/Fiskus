@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Výkazy zdravotných poisťovní.** Pri uzavretom mesiaci miezd stiahnete
+  mesačný výkaz preddavkov (dávka 514) pre Dôveru, VšZP aj Union —
+  nový alebo opravný — a nahráte ho v elektronickej pobočke poisťovne.
 - **Dovolenka a PN vo mzdách.** Pri zamestnancovi stačí zadať hodiny
   dovolenky a dni PN: náhradu mzdy vypočíta Fiškus z priemerného zárobku
   predchádzajúceho štvrťroka a náhradu príjmu za 1. – 14. deň PN

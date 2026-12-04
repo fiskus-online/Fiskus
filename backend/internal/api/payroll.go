@@ -243,6 +243,32 @@ func (s *Server) payrollMVPP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(data)
 }
 
+// payrollHealthReport: GET …/payroll/{year}/{month}/zp/{insurer}?typ=N|O —
+// mesačný výkaz preddavkov pre zdravotnú poisťovňu (dávka 514)
+func (s *Server) payrollHealthReport(w http.ResponseWriter, r *http.Request) {
+	cid, year, month, ok := s.payrollPeriod(w, r)
+	if !ok {
+		return
+	}
+	kind := r.URL.Query().Get("typ")
+	if kind == "" {
+		kind = "N"
+	}
+	name, data, err := s.App.PayrollHealthReport(r.Context(), cid, year, month, r.PathValue("insurer"), kind)
+	var me *app.MVPPError
+	if errors.As(err, &me) {
+		writeErr(w, http.StatusUnprocessableEntity, me.Error(), nil)
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	_, _ = w.Write(data)
+}
+
 // settlements: GET …/payroll-settlement/{year} — ročné zúčtovanie preddavkov
 func (s *Server) settlements(w http.ResponseWriter, r *http.Request) {
 	if cid, year, ok := s.yearCloseYear(w, r); ok {

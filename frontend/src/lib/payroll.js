@@ -166,6 +166,11 @@ export function filterSettlements(list = [], { search = '', requested = false } 
   return list.filter((r) => (!requested || r.request?.requested) && matches(terms, [employeeName(r.employee), r.employee.position]))
 }
 
+/** Zdravotné poisťovne zamestnancov na výplatnej listine (kódy, zoradené). */
+export function healthInsurersOf(rows = []) {
+  return [...new Set(rows.map((r) => r.employee.insurer).filter(Boolean))].sort()
+}
+
 /** Text výsledku ročného zúčtovania (suma zo servera: + zrazí, − vráti). */
 export function settlementOutcome(result) {
   const v = Number(result)
