@@ -94,6 +94,28 @@ Pri mesačnej mzde Fiškus zníži základnú mzdu pomerne za hodiny dovolenky
 a pracovné dni PN; ak základnú mzdu zadáte ručne, nekráti ju. Výpočet
 priemeru, DVZ aj krátenia vidíte v poznámkach na výplatnej páske.
 
+## Dovolenky
+
+Menu **Mzdy → Dovolenky** ukazuje za zvolený rok pri každom zamestnancovi
+v pracovnom pomere nárok, prenos z minulého roka, čerpanie a zostatok
+v dňoch (pri päťdňovom pracovnom týždni). Dohodárom dovolenka nepatrí.
+
+- **Výmera** je 4 týždne (20 dní); 5 týždňov, ak zamestnanec do konca roka
+  dovŕši 33 rokov (z rodného čísla) alebo sa trvalo stará o dieťa (prepínač
+  pri zamestnancovi). Vyššiu výmeru podľa zmluvy alebo kolektívnej
+  zmluvy zadáte pri zamestnancovi.
+- **Nárok** za celý rok je celá výmera. Ak pracovný pomer v roku netrval
+  celý rok, patrí 1/12 za každý celý kalendárny mesiac; pri menej ako
+  60 pracovných dňoch 1/12 za každých 21 dní. Zákon zaokrúhľovanie
+  neurčuje — Fiškus zaokrúhľuje na pol dňa nahor.
+- **Čerpanie** sa berie z hodín dovolenky vo mzdách (aj v neuzavretom
+  mesiaci), prepočítaných na dni podľa týždenného úväzku.
+- **Prenos** je zostatok z minulého roka podľa evidencie vo Fiškuse. Ak
+  ste Fiškus začali používať v priebehu roka, zadajte prenos ručne.
+
+Krátenie dovolenky pre neospravedlnenú neprítomnosť alebo dlhú
+prekážku v práci (§ 109 Zákonníka práce) Fiškus nepočíta.
+
 ## Ako Fiškus počíta
 
 - **Sociálne poistenie** po fondoch z hrubej mzdy, najviac z maximálneho
