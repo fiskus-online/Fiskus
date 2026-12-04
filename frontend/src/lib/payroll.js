@@ -1,6 +1,7 @@
 // Mzdy: číselníky, formulár zamestnanca a hľadanie. Všetky sumy (odvody,
 // daň, čistá mzda, súčty) počíta server — tu sa iba zobrazujú.
 import { matches, searchTerms } from './search.js'
+import { fromISODate, toISODate } from './format.js'
 
 export const contracts = [
   { value: 'tpp', label: 'Pracovný pomer', short: 'PP' },
@@ -89,13 +90,27 @@ export function employeeFromForm(f) {
   }
 }
 
+/** Suma so 4 desatinnými miestami (priemerný zárobok, DVZ zo servera). */
+export function dec4(v) {
+  const [w, f = ''] = String(v ?? '0').split('.')
+  return `${w},${(f + '0000').slice(0, 4)}`
+}
+
 /** Vstupy mesiaca z výplatnej listiny → formulár. */
 export function inputToForm(i) {
-  return { employeeId: i.employeeId, hours: amt(i.hours), base: amt(i.base), extra: amt(i.extra), leave: amt(i.leave), sickPay: amt(i.sickPay), deduction: amt(i.deduction), note: i.note ?? '' }
+  return {
+    employeeId: i.employeeId, hours: amt(i.hours), base: amt(i.base), extra: amt(i.extra), leave: amt(i.leave), sickPay: amt(i.sickPay),
+    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
+    sick: (i.sick ?? []).map((s) => ({ start: s.start ? fromISODate(s.start) : null, end: s.end ? fromISODate(s.end) : null })),
+  }
 }
 
 export function inputFromForm(f) {
-  return { employeeId: f.employeeId, hours: num(f.hours), base: num(f.base), extra: num(f.extra), leave: num(f.leave), sickPay: num(f.sickPay), deduction: num(f.deduction), note: f.note }
+  return {
+    employeeId: f.employeeId, hours: num(f.hours), base: num(f.base), extra: num(f.extra), leave: num(f.leave), sickPay: num(f.sickPay),
+    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
+    sick: (f.sick ?? []).filter((s) => s.start || s.end).map((s) => ({ start: s.start ? toISODate(s.start) : '', end: s.end ? toISODate(s.end) : '' })),
+  }
 }
 
 /** Názov mesiaca: „marec 2026“. */

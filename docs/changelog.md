@@ -13,6 +13,12 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Dovolenka a PN vo mzdách.** Pri zamestnancovi stačí zadať hodiny
+  dovolenky a dni PN: náhradu mzdy vypočíta Fiškus z priemerného zárobku
+  predchádzajúceho štvrťroka a náhradu príjmu za 1. – 14. deň PN
+  (25 % / 55 %) z denného vymeriavacieho základu z miezd predchádzajúceho
+  roka. Mesačná mzda sa za dovolenku a PN pomerne zníži. Priemer aj DVZ
+  sa dajú zadať ručne.
 - **Potvrdenie o zdaniteľných príjmoch.** Na obrazovke Ročné zúčtovanie
   sa dá vytlačiť potvrdenie podľa § 39 ods. 5 zákona o dani z príjmov
   (vzor POT395v26) pre jedného alebo všetkých zamestnancov: príjmy,

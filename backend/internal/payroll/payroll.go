@@ -95,6 +95,7 @@ type Params struct {
 	MinWage     money.Dec // minimálna mesačná mzda
 	MinHourly   money.Dec // minimálna hodinová mzda
 	SickPayDays int       // náhradu príjmu pri PN platí zamestnávateľ do tohto dňa
+	DVZMax      money.Dec // maximálny DVZ: 2 × priemerná mzda spred dvoch rokov × 12 / 365, nadol na 4 miesta
 	TaxParams   dpfo.Params
 }
 
@@ -116,16 +117,16 @@ func socialRates() []Rate {
 var years = map[int]Params{
 	2025: {Year: 2025, Social: socialRates(), SocialMax: m("15730"), OOP: m("200"),
 		Health: m("4"), HealthER: m("11"), HealthZTP: m("2"), HealthZTPER: m("5.5"),
-		MinWage: m("816"), MinHourly: m("4.69"), SickPayDays: 10},
+		MinWage: m("816"), MinHourly: m("4.69"), SickPayDays: 10, DVZMax: m("94.0273")},
 	2026: {Year: 2026, Social: socialRates(), SocialMax: m("16764"), OOP: m("200"),
 		Health: m("5"), HealthER: m("11"), HealthZTP: m("2.5"), HealthZTPER: m("5.5"),
-		MinWage: m("915"), MinHourly: m("5.259"), SickPayDays: 14},
+		MinWage: m("915"), MinHourly: m("5.259"), SickPayDays: 14, DVZMax: m("100.2082")},
 	// 2027: max. VZ 11 × 1 620 € (priemerná mzda 2025), sadzby ako 2026
 	// (zdravotné 5 % podľa konsolidačného balíka aj v 2027), minimálna mzda
 	// 972 € (oznámenie MPSVR SR 232/2026 Z. z.), hodinová 972 / 174.
 	2027: {Year: 2027, Social: socialRates(), SocialMax: m("17820"), OOP: m("200"),
 		Health: m("5"), HealthER: m("11"), HealthZTP: m("2.5"), HealthZTPER: m("5.5"),
-		MinWage: m("972"), MinHourly: m("5.586"), SickPayDays: 14},
+		MinWage: m("972"), MinHourly: m("5.586"), SickPayDays: 14, DVZMax: m("106.5205")},
 }
 
 // ErrYear — mzdy za rok Fiškus nevie vypočítať.
@@ -197,14 +198,19 @@ func (e Employee) ActiveIn(ym string) bool {
 
 // Input sú údaje zamestnanca za mesiac.
 type Input struct {
-	EmployeeID int64     `json:"employeeId"`
-	Hours      money.Dec `json:"hours"`     // odpracované hodiny (hodinová mzda)
-	Base       money.Dec `json:"base"`      // základná mzda — iná ako podľa zmluvy (napr. časť mesiaca); 0 = podľa zmluvy
-	Extra      money.Dec `json:"extra"`     // odmeny, prémie, príplatky
-	Leave      money.Dec `json:"leave"`     // náhrada mzdy (dovolenka, sviatok, prekážky)
-	SickPay    money.Dec `json:"sickPay"`   // náhrada príjmu pri PN (bez poistného)
-	Deduction  money.Dec `json:"deduction"` // zrážky z čistej mzdy
-	Note       string    `json:"note"`
+	EmployeeID int64       `json:"employeeId"`
+	Hours      money.Dec   `json:"hours"`      // odpracované hodiny (hodinová mzda)
+	Base       money.Dec   `json:"base"`       // základná mzda — iná ako podľa zmluvy (napr. časť mesiaca); 0 = podľa zmluvy
+	Extra      money.Dec   `json:"extra"`      // odmeny, prémie, príplatky
+	Leave      money.Dec   `json:"leave"`      // náhrada mzdy (dovolenka, sviatok, prekážky)
+	SickPay    money.Dec   `json:"sickPay"`    // náhrada príjmu pri PN (bez poistného)
+	Deduction  money.Dec   `json:"deduction"`  // zrážky z čistej mzdy
+	LeaveHours money.Dec   `json:"leaveHours"` // hodiny dovolenky (pri hodinovej mzde aj sviatku) — náhrada z priemerného zárobku
+	Sick       []SickSpell `json:"sick"`       // dočasné pracovné neschopnosti zasahujúce do mesiaca
+	AvgHourly  money.Dec   `json:"avgHourly"`  // priemerný hodinový zárobok zadaný ručne (0 = vypočíta Fiškus)
+	DVZ        money.Dec   `json:"dvz"`        // denný vymeriavací základ zadaný ručne (0 = vypočíta Fiškus)
+	Abs        Absence     `json:"-"`          // dopĺňa aplikácia
+	Note       string      `json:"note"`
 	// ročné zúčtovanie za predchádzajúci rok (dopĺňa Fiškus z ročného zúčtovania):
 	// SettleTax + nedoplatok dane zrazí / − preplatok vráti;
 	// SettleBonus + daňový bonus doplatí / − vyberie
@@ -227,6 +233,11 @@ type Result struct {
 	BaseWage       money.Dec `json:"baseWage"`   // základná mzda
 	Gross          money.Dec `json:"gross"`      // hrubá mzda (vymeriavací základ)
 	SickPay        money.Dec `json:"sickPay"`    // náhrada príjmu pri PN
+	Leave          money.Dec `json:"leave"`      // náhrada mzdy spolu
+	LeavePay       money.Dec `json:"leavePay"`   // z toho z priemerného zárobku
+	AvgHourly      money.Dec `json:"avgHourly"`  // použitý priemerný hodinový zárobok
+	SickDays       int       `json:"sickDays"`   // dni PN s náhradou od zamestnávateľa
+	DVZ            money.Dec `json:"dvz"`        // použitý denný vymeriavací základ
 	Income         money.Dec `json:"income"`     // zdaniteľný príjem (aj náhrada pri PN)
 	SocialBase     money.Dec `json:"socialBase"` // vymeriavací základ po výnimke a maxime
 	Social         []Fund    `json:"social"`
@@ -281,9 +292,14 @@ func Compute(e Employee, in Input, p Params, month int) (Result, error) {
 	default:
 		r.BaseWage = e.Wage
 	}
-	r.Gross = r.BaseWage.Add(in.Extra).Add(in.Leave)
-	r.SickPay = in.SickPay
-	r.Income = r.Gross.Add(in.SickPay)
+	leave, err := applyAbsence(e, in, &r)
+	if err != nil {
+		return r, err
+	}
+	r.Leave = leave
+	r.Gross = r.BaseWage.Add(in.Extra).Add(leave)
+	r.SickPay = in.SickPay.Add(in.Abs.SickPay)
+	r.Income = r.Gross.Add(r.SickPay)
 
 	// sociálne poistenie; odvodová odpočítateľná položka (§ 138a zákona
 	// o sociálnom poistení) znižuje vymeriavací základ okrem úrazového

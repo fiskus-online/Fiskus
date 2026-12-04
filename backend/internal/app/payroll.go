@@ -12,6 +12,7 @@ import (
 
 	"github.com/fiskus-online/fiskus/backend/internal/audit"
 	"github.com/fiskus-online/fiskus/backend/internal/auth"
+	"github.com/fiskus-online/fiskus/backend/internal/calendar"
 	"github.com/fiskus-online/fiskus/backend/internal/dpfo"
 	"github.com/fiskus-online/fiskus/backend/internal/invoice"
 	"github.com/fiskus-online/fiskus/backend/internal/money"
@@ -357,6 +358,8 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 		if err != nil {
 			return v, err
 		}
+		hist := a.payHistory(ctx, cid)
+		days := calendar.NewDays(a.legalParams().Holidays)
 		for _, e := range b.List {
 			if !e.ActiveIn(ym) {
 				continue
@@ -365,6 +368,9 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 			in.EmployeeID = e.ID
 			// rozdiel z ročného zúčtovania dopĺňa Fiškus, nie formulár
 			in.SettleTax, in.SettleBonus = settle[e.ID][0], settle[e.ID][1]
+			if in.Abs, err = hist.absence(e, in, year, month, p, days); err != nil {
+				return v, vErr("employee", e.Name()+": "+err.Error())
+			}
 			r, err := payroll.Compute(e, in, p, month)
 			if err != nil {
 				return v, vErr("employee", e.Name()+": "+err.Error())
@@ -411,6 +417,7 @@ func (a *App) SavePayroll(ctx context.Context, cid int64, year, month int, input
 				f = append(f, invoice.FieldError{Field: fmt.Sprintf("inputs.%d.%s", i, name), Message: "Suma nemôže byť záporná"})
 			}
 		}
+		f = append(f, validateAbsence(i, in, year, month)...)
 	}
 	if len(f) > 0 {
 		sort.Slice(f, func(i, j int) bool { return f[i].Field < f[j].Field })

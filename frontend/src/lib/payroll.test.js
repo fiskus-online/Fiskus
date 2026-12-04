@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, contractLabel, employeeFromForm, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
+  activeIn, contractLabel, dec4, employeeFromForm, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
 } from './payroll.js'
 
@@ -66,6 +66,25 @@ describe('mzdy', () => {
     expect(f).toMatchObject({ hours: '12,5', extra: '', sickPay: '40,00' })
     expect(inputFromForm({ ...f, extra: '' })).toMatchObject({ employeeId: 3, hours: '12.5', extra: '0', sickPay: '40.00' })
   })
+
+  it.each([
+    [[{ start: '2026-04-20', end: '' }], [{ start: '2026-04-20', end: '' }]],
+    [[{ start: '2026-04-20', end: '2026-04-30' }], [{ start: '2026-04-20', end: '2026-04-30' }]],
+    [[], []],
+  ])('PN vo formulári %j', (sick, back) => {
+    const f = inputToForm({ employeeId: 1, sick, leaveHours: '16', dvz: '52.6027' })
+    expect(f.leaveHours).toBe('16')
+    expect(f.dvz).toBe('52,6027')
+    f.sick.push({ start: null, end: null }) // prázdny riadok sa neodošle
+    expect(inputFromForm(f).sick).toEqual(back)
+    expect(inputFromForm(f).dvz).toBe('52.6027')
+  })
+
+  it.each([
+    ['8.6538', '8,6538'],
+    ['52.6', '52,6000'],
+    ['10', '10,0000'],
+  ])('dec4 %s', (v, out) => expect(dec4(v)).toBe(out))
 
   it('obdobie', () => {
     expect(periodLabel(2026, 3)).toBe('marec 2026')
