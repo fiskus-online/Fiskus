@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Výkazy zdravotných poisťovní.** Pri uzavretom mesiaci miezd stiahnete
+  mesačný výkaz preddavkov (dávka 514) pre Dôveru, VšZP aj Union —
+  nový alebo opravný — a nahráte ho v elektronickej pobočke poisťovne.
 - **Dovolenky.** Nová obrazovka Mzdy → Dovolenky: nárok za rok (4 alebo
   5 týždňov podľa veku a starostlivosti o dieťa, pomerná časť pri časti
   roka), prenos nevyčerpanej dovolenky z minulého roka, čerpanie z hodín

@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, contractLabel, dec4, employeeFromForm, filterLeaves, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
+  activeIn, contractLabel, dec4, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
 } from './payroll.js'
 
@@ -165,6 +165,14 @@ describe('potvrdenie o príjmoch', () => {
   it('riadky potvrdenia majú kódy zo servera', () => {
     expect(certificateLines.map(([c]) => c)).toEqual(['01', '01a', '02', '02a', '02b', '03', '04', '11'])
   })
+})
+
+describe('výkazy zdravotných poisťovní', () => {
+  it.each([
+    [[], []],
+    [[{ employee: { insurer: '25' } }, { employee: { insurer: '24' } }, { employee: { insurer: '25' } }], ['24', '25']],
+    [[{ employee: { insurer: '' } }, { employee: { insurer: '27' } }], ['27']],
+  ])('poisťovne %#', (rows, out) => expect(healthInsurersOf(rows)).toEqual(out))
 })
 
 describe('dovolenky', () => {

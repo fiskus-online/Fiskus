@@ -192,6 +192,26 @@ vylúčené doby starostlivosti o dieťa a náhradu mzdy z vážnych
 prevádzkových dôvodov zatiaľ nevyplní — v týchto prípadoch výkaz doplňte
 na portáli.
 
+## Výkazy zdravotných poisťovní
+
+Pri uzavretom mesiaci tlačidlo **Výkazy ZP** ponúkne za každú zdravotnú
+poisťovňu, v ktorej sú poistení zamestnanci mesiaca, **výkaz preddavkov**
+alebo **opravný výkaz** (nahrádza celý pôvodný). Súbor je mesačný výkaz
+preddavkov na zdravotné poistenie v textovom formáte (dávka 514, názov
+napr. `N5142611.001`), ktorý nahráte v elektronickej pobočke poisťovne.
+
+| Údaj | Odkiaľ |
+|---|---|
+| vymeriavací základ, preddavky zamestnanca a zamestnávateľa | z výpočtu miezd; ZŤP so zníženými sadzbami osobitne |
+| počet dní | kalendárne dni pracovného vzťahu v mesiaci |
+| číslo platiteľa | variabilný symbol poisťovne v **Platobných údajoch** (okno príkazu na úhradu) |
+| deň výplaty | z **Platobných údajov** |
+| IČO, DIČ, telefón, e-mail, IBAN | z nastavení firmy |
+
+Dni, za ktoré je platiteľom poistného štát (materská, rodičovská
+dovolenka), Fiškus neodpočítava — v takom prípade výkaz upravte
+v elektronickej pobočke. Rozdielový (aditívny) výkaz nevytvára.
+
 ## Ročné zúčtovanie
 
 Menu **Mzdy → Ročné zúčtovanie** vypočíta ročné zúčtovanie preddavkov na

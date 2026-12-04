@@ -170,7 +170,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Výpočet mzdy 2025, 2026 a 2027: sociálne poistenie po fondoch s maximom, zdravotné poistenie, preddavok na daň s pásmami 19/25/30/35 %, daňový bonus, čistá mzda, cena práce; výplatná listina so súčtami na úhradu podľa inštitúcií, výplatné pásky, uzavretie mesiaca
 - [x] Mesačný výkaz poistného a príspevkov pre Sociálnu poisťovňu (XML MVPP v2026): súhrn a príloha z uzavretých miezd, typy zamestnancov, výnimka, počet dní a hodín
 - [ ] Opravný mesačný výkaz, vylúčené doby starostlivosti o dieťa, náhrada mzdy z vážnych prevádzkových dôvodov
-- [ ] Výkazy zdravotných poisťovní, registračné listy (XML)
+- [x] Mesačný výkaz preddavkov pre zdravotné poisťovne (dávka 514, nový aj opravný)
+- [ ] Oznámenia zamestnávateľa zdravotnej poisťovni (prihlásenie/odhlásenie, dávka 601), registračné listy SP
 - [x] Ročné zúčtovanie preddavkov na daň: výpočet zo súčtu uzavretých mesiacov, žiadosť, manžel/ka, III. pilier, iní zamestnávatelia, doklad na tlač
 - [x] Vrátenie preplatku a zrazenie nedoplatku z ročného zúčtovania vo mzde (január až apríl), odvod dane, zaúčtovanie, výplatná páska
 - [x] Potvrdenie o zdaniteľných príjmoch zo závislej činnosti (§ 39 ods. 5, POT395v26) na tlač
