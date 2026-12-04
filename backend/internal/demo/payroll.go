@@ -12,7 +12,7 @@ import (
 )
 
 // seedPayroll pridá zamestnanca s deťmi, dohodárku a študenta na brigáde;
-// predchádzajúci mesiac je uzavretý, aktuálny otvorený s odmenou a hodinami.
+// predchádzajúci mesiac je uzavretý (s dovolenkou), aktuálny otvorený s odmenou a hodinami.
 func seedPayroll(ctx context.Context, a *app.App, c store.Company) error {
 	today := a.Today()
 	if _, err := payroll.ParamsFor(today.Year()); err != nil {
@@ -43,12 +43,20 @@ func seedPayroll(ctx context.Context, a *app.App, c store.Company) error {
 	}
 	prev := today.AddMonths(-1)
 	if prev.Year() == today.Year() {
-		if _, err := a.SavePayroll(ctx, c.ID, prev.Year(), prev.Month(), []payroll.Input{{EmployeeID: ids[2], Hours: m.MustParse("24")}}); err != nil {
+		if _, err := a.SavePayroll(ctx, c.ID, prev.Year(), prev.Month(), []payroll.Input{
+			{EmployeeID: ids[0], LeaveHours: m.MustParse("16")},
+			{EmployeeID: ids[2], Hours: m.MustParse("24")},
+		}); err != nil {
 			return err
 		}
 		if _, err := a.ClosePayroll(ctx, c.ID, prev.Year(), prev.Month()); err != nil {
 			return err
 		}
+	}
+	// nevyčerpaná dovolenka z minulého roka (evidencia sa začína vo Fiškuse)
+	if _, err := a.SaveLeave(ctx, c.ID, today.Year(), ids[0], app.LeaveSetting{CarrySet: true, Carry: m.MustParse("3"),
+		Note: fmt.Sprintf("zostatok z roku %d", today.Year()-1)}); err != nil {
+		return err
 	}
 	_, err := a.SavePayroll(ctx, c.ID, today.Year(), today.Month(), []payroll.Input{
 		{EmployeeID: ids[0], Extra: m.MustParse("150"), Note: "odmena za montáž v Martine"},

@@ -280,6 +280,8 @@ export const api = {
   payrollMVPP: (cid, year, month, fetchImpl = globalThis.fetch) => download(`/api/companies/${cid}/payroll/${year}/${month}/mvpp`, 'mvpp.xml', fetchImpl),
   settlements: (cid, year) => request('GET', `/api/companies/${cid}/payroll-settlement/${year}`),
   saveSettlement: (cid, year, emp, body) => request('PUT', `/api/companies/${cid}/payroll-settlement/${year}/${emp}`, body),
+  leaves: (cid, year) => request('GET', `/api/companies/${cid}/payroll-leave/${year}`),
+  saveLeave: (cid, year, emp, body) => request('PUT', `/api/companies/${cid}/payroll-leave/${year}/${emp}`, body),
   savePayrollPaySettings: (cid, settings) => request('PUT', `/api/companies/${cid}/payroll/payment-settings`, settings),
   payrollPosting: (cid, year, month) => request('GET', `/api/companies/${cid}/payroll/${year}/${month}/posting`),
   postPayroll: (cid, year, month) => request('POST', `/api/companies/${cid}/payroll/${year}/${month}/posting`, {}),

@@ -281,3 +281,38 @@ func (s *Server) putSettlement(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, v)
 }
+
+// leaves: GET …/payroll-leave/{year} — nárok, čerpanie a zostatok dovolenky
+func (s *Server) leaves(w http.ResponseWriter, r *http.Request) {
+	if cid, year, ok := s.yearCloseYear(w, r); ok {
+		v, err := s.App.Leaves(r.Context(), cid, year)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, v)
+	}
+}
+
+// putLeave: PUT …/payroll-leave/{year}/{employee} — prenos z minulého roka a poznámka
+func (s *Server) putLeave(w http.ResponseWriter, r *http.Request) {
+	cid, year, ok := s.yearCloseYear(w, r)
+	if !ok {
+		return
+	}
+	emp, err := strconv.ParseInt(r.PathValue("employee"), 10, 64)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "Neplatný zamestnanec", nil)
+		return
+	}
+	var in app.LeaveSetting
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.App.SaveLeave(r.Context(), cid, year, emp, in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}

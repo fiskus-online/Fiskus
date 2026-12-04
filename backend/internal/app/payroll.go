@@ -163,6 +163,12 @@ func validateEmployee(e *payroll.Employee) error {
 	if e.Hours.Sign() < 0 || e.Hours.Cmp(money.FromInt(60)) > 0 {
 		add("hours", "Týždenný pracovný čas 0 – 60 hodín")
 	}
+	if e.LeaveWeeks != 0 && (e.LeaveWeeks < 4 || e.LeaveWeeks > 10) {
+		add("leaveWeeks", "Výmera dovolenky 4 – 10 týždňov (prázdne = podľa zákona)")
+	}
+	if e.Contract != payroll.TPP {
+		e.ChildCare, e.LeaveWeeks = false, 0
+	}
 	switch e.Pension {
 	case payroll.PensionNone, payroll.PensionOld, payroll.PensionDisabled:
 	default:

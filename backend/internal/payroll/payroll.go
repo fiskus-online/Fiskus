@@ -151,32 +151,34 @@ func Years() []int { return []int{2025, 2026, 2027} }
 
 // Employee je zamestnanec alebo dohodár.
 type Employee struct {
-	ID        int64        `json:"id"`
-	FirstName string       `json:"firstName"`
-	LastName  string       `json:"lastName"`
-	Title     string       `json:"title"`
-	RC        string       `json:"rc"` // rodné číslo
-	Street    string       `json:"street"`
-	City      string       `json:"city"`
-	Zip       string       `json:"zip"`
-	IBAN      string       `json:"iban"`
-	Email     string       `json:"email"`
-	Insurer   string       `json:"insurer"` // zdravotná poisťovňa: 24 Dôvera, 25 VšZP, 27 Union
-	Contract  Contract     `json:"contract"`
-	Regular   bool         `json:"regular"` // dohoda s pravidelným mesačným príjmom
-	Start     string       `json:"start"`   // RRRR-MM-DD
-	End       string       `json:"end"`     // prázdne = na neurčito
-	Position  string       `json:"position"`
-	Hourly    bool         `json:"hourly"` // hodinová mzda (inak mesačná)
-	Wage      money.Dec    `json:"wage"`   // mesačná mzda alebo hodinová sadzba
-	Hours     money.Dec    `json:"hours"`  // týždenný pracovný čas
-	NCZD      bool         `json:"nczd"`   // podpísané vyhlásenie na NČZD
-	Bonus     bool         `json:"bonus"`  // uplatňuje daňový bonus na deti
-	Children  []dpfo.Child `json:"children"`
-	Pension   Pension      `json:"pension"`
-	ZTP       bool         `json:"ztp"` // zdravotné postihnutie — znížená sadzba zdravotného poistenia
-	OOP       bool         `json:"oop"` // uplatňuje odvodovú výnimku 200 € (dohoda dôchodcu, DoBPŠ)
-	Note      string       `json:"note"`
+	ID         int64        `json:"id"`
+	FirstName  string       `json:"firstName"`
+	LastName   string       `json:"lastName"`
+	Title      string       `json:"title"`
+	RC         string       `json:"rc"` // rodné číslo
+	Street     string       `json:"street"`
+	City       string       `json:"city"`
+	Zip        string       `json:"zip"`
+	IBAN       string       `json:"iban"`
+	Email      string       `json:"email"`
+	Insurer    string       `json:"insurer"` // zdravotná poisťovňa: 24 Dôvera, 25 VšZP, 27 Union
+	Contract   Contract     `json:"contract"`
+	Regular    bool         `json:"regular"` // dohoda s pravidelným mesačným príjmom
+	Start      string       `json:"start"`   // RRRR-MM-DD
+	End        string       `json:"end"`     // prázdne = na neurčito
+	Position   string       `json:"position"`
+	Hourly     bool         `json:"hourly"` // hodinová mzda (inak mesačná)
+	Wage       money.Dec    `json:"wage"`   // mesačná mzda alebo hodinová sadzba
+	Hours      money.Dec    `json:"hours"`  // týždenný pracovný čas
+	NCZD       bool         `json:"nczd"`   // podpísané vyhlásenie na NČZD
+	Bonus      bool         `json:"bonus"`  // uplatňuje daňový bonus na deti
+	Children   []dpfo.Child `json:"children"`
+	Pension    Pension      `json:"pension"`
+	ZTP        bool         `json:"ztp"`        // zdravotné postihnutie — znížená sadzba zdravotného poistenia
+	OOP        bool         `json:"oop"`        // uplatňuje odvodovú výnimku 200 € (dohoda dôchodcu, DoBPŠ)
+	ChildCare  bool         `json:"childCare"`  // trvalo sa stará o dieťa (5 týždňov dovolenky)
+	LeaveWeeks int          `json:"leaveWeeks"` // výmera dovolenky v týždňoch (0 = podľa zákona)
+	Note       string       `json:"note"`
 }
 
 // Name je meno na zoznamoch (priezvisko, meno).

@@ -18,7 +18,7 @@ import { salesOrderStatusOf } from './sorders.js'
 import { kindLabel as calendarKind, repeatLabel, stateOf } from './calendar.js'
 import { docKindLabel, emailStatus } from './emails.js'
 import { addressText, personsText } from './contacts.js'
-import { contractLabel, employeeName, insurerLabel } from './payroll.js'
+import { contractLabel, employeeName, insurerLabel, leaveKindLabel } from './payroll.js'
 import { eurBalance, eurSummary, isForeignCurrency, purchaseEUR, sourceLabel } from './fx.js'
 
 const t = (header, value, width) => ({ header, value, width })
@@ -917,6 +917,18 @@ export const jobStatsColumns = [
 ]
 
 // ročné zúčtovanie preddavkov na daň
+export const leaveColumns = [
+  t('Zamestnanec', (r) => employeeName(r.employee), 26),
+  t('Výmera (týždne)', (r) => String(r.weeks), 10),
+  t('Nárok', (r) => leaveKindLabel(r.kind), 18),
+  money('Nárok dni', (r) => r.entitled),
+  money('Prenos dni', (r) => r.carry),
+  money('Čerpané dni', (r) => r.taken),
+  money('Čerpané hodiny', (r) => r.takenHours),
+  money('Zostatok dni', (r) => r.remaining),
+  t('Poznámka', (r) => r.setting?.note ?? '', 24),
+]
+
 export const settlementColumns = [
   t('Zamestnanec', (r) => employeeName(r.employee), 26),
   t('Žiada', (r) => yes(r.request?.requested), 6),
