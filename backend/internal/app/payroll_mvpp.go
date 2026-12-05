@@ -191,10 +191,18 @@ func withinEmployment(e payroll.Employee, d invoice.Date) bool {
 	return (e.Start == "" || e.Start <= s) && (e.End == "" || e.End >= s)
 }
 
-// PayrollMVPP zostaví mesačný výkaz poistného za uzavretý mesiac.
-func (a *App) PayrollMVPP(ctx context.Context, cid int64, year, month int) (string, []byte, error) {
+// MVPPKinds sú typy výkazu podľa schémy: R – riadny, O – opravný. Opravný
+// výkaz nahrádza pôvodne zaslaný, preto obsahuje všetkých zamestnancov.
+var MVPPKinds = map[string]bool{"R": true, "O": true}
+
+// PayrollMVPP zostaví mesačný výkaz poistného za uzavretý mesiac; kind je
+// R (riadny) alebo O (opravný).
+func (a *App) PayrollMVPP(ctx context.Context, cid int64, year, month int, kind string) (string, []byte, error) {
 	if err := a.requireBusiness(ctx, cid, auth.PermLedgerRead); err != nil {
 		return "", nil, err
+	}
+	if !MVPPKinds[kind] {
+		return "", nil, &MVPPError{[]string{"Typ výkazu je R (riadny) alebo O (opravný)."}}
 	}
 	if year < 2026 {
 		return "", nil, &MVPPError{[]string{"Výkaz vo formáte 2026 je pre obdobia od januára 2026."}}
@@ -237,7 +245,7 @@ func (a *App) PayrollMVPP(ctx context.Context, cid int64, year, month int) (stri
 		rcNow[e.ID] = e.RC
 	}
 	days := calendar.NewDays(a.legalParams().Holidays)
-	doc := mvppDoc{Xmlns: MVPPNamespace, TypDoc: "MVP00001", Obdobie: fmt.Sprintf("%02d%04d", month, year), TypVykazu: "R"}
+	doc := mvppDoc{Xmlns: MVPPNamespace, TypDoc: "MVP00001", Obdobie: fmt.Sprintf("%02d%04d", month, year), TypVykazu: kind}
 	pay := invoice.NewDate(year, time.Month(month)+1, 1)
 	doc.DenVyplaty = skDate(payDate(pay.Year(), time.Month(pay.Month()), s.PayDay))
 	id := &doc.Zamestnav.Identifikacia
@@ -332,7 +340,11 @@ func (a *App) PayrollMVPP(ctx context.Context, cid int64, year, month int) (stri
 	data := append([]byte(xml.Header), out...)
 	a.record(ctx, cid, audit.CatPayroll, "export", "payroll", int64(year*100+month),
 		fmt.Sprintf("Mesačný výkaz poistného %d/%d (%d zamestnancov, %s €)", month, year, len(v.Rows), total.Display()), nil, nil)
-	return fmt.Sprintf("mvpp-%04d-%02d.xml", year, month), data, nil
+	name := fmt.Sprintf("mvpp-%04d-%02d.xml", year, month)
+	if kind == "O" {
+		name = fmt.Sprintf("mvpp-%04d-%02d-opravny.xml", year, month)
+	}
+	return name, data, nil
 }
 
 func onlyDigitsOf(s string) string {

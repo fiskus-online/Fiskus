@@ -222,13 +222,17 @@ func (s *Server) putPayrollPaySettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// payrollMVPP: GET …/payroll/{year}/{month}/mvpp — mesačný výkaz poistného (XML)
+// payrollMVPP: GET …/payroll/{year}/{month}/mvpp?typ=R|O — mesačný výkaz poistného (XML)
 func (s *Server) payrollMVPP(w http.ResponseWriter, r *http.Request) {
 	cid, year, month, ok := s.payrollPeriod(w, r)
 	if !ok {
 		return
 	}
-	name, data, err := s.App.PayrollMVPP(r.Context(), cid, year, month)
+	kind := r.URL.Query().Get("typ")
+	if kind == "" {
+		kind = "R"
+	}
+	name, data, err := s.App.PayrollMVPP(r.Context(), cid, year, month, kind)
 	var me *app.MVPPError
 	if errors.As(err, &me) {
 		writeErr(w, http.StatusUnprocessableEntity, me.Error(), nil)

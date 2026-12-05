@@ -13,6 +13,8 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Opravný výkaz pre Sociálnu poisťovňu.** Tlačidlo Výkaz SP ponúka
+  riadny aj opravný mesačný výkaz; opravný nahrádza pôvodne zaslaný.
 - **Výkazy zdravotných poisťovní.** Pri uzavretom mesiaci miezd stiahnete
   mesačný výkaz preddavkov (dávka 514) pre Dôveru, VšZP aj Union —
   nový alebo opravný — a nahráte ho v elektronickej pobočke poisťovne.

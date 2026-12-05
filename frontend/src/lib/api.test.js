@@ -112,6 +112,16 @@ describe('download', () => {
     const body = JSON.stringify({ error: 'E-faktúru nemožno vytvoriť', fields: [{ field: 'customer.dic', message: 'Doplňte DIČ odberateľa' }] })
     await expect(download('/x', 'a.xml', async () => res(422, body))).rejects.toMatchObject({ status: 422, fields: [{ field: 'customer.dic' }] })
   })
+  it.each([
+    ['riadny výkaz SP', (f) => api.payrollMVPP(1, 2026, 10, undefined, f), '/api/companies/1/payroll/2026/10/mvpp?typ=R'],
+    ['opravný výkaz SP', (f) => api.payrollMVPP(1, 2026, 10, 'O', f), '/api/companies/1/payroll/2026/10/mvpp?typ=O'],
+    ['výkaz ZP', (f) => api.payrollHealthReport(1, 2026, 10, '25', undefined, f), '/api/companies/1/payroll/2026/10/zp/25?typ=N'],
+    ['opravný výkaz ZP', (f) => api.payrollHealthReport(1, 2026, 10, '24', 'O', f), '/api/companies/1/payroll/2026/10/zp/24?typ=O'],
+  ])('%s: adresa s typom', async (_, call, url) => {
+    let seen
+    await call(async (path) => ((seen = path), res(200, 'x')))
+    expect(seen).toBe(url)
+  })
   it('pošle POST s telom a hlavičkou proti CSRF', async () => {
     let seen
     await download('/x', 'a.xml', async (path, init) => ((seen = init), res(200, '<D/>')), { ids: [1], date: '2026-10-30' })

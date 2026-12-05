@@ -85,7 +85,7 @@ func TestPayrollMVPP(t *testing.T) {
 		t.Fatal(err)
 	}
 	var me *MVPPError
-	_, _, err = a.PayrollMVPP(ctx, c.ID, 2026, 10)
+	_, _, err = a.PayrollMVPP(ctx, c.ID, 2026, 10, "R")
 	if !errors.As(err, &me) || len(me.Problems) != 4 {
 		t.Fatalf("chýbajúce údaje: %v", err)
 	}
@@ -98,7 +98,7 @@ func TestPayrollMVPP(t *testing.T) {
 		t.Fatal(err)
 	}
 	// rodné číslo doplnené po uzavretí mesiaca sa použije
-	name, data, err := a.PayrollMVPP(ctx, c.ID, 2026, 10)
+	name, data, err := a.PayrollMVPP(ctx, c.ID, 2026, 10, "R")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +130,28 @@ func TestPayrollMVPP(t *testing.T) {
 	}
 	if name != "mvpp-2026-10.xml" {
 		t.Errorf("názov %s", name)
+	}
+	// opravný výkaz nahrádza pôvodný: rovnaký obsah, iný typ
+	for _, tt := range []struct {
+		kind, file, want string
+		ok               bool
+	}{
+		{"O", "mvpp-2026-10-opravny.xml", "<typVykazu>O</typVykazu>", true},
+		{"R", "mvpp-2026-10.xml", "<typVykazu>R</typVykazu>", true},
+		{"X", "", "", false},
+		{"", "", "", false},
+	} {
+		n, d, err := a.PayrollMVPP(ctx, c.ID, 2026, 10, tt.kind)
+		if !tt.ok {
+			if !errors.As(err, &me) {
+				t.Errorf("typ %q: %v", tt.kind, err)
+			}
+			continue
+		}
+		if err != nil || n != tt.file || !strings.Contains(string(d), tt.want) ||
+			strings.Replace(string(d), tt.want, "<typVykazu>R</typVykazu>", 1) != s {
+			t.Errorf("typ %s: %s %v", tt.kind, n, err)
+		}
 	}
 	if t.Failed() {
 		t.Log(s)
