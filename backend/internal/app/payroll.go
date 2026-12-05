@@ -63,6 +63,8 @@ type PayrollView struct {
 	// Attendance: odpracovaný čas z dochádzky (iba otvorený mesiac a zamestnanci so záznamom)
 	Attendance map[int64]PayrollAttendance `json:"attendance"`
 	Skipped    []string                    `json:"skipped,omitempty"` // vynechaní pri prevzatí hodín z dochádzky
+	// Rates sú sadzby mzdových zvýhodnení firmy (platia pre otvorené mesiace).
+	Rates PayrollRatesView `json:"rates"`
 }
 
 func employeesKey(cid int64) string { return "payroll.employees." + strconv.FormatInt(cid, 10) }
@@ -342,6 +344,11 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 	if _, err = a.loadJSON(ctx, payrollKey(cid, year, month), &pm); err != nil {
 		return v, err
 	}
+	rates, err := a.payrollRates(ctx, cid)
+	if err != nil {
+		return v, err
+	}
+	v.Rates = ratesView(rates)
 	inputs := map[int64]payroll.Input{}
 	for _, in := range pm.Inputs {
 		inputs[in.EmployeeID] = in
@@ -363,6 +370,7 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 			return v, err
 		}
 		p, _ := payroll.ParamsFor(year)
+		p.Rates = rates
 		ym := fmt.Sprintf("%04d-%02d", year, month)
 		settle, err := a.settlementInputs(ctx, cid, year, month)
 		if err != nil {

@@ -6,7 +6,7 @@ import Button from 'primevue/button'
 import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { formatAmount, formatDate, formatMoney } from '../lib/format.js'
-import { contractLabel, employeeName, insurerLabel, periodLabel, settleLines } from '../lib/payroll.js'
+import { contractLabel, employeeName, insurerLabel, overtimePercent, periodLabel, settleLines } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -64,7 +64,7 @@ const print = () => window.print()
             <tr><td>Základná mzda</td><td>{{ formatAmount(r.result.baseWage) }}</td></tr>
             <tr v-if="nz(r.input.extra)"><td>Odmeny a príplatky</td><td>{{ formatAmount(r.input.extra) }}</td></tr>
             <tr v-if="nz(r.result.overtimeWage)"><td>Mzda za nadčas ({{ formatAmount(r.input.overtimeHours) }} h)</td><td>{{ formatAmount(r.result.overtimeWage) }}</td></tr>
-            <tr v-if="nz(r.result.overtimePay)"><td>Zvýhodnenie za nadčas (25 %)</td><td>{{ formatAmount(r.result.overtimePay) }}</td></tr>
+            <tr v-if="nz(r.result.overtimePay)"><td>Zvýhodnenie za nadčas ({{ overtimePercent(r.result) }} %)</td><td>{{ formatAmount(r.result.overtimePay) }}</td></tr>
             <tr v-if="nz(r.result.surcharges)"><td>Mzdové zvýhodnenia (noc, víkend, sviatok)</td><td>{{ formatAmount(r.result.surcharges) }}</td></tr>
             <tr v-if="nz(r.result.leave ?? r.input.leave)"><td>Náhrada mzdy</td><td>{{ formatAmount(r.result.leave ?? r.input.leave) }}</td></tr>
             <tr class="sum"><td>Hrubá mzda</td><td>{{ formatAmount(r.result.gross) }}</td></tr>

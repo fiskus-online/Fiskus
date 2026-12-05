@@ -214,6 +214,24 @@ func (s *Server) payrollPaymentOrder(w http.ResponseWriter, r *http.Request) {
 }
 
 // putPayrollPaySettings: PUT …/payroll/payment-settings — účty a symboly pre odvody
+// putPayrollRates: PUT …/payroll-rates — sadzby mzdových zvýhodnení firmy
+func (s *Server) putPayrollRates(w http.ResponseWriter, r *http.Request) {
+	cid, ok := s.company(w, r)
+	if !ok {
+		return
+	}
+	var in payroll.Rates
+	if !decode(w, r, &in) {
+		return
+	}
+	out, err := s.App.SavePayrollRates(r.Context(), cid, in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 func (s *Server) putPayrollPaySettings(w http.ResponseWriter, r *http.Request) {
 	cid, ok := s.company(w, r)
 	if !ok {

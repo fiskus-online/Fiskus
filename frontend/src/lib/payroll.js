@@ -406,3 +406,53 @@ export function attendanceOvertime(att, employee) {
 
 /** Dohoda (DoPČ, DoVP, DoBPŠ): práca nadčas sa pri nej nevykonáva. */
 export const isAgreement = (contract) => ['dopc', 'dovp', 'dobps'].includes(contract)
+
+// ----- sadzby mzdových zvýhodnení firmy -----
+
+/** Polia dialógu sadzieb v poradí, v akom sa zobrazujú. */
+export const rateFields = [
+  ['night', 'Nočná práca', 'z minimálnej mzdy za hodinu'],
+  ['saturday', 'Sobota', 'z minimálnej mzdy za hodinu'],
+  ['sunday', 'Nedeľa', 'z minimálnej mzdy za hodinu'],
+  ['overtime', 'Nadčas', 'z priemerného zárobku'],
+]
+
+/** Sadzby zo servera → formulár (reťazce). */
+export function ratesToForm(rv = {}) {
+  const r = rv.rates ?? {}
+  return Object.fromEntries(rateFields.map(([k]) => [k, r[k] ? String(r[k]) : '']))
+}
+
+/** Formulár → telo požiadavky; prázdne pole je 0 (zákonná sadzba), nečíslo ostáva na chybu servera. */
+export function ratesFromForm(f = {}) {
+  return Object.fromEntries(
+    rateFields.map(([k]) => {
+      const t = String(f[k] ?? '').trim().replace('%', '').trim()
+      if (!t) return [k, 0]
+      return [k, /^\d{1,4}$/.test(t) ? Number(t) : -1]
+    }),
+  )
+}
+
+/** Nápoveda pod poľom: „zákon 40 %, najmenej 35 %“ alebo „zákon najmenej 25 %“. */
+export function rateHint(rv = {}, key) {
+  const d = rv.default?.[key]
+  const min = rv.min?.[key]
+  if (!d) return ''
+  return min && min < d ? `zákon ${d} %, pri pravidelnej práci najmenej ${min} %` : `zákon najmenej ${d} %`
+}
+
+/** „noc 50 %, nadčas 35 %“ — iba sadzby, ktoré sa líšia od zákonných; prázdne pri zákonných. */
+export function ratesSummary(rv = {}) {
+  if (!rv.custom) return ''
+  const short = { night: 'noc', saturday: 'sobota', sunday: 'nedeľa', overtime: 'nadčas' }
+  return rateFields
+    .filter(([k]) => rv.rates?.[k] !== rv.default?.[k])
+    .map(([k]) => `${short[k]} ${rv.rates[k]} %`)
+    .join(', ')
+}
+
+/** Sadzba zvýhodnenia za nadčas na páske; staršie uzavreté mesiace ju nemajú uloženú (25 %). */
+export function overtimePercent(result = {}) {
+  return result.overtimePercent || 25
+}

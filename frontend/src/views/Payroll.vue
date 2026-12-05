@@ -15,12 +15,13 @@ import Menu from 'primevue/menu'
 import FormField from '../components/FormField.vue'
 import ExportButton from '../components/ExportButton.vue'
 import PayrollPayDialog from '../components/PayrollPayDialog.vue'
+import PayrollRatesDialog from '../components/PayrollRatesDialog.vue'
 import { saveBlob } from '../lib/export.js'
 import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatMoney } from '../lib/format.js'
 import { payrollColumns } from '../lib/columns.js'
-import { attendanceObstacle, attendanceOvertime, isAgreement, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
+import { attendanceObstacle, attendanceOvertime, isAgreement, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, overtimePercent, periodLabel, postingPairs, ratesSummary, settleLines, shiftMonth } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -117,6 +118,7 @@ async function reopen() {
   }
 }
 const payOpen = ref(false)
+const ratesOpen = ref(false)
 // ---- zaúčtovanie do hlavnej knihy (podvojné účtovníctvo) ----
 const double = computed(() => session.company?.bookkeeping === 'double')
 const posting = ref(null)
@@ -145,6 +147,16 @@ async function downloadMVPP(kind) {
 // hodiny z dochádzky pre zamestnancov s hodinovou mzdou
 const attBusy = ref(false)
 const showAttHours = computed(() => editable.value && hasAttendanceHours(rows.value, view.value?.attendance))
+async function ratesSaved() {
+  await load()
+  toast.add({
+    severity: 'success',
+    summary: 'Sadzby uložené',
+    detail: 'Nadčas je prepočítaný. Zvýhodnenia za noc a víkend prevezmite znova tlačidlom Z dochádzky.',
+    life: 8000,
+  })
+}
+
 async function takeAttendance() {
   attBusy.value = true
   try {
@@ -243,6 +255,8 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
         @click="router.push({ path: '/mzdy/tlac', query: { rok: year, mesiac: month } })" />
       <Button v-if="showAttHours" label="Z dochádzky" icon="pi pi-clock" severity="secondary" size="small" outlined :loading="attBusy"
         title="Prevezme z dochádzky odpracované hodiny (hodinová mzda), dovolenku, lekára a zvýhodnenia za prácu v noci, cez víkend a vo sviatok" @click="takeAttendance" />
+      <Button v-if="canWrite && view && !view.closed && rows.length" label="Sadzby…" icon="pi pi-percentage" severity="secondary" size="small" outlined
+        :title="ratesSummary(view.rates) ? `Vlastné sadzby zvýhodnení: ${ratesSummary(view.rates)}` : 'Sadzby zvýhodnení za prácu v noci, v sobotu, v nedeľu a nadčas'" @click="ratesOpen = true" />
       <template v-if="canWrite && view">
         <Button v-if="view.closed" label="Otvoriť…" icon="pi pi-lock-open" text size="small" @click="reopening = true" />
         <Button v-else-if="rows.length" label="Uzavrieť mesiac" icon="pi pi-lock" size="small" @click="closeMonth" />
@@ -341,7 +355,7 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <FormField v-if="!isAgreement(row.employee.contract)" label="Lekár, prekážky (hod.)" :error="errors.obstacleHours" hint="náhrada z priemerného zárobku">
             <InputText v-model="form.obstacleHours" size="small" inputmode="decimal" class="num" :disabled="!editable" />
           </FormField>
-          <FormField v-if="!isAgreement(row.employee.contract)" label="Nadčas (hod.)" :error="errors.overtimeHours" :hint="row.employee.hourly ? 'zvýhodnenie 25 %; hodiny sú v odpracovaných' : 'mzda a zvýhodnenie 25 %'">
+          <FormField v-if="!isAgreement(row.employee.contract)" label="Nadčas (hod.)" :error="errors.overtimeHours" :hint="row.employee.hourly ? `zvýhodnenie ${view.rates?.rates?.overtime ?? 25} %; hodiny sú v odpracovaných` : `mzda a zvýhodnenie ${view.rates?.rates?.overtime ?? 25} %`">
             <InputText v-model="form.overtimeHours" size="small" inputmode="decimal" class="num" :disabled="!editable" />
           </FormField>
           <FormField label="Priemerný zárobok (€/h)" :error="errors.avgHourly" hint="prázdne = vypočíta Fiškus"><InputText v-model="form.avgHourly" size="small" inputmode="decimal" class="num" :placeholder="Number(row.result.avgHourly) ? dec4(row.result.avgHourly) : ''" :disabled="!editable" /></FormField>
@@ -372,7 +386,7 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
             <tr><td>Základná mzda</td><td class="num">{{ formatAmount(row.result.baseWage) }}</td></tr>
             <tr v-if="Number(row.input.extra)"><td>Odmeny a príplatky</td><td class="num">{{ formatAmount(row.input.extra) }}</td></tr>
             <tr v-if="Number(row.result.overtimeWage)"><td>Mzda za nadčas ({{ formatAmount(row.input.overtimeHours) }} h)</td><td class="num">{{ formatAmount(row.result.overtimeWage) }}</td></tr>
-            <tr v-if="Number(row.result.overtimePay)"><td>Zvýhodnenie za nadčas (25 %)</td><td class="num">{{ formatAmount(row.result.overtimePay) }}</td></tr>
+            <tr v-if="Number(row.result.overtimePay)"><td>Zvýhodnenie za nadčas ({{ overtimePercent(row.result) }} %)</td><td class="num">{{ formatAmount(row.result.overtimePay) }}</td></tr>
             <tr v-if="Number(row.result.surcharges)"><td>Mzdové zvýhodnenia (noc, víkend, sviatok)</td><td class="num">{{ formatAmount(row.result.surcharges) }}</td></tr>
             <tr v-if="Number(row.result.leave ?? row.input.leave)"><td>Náhrada mzdy</td><td class="num">{{ formatAmount(row.result.leave ?? row.input.leave) }}</td></tr>
             <tr class="sum"><td>Hrubá mzda</td><td class="num">{{ formatAmount(row.result.gross) }}</td></tr>
@@ -398,6 +412,7 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
     </Drawer>
 
     <PayrollPayDialog v-model:visible="payOpen" :year="year" :month="month" />
+    <PayrollRatesDialog v-model:visible="ratesOpen" :rates="view?.rates" @saved="ratesSaved" />
     <Dialog v-model:visible="postOpen" :header="`Zaúčtovanie miezd — ${periodLabel(year, month)}`" modal :style="{ width: '34rem' }" :breakpoints="{ '480px': '96vw' }">
       <p class="dlg">Interný doklad k poslednému dňu mesiaca. Na účte 331 zostane suma na výplatu, na 336 poistné a na 342 preddavok dane.</p>
       <table class="slip post">
