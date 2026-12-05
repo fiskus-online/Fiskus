@@ -18,7 +18,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
 import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
-import { planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceOptions, absenceText, absenceToForm, balance, clock, newAbsence, rowAbsences, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
+import { toleranceInput, planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceOptions, absenceText, absenceToForm, balance, clock, newAbsence, rowAbsences, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -52,7 +52,7 @@ const hasDays = computed(() => printRows(view.value?.rows).length > 0)
 function printSheets(id) {
   router.push({ path: '/dochadzka/vykaz', query: { rok: year.value, mesiac: month.value, ...(id ? { id } : {}) } })
 }
-const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, workFrom: '', workTo: '', breakAt: '', work: {}, shifts: [], hasPin: {}, hasCard: {} })
+const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, workFrom: '', workTo: '', breakAt: '', tolerance: 0, work: {}, shifts: [], hasPin: {}, hasCard: {} })
 
 // ---- výkaz zamestnanca ----
 const currentId = ref(null)
@@ -202,6 +202,21 @@ async function saveShifts() {
     shiftBusy.value = false
   }
 }
+// tolerancia meškania a skoršieho odchodu oproti rozpisu
+const tolerance = ref('')
+const toleranceError = ref('')
+async function saveTolerance() {
+  try {
+    const s = await api.saveAttendanceSettings(session.companyId, { terminal: settings.value.terminal, autoBreak: settings.value.autoBreak, tolerance: toleranceInput(tolerance.value) })
+    view.value = { ...view.value, settings: s }
+    tolerance.value = s.tolerance ? String(s.tolerance) : ''
+    toleranceError.value = ''
+    toast.add({ severity: 'success', summary: s.tolerance ? `Tolerancia ${s.tolerance} min` : 'Bez tolerancie', life: 2500 })
+    load()
+  } catch (e) {
+    toleranceError.value = e.fields?.[0]?.message ?? e.message
+  }
+}
 const shiftError = (i) => ['name', 'workFrom', 'workTo', 'breakAt'].map((f) => shiftErrors.value[`shifts.${i}.${f}`]).find(Boolean) ?? ''
 // vlastná pracovná doba zamestnanca (prázdna = podľa firmy)
 const ownWork = ref({})
@@ -227,6 +242,8 @@ watch(setup, async (on) => {
     resetOwn()
     shiftRows.value = shiftsToForm(settings.value)
     shiftErrors.value = {}
+    tolerance.value = settings.value.tolerance ? String(settings.value.tolerance) : ''
+    toleranceError.value = ''
     work.value = { workFrom: settings.value.workFrom, workTo: settings.value.workTo, breakAt: settings.value.breakAt }
     workErrors.value = {}
   }
@@ -506,6 +523,13 @@ async function copyURL() {
           <Button label="Uložiť zmeny" icon="pi pi-check" size="small" severity="secondary" outlined :loading="shiftBusy" @click="saveShifts" />
         </div>
 
+        <form v-if="settings.shifts.length" class="tolerance" @submit.prevent="saveTolerance">
+          <FormField label="Tolerancia meškania (min)" :error="toleranceError" hint="meškanie a skorší odchod do toľkoto minút sa nehlási">
+            <InputText v-model="tolerance" size="small" inputmode="numeric" placeholder="0" fluid />
+          </FormField>
+          <Button type="submit" label="Uložiť" size="small" severity="secondary" outlined />
+        </form>
+
         <h3>Pracovná doba zamestnanca</h3>
         <p class="hint">Iba pre toho, kto pracuje inak ako firma (popoludňajšia zmena, kratší úväzok). Prázdne polia = pracovná doba firmy.</p>
         <div v-for="r in view?.rows ?? []" :key="`w${r.employee.id}`" class="own-row">
@@ -549,6 +573,17 @@ async function copyURL() {
 </template>
 
 <style scoped>
+.tolerance {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) auto;
+  gap: 8px;
+  align-items: start;
+  margin-top: 8px;
+}
+.tolerance > button {
+  margin-top: 1.35rem;
+  justify-self: start;
+}
 .plan {
   display: flex;
   flex-wrap: wrap;

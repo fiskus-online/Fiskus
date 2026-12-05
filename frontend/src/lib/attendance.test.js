@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceText, absenceToForm, balance, clock, durationMinutes, newAbsence, rowAbsences, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
+import { toleranceInput, planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceText, absenceToForm, balance, clock, durationMinutes, newAbsence, rowAbsences, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
 
 describe('dochádzka', () => {
   it.each([
@@ -239,4 +239,7 @@ describe('dochádzka', () => {
       expect(dayNote({ missed: true, events: [], absences: [], problems: [] })).toBe('neprišiel na zmenu')
     })
   })
+
+  it.each([['5', 5], [' 10 ', 10], ['', 0], [null, 0], [0, 0], ['päť', -1], ['-3', -1], ['2,5', -1]])('tolerancia meškania %s', (v, out) =>
+    expect(toleranceInput(v)).toBe(out))
 })

@@ -220,6 +220,12 @@ a odchýlky vypíše červenou:
 | **skorší odchod** | posledný odchod je skôr ako koniec zmeny |
 | **neprišiel na zmenu** | deň s rozpisom už uplynul a zamestnanec nemá dochádzku ani zapísanú neprítomnosť |
 
+**Tolerancia meškania** (Nastavenie dochádzky, pod zoznamom zmien) určí,
+koľko minút sa ešte nehlási — napríklad pri 5 minútach príchod o 6:05 na
+zmenu od 6:00 meškaním nie je, príchod o 6:06 sa nahlási ako meškanie
+0:06. Platí rovnako pre skorší odchod, najviac 60 minút. Tolerancia mení
+iba upozornenia, nie odpracovaný čas.
+
 Skorší príchod a neskorší odchod odchýlkou nie sú (rátajú sa ako čas
 mimo pracovnej doby). Deň so zapísanou neprítomnosťou sa nekontroluje —
 kto bol ráno u lekára, nemešká; stačí neprítomnosť zapísať a odchýlka
