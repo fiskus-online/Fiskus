@@ -43,8 +43,8 @@ export function nextKinds(state) {
   return ['in']
 }
 
-/** Rozdiel odpracovaného času a fondu; bez fondu null. */
-export const balance = (row) => (row.fundMinutes ? row.minutes - row.fundMinutes : null)
+/** Rozdiel odpracovaného času s ospravedlnenou neprítomnosťou a fondu; bez fondu null. */
+export const balance = (row) => (row.fundMinutes ? row.minutes + (row.absenceMinutes || 0) - row.fundMinutes : null)
 
 export function filterAttendance(rows = [], search = '') {
   const terms = searchTerms(search)
@@ -93,14 +93,14 @@ export function monthSheet(row, year, month) {
   }))
 }
 
-/** Poznámka k dňu vo vytlačenom výkaze: upozornenia, otvorená zmena, ručné zápisy a poznámky udalostí. */
+/** Poznámka k dňu vo vytlačenom výkaze: neprítomnosti, upozornenia, otvorená zmena, ručné zápisy a poznámky udalostí. */
 export function dayNote(day) {
   if (!day) return ''
-  const out = [...(day.problems ?? [])]
+  const out = [...(day.absences ?? []).map(absenceText), ...(day.problems ?? [])]
   if (day.open) out.push('zmena trvá')
   const events = day.events ?? []
   if (events.some((e) => e.manual)) out.push('zapísané ručne')
-  for (const e of events) if (e.note && !out.includes(e.note)) out.push(e.note)
+  for (const e of [...events, ...(day.absences ?? [])]) if (e.note && !out.includes(e.note)) out.push(e.note)
   return out.join('; ')
 }
 
@@ -155,4 +155,59 @@ export function workTimeOf(settings, employeeId) {
 export function ownWorkForm(settings, employeeId) {
   const own = settings?.work?.[employeeId] ?? {}
   return { workFrom: own.workFrom ?? '', workTo: own.workTo ?? '', breakAt: own.breakAt ?? '' }
+}
+
+/** Dôvody neprítomnosti (rovnaké kódy a poradie ako na serveri). */
+export const absenceKinds = {
+  doctor: 'Lekár',
+  escort: 'Sprevádzanie k lekárovi',
+  trip: 'Služobná cesta',
+  leave: 'Dovolenka',
+  sick: 'PN',
+  care: 'OČR',
+  comp: 'Náhradné voľno',
+  unpaid: 'Neplatené voľno',
+  unexcused: 'Neospravedlnená neprítomnosť',
+  other: 'Iná prekážka v práci',
+}
+export const absenceLabel = (k) => absenceKinds[k] ?? k
+export const absenceOptions = Object.entries(absenceKinds).map(([value, label]) => ({ value, label }))
+
+/** „Lekár 2:00“ alebo „Služobná cesta celý deň“. */
+export function absenceText(ab) {
+  return `${absenceLabel(ab.kind)} ${ab.minutes ? clock(ab.minutes) : 'celý deň'}`
+}
+
+/** Dĺžka „2“, „2,5“, „2.5“, „2:30“ → minúty; neplatná alebo nulová → 0. */
+export function durationMinutes(s) {
+  const t = String(s ?? '').trim().replace(',', '.')
+  if (/^\d{1,2}:\d{1,2}$/.test(t)) {
+    const [h, m] = t.split(':').map(Number)
+    return m > 59 ? 0 : h * 60 + m
+  }
+  if (/^\d{1,2}(\.\d{1,2})?$/.test(t)) return Math.round(Number(t) * 60)
+  return 0
+}
+
+export function newAbsence(employeeId, date) {
+  return { id: 0, employeeId, date, kind: 'doctor', whole: false, length: '', note: '' }
+}
+
+export function absenceToForm(ab) {
+  return { id: ab.id, employeeId: ab.employeeId, date: ab.date, kind: ab.kind, whole: !ab.minutes, length: ab.minutes ? clock(ab.minutes) : '', note: ab.note ?? '' }
+}
+
+/** Formulár → údaje pre server; nevyplnená dĺžka pri neprítomnosti na časť dňa je chyba (null). */
+export function absenceFromForm(f) {
+  const minutes = f.whole ? 0 : durationMinutes(f.length)
+  if (!f.whole && !minutes) return null
+  return { employeeId: f.employeeId, date: f.date, kind: f.kind, minutes, note: f.note ?? '' }
+}
+
+/** Neprítomnosti zamestnanca v mesiaci podľa dôvodu (nenulové, v poradí dôvodov). */
+export function rowAbsences(row) {
+  const by = row?.absenceByKind ?? {}
+  return Object.keys(absenceKinds)
+    .map((kind) => ({ kind, label: absenceKinds[kind], minutes: by[kind] || 0 }))
+    .filter((x) => x.minutes > 0)
 }

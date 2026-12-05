@@ -92,6 +92,37 @@ príkaz alebo s jeho súhlasom).
 Zvýhodnenia sa zatiaľ do miezd neprenášajú samy: sumu za hodiny z výkazu
 zadáte vo mzdách do poľa **Odmeny a príplatky**.
 
+## Neprítomnosť
+
+Keď zamestnanec nie je v práci, zapíšete vo výkaze dôvod tlačidlom
+**Neprítomnosť**: deň, dôvod, dĺžku a prípadne poznámku.
+
+| Dôvod | Príklad |
+|---|---|
+| Lekár, Sprevádzanie k lekárovi | vyšetrenie, sprevádzanie dieťaťa |
+| Služobná cesta | školenie, montáž mimo firmy |
+| Dovolenka, PN, OČR | celé dni neprítomnosti |
+| Náhradné voľno, Neplatené voľno | dohodnuté voľno |
+| Neospravedlnená neprítomnosť | zmena, na ktorú zamestnanec neprišiel |
+| Iná prekážka v práci | svadba, pohreb, sťahovanie |
+
+- **Dĺžka** sa píše ako `2:30` alebo `2,5`. **Celý deň** je denný pracovný
+  čas zamestnanca (týždenný čas / 5; pri polovičnom úväzku 4 hodiny, bez
+  určeného času 8 hodín).
+- V jednom dni môže byť práca aj neprítomnosť (ráno lekár, potom zmena)
+  aj viac neprítomností. Kliknutím na značku neprítomnosť upravíte alebo
+  zmažete; každá zmena je v zázname zmien (audit).
+- **Rozdiel oproti fondu** ráta ospravedlnenú neprítomnosť k odpracovanému
+  času — týždeň dovolenky teda nevyrobí mínus. Neospravedlnená
+  neprítomnosť sa k nemu neráta.
+
+Súčty podľa dôvodu sú vo výkaze zamestnanca, na vytlačenom výkaze
+a v exporte; v prehľade je stĺpec **Neprítomnosť**.
+
+Neprítomnosť v dochádzke je evidencia — mzdu sama nemení. Dovolenku a PN
+na výpočet náhrad zadáte vo [mzdách](index.md#dovolenka-a-pn); do miezd sa
+z dochádzky prenáša iba odpracovaný čas.
+
 ## Pracovná doba
 
 V **Nastavení** dochádzky zadáte **pracovnú dobu** firmy — od, do a čas
@@ -135,8 +166,8 @@ Mesačný výkaz dochádzky vytlačíte alebo uložíte do PDF:
 - **Tlač** vo výkaze zamestnanca vytlačí iba jeho.
 
 Na hárku je firma, zamestnanec a mesiac, pri každom dni príchod, odchod,
-prestávky a odpracovaný čas, v poznámke upozornenia, ručné zápisy
-a poznámky k udalostiam. Dole je odpracovaný čas spolu, fond pracovného
+prestávky a odpracovaný čas, v poznámke neprítomnosti, upozornenia, ručné
+zápisy a poznámky. Dole je odpracovaný čas spolu, fond pracovného
 času, rozdiel a miesto na podpis zamestnanca a zamestnávateľa. V okne
 tlače zvoľte „Uložiť ako PDF“, ak chcete výkaz archivovať alebo poslať.
 
@@ -161,5 +192,3 @@ dochádzky; ručne zadané hodiny ostatných zamestnancov sa nemenia.
 
 Pri mesačnej mzde sa hodiny z dochádzky do miezd neprenášajú — mzda sa
 nekráti podľa dochádzky; dovolenku a PN zadávate vo mzdách.
-
-Dochádzka zatiaľ neeviduje dôvody neprítomnosti (lekár, služobná cesta).

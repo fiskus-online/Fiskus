@@ -104,6 +104,17 @@ func seedAttendance(ctx context.Context, a *app.App, c store.Company, ids []int6
 				return err
 			}
 		}
+		// neprítomnosti: elektrikár bol hodinu u lekára, účtovníčka na služobnej ceste
+		if n == 0 {
+			for _, ab := range []attendance.Absence{
+				{EmployeeID: ids[0], Date: d.String(), Kind: attendance.Doctor, Minutes: 60, Note: "preventívna prehliadka"},
+				{EmployeeID: ids[1], Date: d.String(), Kind: attendance.Trip, Note: "školenie v Bratislave"},
+			} {
+				if _, err := a.SaveAttendanceAbsence(ctx, c.ID, d.Year(), d.Month(), ab); err != nil {
+					return err
+				}
+			}
+		}
 		// študent na brigáde (hodinová mzda) — hodiny sa dajú prevziať do miezd
 		if n < 2 {
 			if err := punch(d, ids[2], "13:00", attendance.In); err != nil {

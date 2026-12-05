@@ -64,6 +64,42 @@ func (s *Server) deleteAttendanceEvent(w http.ResponseWriter, r *http.Request) {
 	s.attendanceResult(w)(s.App.DeleteAttendanceEvent(r.Context(), cid, year, month, id))
 }
 
+// saveAttendanceAbsence: POST …/attendance/{year}/{month}/absences, PUT …/absences/{id}
+func (s *Server) saveAttendanceAbsence(w http.ResponseWriter, r *http.Request) {
+	cid, year, month, ok := s.payrollPeriod(w, r)
+	if !ok {
+		return
+	}
+	var ab attendance.Absence
+	if !decode(w, r, &ab) {
+		return
+	}
+	ab.ID = 0
+	if r.Method == http.MethodPut {
+		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+		if err != nil || id <= 0 {
+			writeErr(w, http.StatusBadRequest, "Neplatná neprítomnosť", nil)
+			return
+		}
+		ab.ID = id
+	}
+	s.attendanceResult(w)(s.App.SaveAttendanceAbsence(r.Context(), cid, year, month, ab))
+}
+
+// deleteAttendanceAbsence: DELETE …/attendance/{year}/{month}/absences/{id}
+func (s *Server) deleteAttendanceAbsence(w http.ResponseWriter, r *http.Request) {
+	cid, year, month, ok := s.payrollPeriod(w, r)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "Neplatná neprítomnosť", nil)
+		return
+	}
+	s.attendanceResult(w)(s.App.DeleteAttendanceAbsence(r.Context(), cid, year, month, id))
+}
+
 // putAttendanceSettings: PUT …/attendance-settings — terminál a automatická prestávka
 func (s *Server) putAttendanceSettings(w http.ResponseWriter, r *http.Request) {
 	cid, ok := s.company(w, r)

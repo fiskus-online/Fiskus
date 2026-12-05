@@ -122,4 +122,46 @@ func TestAttendanceAPI(t *testing.T) {
 	e.do("DELETE", fmt.Sprintf("%s/attendance/2026/10/events/%d", base, v.Rows[0].Days[0].Events[1].ID), nil, 200, &v)
 	e.do("DELETE", base+"/attendance/2026/10/events/999", nil, 422, nil)
 	e.do("GET", base+"/attendance/2026/13", nil, 400, nil)
+
+	// neprítomnosti
+	var av struct {
+		Rows []struct {
+			AbsenceMinutes int `json:"absenceMinutes"`
+			Days           []struct {
+				Date     string `json:"date"`
+				Absences []struct {
+					ID     int64 `json:"id"`
+					Length int   `json:"length"`
+				} `json:"absences"`
+			} `json:"days"`
+		} `json:"rows"`
+	}
+	abs := base + "/attendance/2026/10/absences"
+	e.do("POST", abs, fmt.Sprintf(`{"employeeId":%d,"date":"2026-10-30","kind":"doctor","minutes":90}`, emp.ID), 200, &av)
+	if av.Rows[0].AbsenceMinutes != 90 {
+		t.Fatalf("po zápise neprítomnosti: %+v", av.Rows[0])
+	}
+	var aid int64
+	for _, d := range av.Rows[0].Days {
+		if d.Date == "2026-10-30" && len(d.Absences) == 1 {
+			aid = d.Absences[0].ID
+		}
+	}
+	if aid == 0 {
+		t.Fatalf("neprítomnosť nie je v dni: %+v", av.Rows[0].Days)
+	}
+	e.do("POST", abs, fmt.Sprintf(`{"employeeId":%d,"date":"2026-11-02","kind":"doctor"}`, emp.ID), 422, nil)
+	e.do("POST", abs, fmt.Sprintf(`{"employeeId":%d,"date":"2026-10-30","kind":"holiday"}`, emp.ID), 422, nil)
+	e.do("PUT", fmt.Sprintf("%s/%d", abs, aid), fmt.Sprintf(`{"employeeId":%d,"date":"2026-10-30","kind":"trip","minutes":0}`, emp.ID), 200, &av)
+	if av.Rows[0].AbsenceMinutes != 480 {
+		t.Errorf("celý deň: %+v", av.Rows[0])
+	}
+	e.do("PUT", abs+"/x", `{}`, 400, nil)
+	e.do("PUT", abs+"/999", fmt.Sprintf(`{"employeeId":%d,"date":"2026-10-30","kind":"trip"}`, emp.ID), 422, nil)
+	e.do("DELETE", fmt.Sprintf("%s/%d", abs, aid), nil, 200, &av)
+	if av.Rows[0].AbsenceMinutes != 0 {
+		t.Errorf("po zmazaní: %+v", av.Rows[0])
+	}
+	e.do("DELETE", abs+"/999", nil, 422, nil)
+	e.do("DELETE", abs+"/x", nil, 400, nil)
 }

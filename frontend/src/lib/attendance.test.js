@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balance, clock, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
+import { absenceFromForm, absenceText, absenceToForm, balance, clock, durationMinutes, newAbsence, rowAbsences, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
 
 describe('dochádzka', () => {
   it.each([
@@ -130,5 +130,47 @@ describe('dochádzka', () => {
   it('formulár vlastnej doby je prázdny, kým ju zamestnanec nemá', () => {
     expect(ownWorkForm({ workFrom: '07:00', work: {} }, 5)).toEqual({ workFrom: '', workTo: '', breakAt: '' })
     expect(ownWorkForm({ work: { 5: { workFrom: '13:00', workTo: '20:00', breakAt: '17:00' } } }, 5)).toEqual({ workFrom: '13:00', workTo: '20:00', breakAt: '17:00' })
+  })
+
+  it('ospravedlnená neprítomnosť sa ráta do rozdielu oproti fondu', () => {
+    expect(balance({ minutes: 480, absenceMinutes: 120, fundMinutes: 600 })).toBe(0)
+    expect(balance({ minutes: 0, absenceMinutes: 480, unexcusedMinutes: 480, fundMinutes: 960 })).toBe(-480)
+  })
+
+  it.each([
+    ['2', 120],
+    ['2,5', 150],
+    ['2.25', 135],
+    ['2:30', 150],
+    ['0:45', 45],
+    ['', 0],
+    ['2:75', 0],
+    ['dve', 0],
+    ['-1', 0],
+  ])('dĺžka %s', (s, out) => expect(durationMinutes(s)).toBe(out))
+
+  it.each([
+    [{ kind: 'doctor', minutes: 120 }, 'Lekár 2:00'],
+    [{ kind: 'trip', minutes: 0 }, 'Služobná cesta celý deň'],
+    [{ kind: 'xy', minutes: 30 }, 'xy 0:30'],
+  ])('text neprítomnosti %#', (ab, out) => expect(absenceText(ab)).toBe(out))
+
+  it('formulár neprítomnosti', () => {
+    expect(newAbsence(5, '2026-12-01')).toEqual({ id: 0, employeeId: 5, date: '2026-12-01', kind: 'doctor', whole: false, length: '', note: '' })
+    const f = absenceToForm({ id: 7, employeeId: 5, date: '2026-12-01', kind: 'doctor', minutes: 90, length: 90 })
+    expect(f).toEqual({ id: 7, employeeId: 5, date: '2026-12-01', kind: 'doctor', whole: false, length: '1:30', note: '' })
+    expect(absenceFromForm(f)).toEqual({ employeeId: 5, date: '2026-12-01', kind: 'doctor', minutes: 90, note: '' })
+    expect(absenceToForm({ id: 8, employeeId: 5, date: '2026-12-02', kind: 'trip', minutes: 0, note: 'Viedeň' }).whole).toBe(true)
+    expect(absenceFromForm({ ...f, whole: true, length: '3' }).minutes).toBe(0)
+    expect(absenceFromForm({ ...f, length: '' })).toBeNull()
+  })
+
+  it('neprítomnosti podľa dôvodu a v poznámke dňa', () => {
+    expect(rowAbsences({ absenceByKind: { trip: 480, doctor: 120, leave: 0 } })).toEqual([
+      { kind: 'doctor', label: 'Lekár', minutes: 120 },
+      { kind: 'trip', label: 'Služobná cesta', minutes: 480 },
+    ])
+    expect(rowAbsences({})).toEqual([])
+    expect(dayNote({ absences: [{ kind: 'doctor', minutes: 120, note: 'kontrola' }], events: [] })).toBe('Lekár 2:00; kontrola')
   })
 })

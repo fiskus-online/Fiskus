@@ -19,7 +19,7 @@ import { kindLabel as calendarKind, repeatLabel, stateOf } from './calendar.js'
 import { docKindLabel, emailStatus } from './emails.js'
 import { addressText, personsText } from './contacts.js'
 import { contractLabel, employeeName, insurerLabel, leaveKindLabel } from './payroll.js'
-import { clock, stateInfo } from './attendance.js'
+import { absenceText, clock, stateInfo } from './attendance.js'
 import { eurBalance, eurSummary, isForeignCurrency, purchaseEUR, sourceLabel } from './fx.js'
 
 const t = (header, value, width) => ({ header, value, width })
@@ -924,7 +924,9 @@ export const attendanceColumns = [
   t('Odpracované dni', (r) => String(r.workedDays), 10),
   t('Odpracované (h:mm)', (r) => clock(r.minutes), 12),
   t('Fond (h:mm)', (r) => (r.fundMinutes ? clock(r.fundMinutes) : ''), 12),
-  t('Rozdiel (h:mm)', (r) => (r.fundMinutes ? clock(r.minutes - r.fundMinutes) : ''), 12),
+  t('Neprítomnosť (h:mm)', (r) => (r.absenceMinutes ? clock(r.absenceMinutes) : ''), 12),
+  t('Neospravedlnená (h:mm)', (r) => (r.unexcusedMinutes ? clock(r.unexcusedMinutes) : ''), 12),
+  t('Rozdiel (h:mm)', (r) => (r.fundMinutes ? clock(r.minutes + (r.absenceMinutes || 0) - r.fundMinutes) : ''), 12),
   t('V noci (h:mm)', (r) => (r.nightMinutes ? clock(r.nightMinutes) : ''), 10),
   t('V sobotu (h:mm)', (r) => (r.saturdayMinutes ? clock(r.saturdayMinutes) : ''), 10),
   t('V nedeľu (h:mm)', (r) => (r.sundayMinutes ? clock(r.sundayMinutes) : ''), 10),
@@ -946,7 +948,9 @@ export const attendanceDayColumns = [
   t('V nedeľu (h:mm)', (r) => (r.day?.sunday ? clock(r.day.sunday) : ''), 10),
   t('Vo sviatok (h:mm)', (r) => (r.day?.holiday ? clock(r.day.holiday) : ''), 10),
   t('Mimo pracovnej doby (h:mm)', (r) => (r.day?.outside ? clock(r.day.outside) : ''), 12),
-  t('Poznámka', (r) => [...(r.day?.problems ?? []), ...(r.day?.events ?? []).map((e) => e.note).filter(Boolean)].join('; '), 30),
+  t('Neprítomnosť', (r) => (r.day?.absences ?? []).map(absenceText).join('; '), 26),
+  t('Neprítomnosť (h:mm)', (r) => (r.day?.absenceMinutes ? clock(r.day.absenceMinutes) : ''), 12),
+  t('Poznámka', (r) => [...(r.day?.problems ?? []), ...[...(r.day?.events ?? []), ...(r.day?.absences ?? [])].map((e) => e.note).filter(Boolean)].join('; '), 30),
 ]
 
 export const leaveColumns = [

@@ -9,7 +9,7 @@ import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { addressLines } from '../lib/parties.js'
 import { employeeName, periodLabel } from '../lib/payroll.js'
-import { balance, clock, dayNote, extrasText, monthSheet, printRows, rowExtras, shortDate, weekday, workTimeLabel, workTimeOf } from '../lib/attendance.js'
+import { balance, clock, dayNote, extrasText, monthSheet, printRows, rowAbsences, rowExtras, shortDate, weekday, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -106,17 +106,21 @@ const print = () => window.print()
             <td class="num">{{ clock(balance(r)) }}</td>
             <td />
           </tr>
-          <tr v-for="x in rowExtras(r)" :key="x.label" class="fund">
-            <td colspan="4">Z toho {{ x.label.toLowerCase() }}</td>
-            <td class="num">{{ clock(x.minutes) }}</td>
-            <td />
-          </tr>
         </tfoot>
       </table>
+      <p v-if="rowExtras(r).length" class="sums">
+        <strong>Z odpracovaného času:</strong>
+        <span v-for="x in rowExtras(r)" :key="x.label">{{ x.label.toLowerCase() }} {{ clock(x.minutes) }}</span>
+      </p>
+      <p v-if="rowAbsences(r).length" class="sums">
+        <strong>Neprítomnosť:</strong>
+        <span v-for="x in rowAbsences(r)" :key="x.kind">{{ x.label }} {{ clock(x.minutes) }}</span>
+      </p>
       <p class="legend">
         Časy sú v hodinách a minútach. Zmena patrí dňu, v ktorom sa začala. Noc je čas od 22:00 do 6:00.
-        <template v-if="workTimeLabel(workTimeOf(view?.settings, r.employee.id))">Pracovná doba {{ workTimeLabel(workTimeOf(view.settings, r.employee.id)) }}.</template>
-        <template v-if="autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</template>
+        <span v-if="r.fundMinutes && r.absenceMinutes">Rozdiel porovnáva odpracovaný čas s ospravedlnenou neprítomnosťou a fond.</span>
+        <span v-if="workTimeLabel(workTimeOf(view?.settings, r.employee.id))">Pracovná doba {{ workTimeLabel(workTimeOf(view.settings, r.employee.id)) }}.</span>
+        <span v-if="autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</span>
       </p>
       <footer class="sign">
         <span>Dňa: ……………………</span>
@@ -221,7 +225,7 @@ h1 {
   padding: 3px 5px;
 }
 .days td {
-  padding: 2.2px 5px;
+  padding: 1.7px 5px;
   border-bottom: 1px solid #d5dbe2;
   vertical-align: top;
 }
@@ -259,6 +263,16 @@ h1 {
 .days tfoot .total {
   border-bottom: 3px double #1d2633;
 }
+.sums {
+  margin: 5px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  font-variant-numeric: tabular-nums;
+}
+.legend span {
+  margin-right: 0.3em;
+}
 .legend {
   margin: 8px 0 0;
   font-size: 8pt;
@@ -269,7 +283,7 @@ h1 {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 14mm;
+  margin-top: 10mm;
 }
 @media (max-width: 600px) {
   .tip {
@@ -306,10 +320,15 @@ h1 {
   .toolbar {
     display: none;
   }
+  /* okraje dáva strana tlače; bez vlastných okrajov sa mesiac zmestí na jednu A4 */
   .sheet {
     margin: 0;
+    padding: 0;
     box-shadow: none;
     min-height: auto;
+  }
+  .sign {
+    break-inside: avoid;
   }
 }
 </style>

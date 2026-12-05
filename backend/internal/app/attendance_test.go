@@ -423,3 +423,148 @@ func TestAttendanceEmployeeWorkTime(t *testing.T) {
 		t.Error("neexistujúci zamestnanec prešiel")
 	}
 }
+
+func TestAttendanceAbsences(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	full, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Eva", LastName: "Celá", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	part, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Ivo", LastName: "Polovičný", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("600"), Hours: m.MustParse("20")})
+	hourly, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Hana", LastName: "Hodinová", Contract: payroll.DoBPS, Insurer: "25",
+		Start: "2026-01-01", Hourly: true, Wage: m.MustParse("7")})
+	gone, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Ján", LastName: "Bývalý", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", End: "2026-06-30", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+
+	bad := []struct {
+		name  string
+		ab    attendance.Absence
+		field string
+	}{
+		{"bez dňa", attendance.Absence{EmployeeID: full.ID, Kind: attendance.Doctor}, "date"},
+		{"neexistujúci deň", attendance.Absence{EmployeeID: full.ID, Date: "2026-12-32", Kind: attendance.Doctor}, "date"},
+		{"iný mesiac", attendance.Absence{EmployeeID: full.ID, Date: "2026-11-30", Kind: attendance.Doctor}, "date"},
+		{"neznámy dôvod", attendance.Absence{EmployeeID: full.ID, Date: "2026-12-01", Kind: "holiday"}, "kind"},
+		{"záporná dĺžka", attendance.Absence{EmployeeID: full.ID, Date: "2026-12-01", Kind: attendance.Doctor, Minutes: -5}, "minutes"},
+		{"dlhšia ako deň", attendance.Absence{EmployeeID: full.ID, Date: "2026-12-01", Kind: attendance.Doctor, Minutes: 1441}, "minutes"},
+		{"neexistujúci zamestnanec", attendance.Absence{EmployeeID: 999, Date: "2026-12-01", Kind: attendance.Doctor}, "employeeId"},
+		{"po skončení pomeru", attendance.Absence{EmployeeID: gone.ID, Date: "2026-12-01", Kind: attendance.Doctor}, "employeeId"},
+		{"dlhá poznámka", attendance.Absence{EmployeeID: full.ID, Date: "2026-12-01", Kind: attendance.Doctor, Note: strings.Repeat("x", 201)}, "note"},
+	}
+	for _, tt := range bad {
+		_, err := a.SaveAttendanceAbsence(ctx, cid, 2026, 12, tt.ab)
+		var ve *invoice.ValidationError
+		if !errors.As(err, &ve) || ve.Fields[0].Field != tt.field {
+			t.Errorf("%s: %v", tt.name, err)
+		}
+	}
+
+	save := func(ab attendance.Absence) AttendanceView {
+		t.Helper()
+		v, err := a.SaveAttendanceAbsence(ctx, cid, 2026, 12, ab)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	rowOf := func(v AttendanceView, id int64) AttendanceRow {
+		t.Helper()
+		for _, r := range v.Rows {
+			if r.Employee.ID == id {
+				return r
+			}
+		}
+		t.Fatalf("zamestnanec %d chýba", id)
+		return AttendanceRow{}
+	}
+	// 1. 12. odpracované 6:00 a lekár 2:00; 2. 12. služobná cesta celý deň; 3. 12. neospravedlnená celý deň
+	for at, k := range map[string]attendance.Kind{"2026-12-01T08:00": attendance.In, "2026-12-01T14:00": attendance.Out} {
+		if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: full.ID, At: at, Kind: k}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(attendance.Absence{EmployeeID: full.ID, Date: "2026-12-01", Kind: attendance.Doctor, Minutes: 120, Note: " kontrola "})
+	save(attendance.Absence{EmployeeID: full.ID, Date: "2026-12-02", Kind: attendance.Trip})
+	save(attendance.Absence{EmployeeID: full.ID, Date: "2026-12-03", Kind: attendance.Unexcused})
+	save(attendance.Absence{EmployeeID: part.ID, Date: "2026-12-02", Kind: attendance.Leave})
+	v := save(attendance.Absence{EmployeeID: hourly.ID, Date: "2026-12-02", Kind: attendance.Sick})
+
+	r := rowOf(v, full.ID)
+	if r.Minutes != 360 || r.WorkedDays != 1 || r.AbsenceMinutes != 600 || r.UnexcusedMinutes != 480 || len(r.Days) != 3 {
+		t.Errorf("celý úväzok: odpracované %d, dni %d, neprítomnosť %d, neospravedlnená %d, dní %d",
+			r.Minutes, r.WorkedDays, r.AbsenceMinutes, r.UnexcusedMinutes, len(r.Days))
+	}
+	if r.AbsenceByKind["doctor"] != 120 || r.AbsenceByKind["trip"] != 480 || r.AbsenceByKind["unexcused"] != 480 {
+		t.Errorf("podľa dôvodu: %v", r.AbsenceByKind)
+	}
+	d := r.Days[0]
+	if d.Date != "2026-12-01" || d.Minutes != 360 || d.AbsenceMinutes != 120 || len(d.Absences) != 1 || d.Absences[0].Note != "kontrola" || d.Absences[0].Length != 120 {
+		t.Errorf("deň s prácou aj lekárom: %+v", d)
+	}
+	if d := r.Days[1]; d.Date != "2026-12-02" || d.Minutes != 0 || d.AbsenceMinutes != 480 || d.Events == nil || d.Problems == nil {
+		t.Errorf("deň iba s neprítomnosťou: %+v", d)
+	}
+	if got := rowOf(v, part.ID).AbsenceMinutes; got != 240 {
+		t.Errorf("polovičný úväzok, celý deň = %d min, chcem 240", got)
+	}
+	if got := rowOf(v, hourly.ID).AbsenceMinutes; got != 480 {
+		t.Errorf("bez pracovného času, celý deň = %d min, chcem 480", got)
+	}
+
+	// neprítomnosť sa do miezd ako odpracované hodiny neprenáša
+	pv, err := a.Payroll(ctx, cid, 2026, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := pv.Attendance[hourly.ID]; ok {
+		t.Error("zamestnanec iba s neprítomnosťou má dochádzku pre mzdy")
+	}
+	if got := pv.Attendance[full.ID]; !got.Hours.Equal(m.MustParse("6")) {
+		t.Errorf("hodiny pre mzdy %s, chcem 6", got.Hours)
+	}
+
+	// úprava a zmazanie
+	ab := r.Days[1].Absences[0]
+	ab.Kind, ab.Minutes = attendance.Doctor, 60
+	if r = rowOf(save(ab), full.ID); r.AbsenceMinutes != 180 || r.AbsenceByKind["trip"] != 0 || r.AbsenceByKind["doctor"] != 180 {
+		t.Errorf("po úprave: %d %v", r.AbsenceMinutes, r.AbsenceByKind)
+	}
+	ab.EmployeeID = part.ID
+	if _, err := a.SaveAttendanceAbsence(ctx, cid, 2026, 12, ab); err == nil {
+		t.Error("neprítomnosť sa dala presunúť inému zamestnancovi")
+	}
+	if _, err := a.DeleteAttendanceAbsence(ctx, cid, 2026, 12, 9999); err == nil {
+		t.Error("zmazanie neexistujúcej prešlo")
+	}
+	v, err = a.DeleteAttendanceAbsence(ctx, cid, 2026, 12, ab.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r = rowOf(v, full.ID); r.AbsenceMinutes != 120 || len(r.Days) != 2 {
+		t.Errorf("po zmazaní: %d min, %d dní", r.AbsenceMinutes, len(r.Days))
+	}
+}
+
+func TestAttendanceAbsenceFund(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	// týždenne 1 hodina = 12 minút denne; fond decembra je niekoľko hodín
+	emp, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Ota", LastName: "Krátky", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("300"), Hours: m.MustParse("1")})
+	v, err := a.SaveAttendanceAbsence(ctx, cid, 2026, 12, attendance.Absence{EmployeeID: emp.ID, Date: "2026-12-01", Kind: attendance.Trip, Minutes: 600})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := v.Rows[0]; r.FundMinutes == 0 || r.OverMinutes != 600-r.FundMinutes {
+		t.Errorf("ospravedlnená sa ráta k fondu: fond %d, nad fond %d", r.FundMinutes, r.OverMinutes)
+	}
+	v, err = a.SaveAttendanceAbsence(ctx, cid, 2026, 12, attendance.Absence{EmployeeID: emp.ID, Date: "2026-12-02", Kind: attendance.Unexcused, Minutes: 600})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := v.Rows[0]; r.OverMinutes != 600-r.FundMinutes || r.UnexcusedMinutes != 600 {
+		t.Errorf("neospravedlnená sa k fondu neráta: nad fond %d, neospravedlnená %d", r.OverMinutes, r.UnexcusedMinutes)
+	}
+}
