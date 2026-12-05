@@ -1249,3 +1249,66 @@ func TestAttendanceTolerance(t *testing.T) {
 		}
 	}
 }
+
+func TestPayrollObstaclesFromAttendance(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	// 1 740 € pri 40 h týždenne: pravdepodobný priemerný zárobok 10,0385 €/h
+	monthly, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Eva", LastName: "Mesačná", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1740"), Hours: m.MustParse("40")})
+	student, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Samo", LastName: "Študent", Contract: payroll.DoBPS, Insurer: "25",
+		Start: "2026-01-01", Hourly: true, Wage: m.MustParse("7"), Hours: m.MustParse("10")})
+	absent := func(emp int64, date string, k attendance.AbsenceKind, min int) {
+		t.Helper()
+		if _, err := a.SaveAttendanceAbsence(ctx, cid, 2026, 12, attendance.Absence{EmployeeID: emp, Date: date, Kind: k, Minutes: min}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Eva: lekár 2 h a sprevádzanie 1,5 h; Samo (dohoda): lekár 2 h a jedna zmena
+	absent(monthly.ID, "2026-12-01", attendance.Doctor, 120)
+	absent(monthly.ID, "2026-12-02", attendance.Escort, 90)
+	absent(student.ID, "2026-12-01", attendance.Doctor, 120)
+	for at, k := range map[string]attendance.Kind{"2026-12-02T13:00": attendance.In, "2026-12-02T17:00": attendance.Out} {
+		if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: student.ID, At: at, Kind: k}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v, err := a.PayrollHoursFromAttendance(ctx, cid, 2026, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range v.Rows {
+		switch r.Employee.ID {
+		case monthly.ID:
+			// náhrada 3,5 h × 10,0385 = 35,13; mzda sa kráti o 3,5 h fondu, hrubá je mzda − krátenie + náhrada
+			if !r.Input.ObstacleHours.Equal(m.MustParse("3.5")) || !r.Result.ObstaclePay.Equal(m.MustParse("35.13")) || !r.Result.Leave.Equal(m.MustParse("35.13")) {
+				t.Errorf("mesačná mzda: hodiny %s, náhrada %s, náhrady spolu %s", r.Input.ObstacleHours, r.Result.ObstaclePay, r.Result.Leave)
+			}
+			if r.Result.BaseWage.Cmp(m.MustParse("1740")) >= 0 || !r.Result.Gross.Equal(r.Result.BaseWage.Add(m.MustParse("35.13"))) {
+				t.Errorf("mesačná mzda: základ %s, hrubá %s", r.Result.BaseWage, r.Result.Gross)
+			}
+			if !r.Input.LeaveHours.IsZero() {
+				t.Errorf("lekár sa nesmie rátať ako dovolenka: %s", r.Input.LeaveHours)
+			}
+		case student.ID:
+			// dohoda: hodiny áno, náhrada za lekára nie
+			if !r.Input.Hours.Equal(m.MustParse("4")) || !r.Input.ObstacleHours.IsZero() || !r.Result.Gross.Equal(m.MustParse("28")) {
+				t.Errorf("dohoda: hodiny %s, prekážky %s, hrubá %s", r.Input.Hours, r.Input.ObstacleHours, r.Result.Gross)
+			}
+		}
+	}
+	// lekár nie je čerpanie dovolenky
+	lv, err := a.Leaves(ctx, cid, 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range lv.List {
+		if row.Employee.ID == monthly.ID && row.Taken.Sign() != 0 {
+			t.Errorf("čerpanie dovolenky %s, chcem 0", row.Taken)
+		}
+	}
+	if _, err := a.SavePayroll(ctx, cid, 2026, 12, []payroll.Input{{EmployeeID: monthly.ID, ObstacleHours: m.MustParse("-1")}}); err == nil {
+		t.Error("záporné hodiny prekážok prešli")
+	}
+}

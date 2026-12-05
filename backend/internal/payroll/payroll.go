@@ -207,6 +207,10 @@ type Input struct {
 	// Surcharges sú mzdové zvýhodnenia za nočnú prácu, sobotu, nedeľu a sviatok
 	// (z dochádzky alebo zadané ručne); sú súčasťou hrubej mzdy.
 	Surcharges money.Dec `json:"surcharges"`
+	// ObstacleHours sú hodiny prekážok v práci s náhradou mzdy v sume priemerného
+	// zárobku (§ 141 ZP: vyšetrenie alebo ošetrenie, sprevádzanie rodinného
+	// príslušníka); nerátajú sa do čerpania dovolenky.
+	ObstacleHours money.Dec `json:"obstacleHours"`
 	// OvertimeHours sú hodiny práce nadčas (§ 121 ZP): patrí za ne mzda
 	// a zvýhodnenie 25 % priemerného zárobku.
 	OvertimeHours money.Dec   `json:"overtimeHours"`
@@ -243,6 +247,7 @@ type Result struct {
 	SickPay        money.Dec `json:"sickPay"`      // náhrada príjmu pri PN
 	Leave          money.Dec `json:"leave"`        // náhrada mzdy spolu
 	LeavePay       money.Dec `json:"leavePay"`     // z toho z priemerného zárobku
+	ObstaclePay    money.Dec `json:"obstaclePay"`  // z toho za prekážky v práci (lekár, sprevádzanie)
 	AvgHourly      money.Dec `json:"avgHourly"`    // použitý priemerný hodinový zárobok
 	Surcharges     money.Dec `json:"surcharges"`   // mzdové zvýhodnenia (noc, sobota, nedeľa, sviatok) v hrubej mzde
 	OvertimeWage   money.Dec `json:"overtimeWage"` // mzda za hodiny nadčasu (mesačná mzda)

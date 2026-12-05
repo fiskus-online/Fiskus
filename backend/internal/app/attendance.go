@@ -1000,8 +1000,9 @@ type PayrollAttendance struct {
 	TripHours money.Dec `json:"tripHours"`
 	// LeaveHours je dovolenka zapísaná v dochádzke (prevezme sa do hodín dovolenky)
 	LeaveHours money.Dec `json:"leaveHours"`
-	// SickHours a PaidHours: PN a prekážky v práci s náhradou mzdy (lekár,
-	// sprevádzanie) — iba upozornenie, do miezd sa zadávajú ručne
+	// SickHours: PN je iba upozornenie, do miezd sa zadáva ručne. PaidHours:
+	// prekážky v práci s náhradou mzdy (lekár, sprevádzanie) — prevezmú sa do
+	// hodín prekážok, okrem dohôd (tam náhrada nepatrí)
 	SickHours money.Dec `json:"sickHours"`
 	PaidHours money.Dec `json:"paidHours"`
 	// OverHours je čas nad fond pracovného času (mesačná mzda) — návrh hodín
@@ -1080,7 +1081,8 @@ func (a *App) PayrollHoursFromAttendance(ctx context.Context, cid int64, year, m
 		// prevziať je čo: hodiny pri hodinovej mzde, zvýhodnenia z dochádzky,
 		// alebo vynulovať zvýhodnenia prevzaté skôr
 		at, ok := v.Attendance[r.Employee.ID]
-		if ok && ((r.Employee.Hourly && (at.Hours.Sign() > 0 || at.Problems > 0 || at.Open)) || !at.Surcharge.Total.IsZero() || !in.Surcharges.IsZero() || at.LeaveHours.Sign() > 0) {
+		if ok && ((r.Employee.Hourly && (at.Hours.Sign() > 0 || at.Problems > 0 || at.Open)) || !at.Surcharge.Total.IsZero() || !in.Surcharges.IsZero() || at.LeaveHours.Sign() > 0 ||
+			(at.PaidHours.Sign() > 0 && !r.Employee.Contract.Agreement())) {
 			switch {
 			case at.Problems > 0:
 				skipped = append(skipped, r.Employee.Name()+" (dochádzka na kontrolu)")
@@ -1096,13 +1098,17 @@ func (a *App) PayrollHoursFromAttendance(ctx context.Context, cid int64, year, m
 				if at.LeaveHours.Sign() > 0 {
 					in.LeaveHours = at.LeaveHours
 				}
+				// lekár a sprevádzanie: náhrada mzdy patrí v pracovnom pomere, pri dohode nie
+				if at.PaidHours.Sign() > 0 && !r.Employee.Contract.Agreement() {
+					in.ObstacleHours = at.PaidHours
+				}
 				n++
 			}
 		}
 		inputs = append(inputs, in)
 	}
 	if n == 0 {
-		msg := "V tomto mesiaci nie je z dochádzky čo prevziať — hodiny sa preberajú pri hodinovej mzde, dovolenka, ak je v dochádzke zapísaná, a zvýhodnenia za prácu v noci, cez víkend a vo sviatok"
+		msg := "V tomto mesiaci nie je z dochádzky čo prevziať — hodiny sa preberajú pri hodinovej mzde, dovolenka a lekár, ak sú v dochádzke zapísané, a zvýhodnenia za prácu v noci, cez víkend a vo sviatok"
 		if len(skipped) > 0 {
 			msg = "Z dochádzky sa nedalo prevziať: " + strings.Join(skipped, ", ")
 		}

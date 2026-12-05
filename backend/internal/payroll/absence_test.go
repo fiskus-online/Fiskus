@@ -74,6 +74,51 @@ func TestComputeAbsence(t *testing.T) {
 			want: map[string]string{"base": "1216.00", "leave": "67.20", "gross": "1283.20"},
 		},
 		{
+			// lekár 4 h: 1 600 × 156 / 160 = 1 560 + 4 × 10 = 40
+			name: "prekážka v práci krátí mesačnú mzdu a dáva náhradu",
+			e:    monthly,
+			in:   Input{ObstacleHours: m("4"), Abs: Absence{FundHours: m("160"), AvgHourly: m("10")}},
+			want: map[string]string{"base": "1560.00", "leave": "40.00", "obstacle": "40.00", "leavePay": "0.00", "gross": "1600.00"},
+		},
+		{
+			// dovolenka 16 h a lekár 4 h: 1 600 × 140 / 160 = 1 400 + 160 + 40
+			name: "dovolenka a prekážka v jednom mesiaci",
+			e:    monthly,
+			in:   Input{LeaveHours: m("16"), ObstacleHours: m("4"), Abs: Absence{FundHours: m("160"), AvgHourly: m("10")}},
+			want: map[string]string{"base": "1400.00", "leave": "200.00", "obstacle": "40.00", "leavePay": "160.00", "gross": "1600.00"},
+		},
+		{
+			// 1,5 h × 9,1954 = 13,7931 → 13,79; mzda 1 600 × 166,5 / 168 = 1 585,71
+			name: "prekážka: zaokrúhlenie",
+			e:    monthly,
+			in:   Input{ObstacleHours: m("1.5"), Abs: Absence{FundHours: m("168"), AvgHourly: m("9.1954")}},
+			want: map[string]string{"base": "1585.71", "leave": "13.79", "gross": "1599.50"},
+		},
+		{
+			name: "prekážka: ručný priemer",
+			e:    monthly,
+			in:   Input{ObstacleHours: m("4"), AvgHourly: m("12"), Abs: Absence{FundHours: m("160"), AvgHourly: m("10")}},
+			want: map[string]string{"base": "1560.00", "leave": "48.00", "gross": "1608.00"},
+		},
+		{
+			name: "hodinová mzda: prekážka je náhrada navyše k odpracovaným hodinám",
+			e:    Employee{Contract: TPP, Hourly: true, Wage: m("8"), Hours: m("40")},
+			in:   Input{Hours: m("150"), ObstacleHours: m("2"), Abs: Absence{AvgHourly: m("8.4")}},
+			want: map[string]string{"base": "1200.00", "leave": "16.80", "gross": "1216.80"},
+		},
+		{
+			name: "prekážka bez priemerného zárobku chyba",
+			e:    monthly,
+			in:   Input{ObstacleHours: m("2"), Abs: Absence{FundHours: m("160")}},
+			err:  true,
+		},
+		{
+			name: "pri dohode náhrada za prekážku nepatrí",
+			e:    Employee{Contract: DoBPS, Hourly: true, Wage: m("7")},
+			in:   Input{Hours: m("20"), ObstacleHours: m("2"), AvgHourly: m("7")},
+			err:  true,
+		},
+		{
 			name: "bez priemerného zárobku chyba",
 			e:    monthly,
 			in:   Input{LeaveHours: m("8")},
@@ -91,7 +136,7 @@ func TestComputeAbsence(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", tt.name, err)
 		}
-		got := map[string]money.Dec{"base": r.BaseWage, "leave": r.Leave, "gross": r.Gross, "sick": r.SickPay, "income": r.Income}
+		got := map[string]money.Dec{"base": r.BaseWage, "leave": r.Leave, "obstacle": r.ObstaclePay, "leavePay": r.LeavePay, "gross": r.Gross, "sick": r.SickPay, "income": r.Income}
 		for k, v := range tt.want {
 			if !got[k].Equal(m(v)) {
 				t.Errorf("%s: %s = %s, chcem %s", tt.name, k, got[k], v)

@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
+  activeIn, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
 } from './payroll.js'
 
@@ -270,11 +270,24 @@ describe('dochádzka vo mzdách', () => {
 
   it.each([
     [{ sickHours: '16.00', paidHours: '0.00' }, 'V dochádzke je aj PN 16,00 h — zadajte PN nižšie ručne'],
-    [{ sickHours: '0.00', paidHours: '2.00' }, 'V dochádzke je aj lekár a sprevádzanie 2,00 h — zadajte náhradu mzdy nižšie ručne'],
-    [{ sickHours: '8.00', paidHours: '1.50' }, 'V dochádzke je aj PN 8,00 h a lekár a sprevádzanie 1,50 h — zadajte PN a náhradu mzdy nižšie ručne'],
-    [{ sickHours: '0.00', paidHours: '0.00' }, ''],
+    [{ sickHours: '8.00', paidHours: '1.50' }, 'V dochádzke je aj PN 8,00 h — zadajte PN nižšie ručne'],
+    [{ sickHours: '0.00', paidHours: '2.00' }, ''],
     [undefined, ''],
-  ])('čo z dochádzky treba zadať ručne %#', (att, out) => expect(attendanceManual(att)).toBe(out))
+  ])('PN z dochádzky treba zadať ručne %#', (att, out) => expect(attendanceManual(att)).toBe(out))
+
+  it.each([
+    [{ paidHours: '3.50' }, { contract: 'tpp' }, { text: 'Lekár a sprevádzanie v dochádzke 3,50 h', value: '3,50' }],
+    [{ paidHours: '2.00' }, { contract: 'dobps' }, { text: 'Lekár a sprevádzanie v dochádzke 2,00 h — pri dohode bez náhrady mzdy', value: '' }],
+    [{ paidHours: '0.00' }, { contract: 'tpp' }, null],
+    [undefined, { contract: 'tpp' }, null],
+  ])('lekár z dochádzky %#', (att, e, out) => expect(attendanceObstacle(att, e)).toEqual(out))
+
+  it('lekár z dochádzky sa dá prevziať, pri dohode nie', () => {
+    const att = { 1: { paidHours: '2.00' } }
+    expect(hasAttendanceHours([{ employee: { id: 1, hourly: false, contract: 'tpp' }, input: {} }], att)).toBe(true)
+    expect(hasAttendanceHours([{ employee: { id: 1, hourly: false, contract: 'dopc' }, input: {} }], att)).toBe(false)
+    expect(inputFromForm({ ...inputToForm({ employeeId: 1, obstacleHours: '3.5' }) }).obstacleHours).toBe('3.5')
+  })
 
   it.each([
     [{ overHours: '3.50' }, { hourly: false }, { text: 'V dochádzke je 3,50 h nad fond pracovného času', value: '3,50' }],

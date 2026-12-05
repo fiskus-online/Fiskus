@@ -13,6 +13,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Mzdy: lekár a prekážky v práci.** Nové pole Lekár, prekážky (hod.):
+  náhrada mzdy z priemerného zárobku a krátenie mesačnej mzdy ako pri
+  dovolenke, bez vplyvu na čerpanie dovolenky. Lekár a sprevádzanie
+  z dochádzky sa prevezmú tlačidlom Z dochádzky.
 - **Mzdy: práca nadčas.** Nové pole Nadčas (hod.): Fiškus vypočíta mzdu
   za nadčas (mesačná mzda / fond × hodiny) a zvýhodnenie 25 % priemerného
   zárobku. Čas nad fond z dochádzky sa ponúkne ako hodiny nadčasu.

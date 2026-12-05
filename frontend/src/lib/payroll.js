@@ -102,7 +102,7 @@ export function dec4(v) {
 export function inputToForm(i) {
   return {
     employeeId: i.employeeId, hours: amt(i.hours), base: amt(i.base), extra: amt(i.extra), surcharges: amt(i.surcharges), leave: amt(i.leave), sickPay: amt(i.sickPay),
-    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), overtimeHours: amt(i.overtimeHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
+    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), obstacleHours: amt(i.obstacleHours), overtimeHours: amt(i.overtimeHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
     sick: (i.sick ?? []).map((s) => ({ start: s.start ? fromISODate(s.start) : null, end: s.end ? fromISODate(s.end) : null })),
   }
 }
@@ -110,7 +110,7 @@ export function inputToForm(i) {
 export function inputFromForm(f) {
   return {
     employeeId: f.employeeId, hours: num(f.hours), base: num(f.base), extra: num(f.extra), surcharges: num(f.surcharges), leave: num(f.leave), sickPay: num(f.sickPay),
-    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), overtimeHours: num(f.overtimeHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
+    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), obstacleHours: num(f.obstacleHours), overtimeHours: num(f.overtimeHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
     sick: (f.sick ?? []).filter((s) => s.start || s.end).map((s) => ({ start: s.start ? toISODate(s.start) : '', end: s.end ? toISODate(s.end) : '' })),
   }
 }
@@ -181,7 +181,14 @@ export function attendanceNote(att) {
 export function hasAttendanceHours(rows = [], attendance = {}) {
   return rows.some((r) => {
     const at = attendance?.[r.employee.id]
-    return !!at && (r.employee.hourly || Number(at.surcharge?.total) > 0 || Number(r.input?.surcharges) > 0 || Number(at.leaveHours) > 0)
+    return (
+      !!at &&
+      (r.employee.hourly ||
+        Number(at.surcharge?.total) > 0 ||
+        Number(r.input?.surcharges) > 0 ||
+        Number(at.leaveHours) > 0 ||
+        (Number(at.paidHours) > 0 && !isAgreement(r.employee.contract)))
+    )
   })
 }
 
@@ -375,12 +382,20 @@ export function attendanceLeave(att) {
   return { text: `Dovolenka v dochádzke ${hoursText(att.leaveHours)}`, value: String(att.leaveHours).replace('.', ',') }
 }
 
-/** PN a prekážky s náhradou mzdy z dochádzky, ktoré treba vo mzdách zadať ručne; inak ''. */
+/** PN z dochádzky, ktorú treba vo mzdách zadať ručne; inak ''. */
 export function attendanceManual(att) {
-  const parts = []
-  if (Number(att?.sickHours) > 0) parts.push(`PN ${hoursText(att.sickHours)}`)
-  if (Number(att?.paidHours) > 0) parts.push(`lekár a sprevádzanie ${hoursText(att.paidHours)}`)
-  return parts.length ? `V dochádzke je aj ${parts.join(' a ')} — zadajte ${Number(att?.sickHours) > 0 ? 'PN' : 'náhradu mzdy'}${parts.length > 1 ? ' a náhradu mzdy' : ''} nižšie ručne` : ''
+  return Number(att?.sickHours) > 0 ? `V dochádzke je aj PN ${hoursText(att.sickHours)} — zadajte PN nižšie ručne` : ''
+}
+
+/**
+ * Lekár a sprevádzanie z dochádzky: text a hodnota do poľa prekážok v práci.
+ * Pri dohode náhrada mzdy nepatrí — iba text bez hodnoty. Bez záznamu null.
+ */
+export function attendanceObstacle(att, employee) {
+  if (!(Number(att?.paidHours) > 0)) return null
+  const text = `Lekár a sprevádzanie v dochádzke ${hoursText(att.paidHours)}`
+  if (isAgreement(employee?.contract)) return { text: `${text} — pri dohode bez náhrady mzdy`, value: '' }
+  return { text, value: String(att.paidHours).replace('.', ',') }
 }
 
 /** Čas nad fond z dochádzky ako návrh hodín nadčasu (mesačná mzda); bez neho null. */
