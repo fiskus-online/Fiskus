@@ -171,10 +171,12 @@ uzavretí ho zaúčtujete znova a pôvodný doklad sa nahradí (číslo ostane).
 
 ## Mesačný výkaz pre Sociálnu poisťovňu
 
-Pri uzavretom mesiaci (od januára 2026) tlačidlo **Výkaz SP (XML)**
-stiahne mesačný výkaz poistného a príspevkov vo formáte Sociálnej
-poisťovne (schéma MVPP v2026). Súbor nahráte na portáli Sociálnej
-poisťovne v eSlužbách pre odvádzateľov poistného. Pred podaním ho môžete
+Pri uzavretom mesiaci (od januára 2026) tlačidlo **Výkaz SP** stiahne
+riadny alebo opravný mesačný výkaz poistného a príspevkov vo formáte
+Sociálnej poisťovne (schéma MVPP v2026). Opravný výkaz nahrádza pôvodne
+zaslaný, preto obsahuje všetkých zamestnancov: mesiac otvorte, opravte
+mzdy, znova uzavrite a stiahnite opravný výkaz. Súbor nahráte na portáli
+Sociálnej poisťovne v eSlužbách pre odvádzateľov poistného. Pred podaním ho môžete
 overiť v [testovacom validátore](https://esluzby.socpoist.sk/validator)
 Sociálnej poisťovne.
 
@@ -187,8 +189,8 @@ Sociálnej poisťovne.
 | deň výplaty, variabilný symbol, kto výkaz zostavil | z **Platobných údajov** v okne príkazu na úhradu |
 | rodné číslo | z karty zamestnanca |
 
-Ak niečo chýba, Fiškus výkaz nezostaví a napíše čo. Opravný výkaz,
-vylúčené doby starostlivosti o dieťa a náhradu mzdy z vážnych
+Ak niečo chýba, Fiškus výkaz nezostaví a napíše čo. Vylúčené doby
+starostlivosti o dieťa a náhradu mzdy z vážnych
 prevádzkových dôvodov zatiaľ nevyplní — v týchto prípadoch výkaz doplňte
 na portáli.
 

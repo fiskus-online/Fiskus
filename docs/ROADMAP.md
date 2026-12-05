@@ -169,7 +169,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Zamestnanci a dohodári (PP, DoPČ, DoVP, DoBPŠ, pravidelný/nepravidelný príjem, dôchodcovia, ZŤP, výnimka 200 €, NČZD, daňový bonus)
 - [x] Výpočet mzdy 2025, 2026 a 2027: sociálne poistenie po fondoch s maximom, zdravotné poistenie, preddavok na daň s pásmami 19/25/30/35 %, daňový bonus, čistá mzda, cena práce; výplatná listina so súčtami na úhradu podľa inštitúcií, výplatné pásky, uzavretie mesiaca
 - [x] Mesačný výkaz poistného a príspevkov pre Sociálnu poisťovňu (XML MVPP v2026): súhrn a príloha z uzavretých miezd, typy zamestnancov, výnimka, počet dní a hodín
-- [ ] Opravný mesačný výkaz, vylúčené doby starostlivosti o dieťa, náhrada mzdy z vážnych prevádzkových dôvodov
+- [x] Opravný mesačný výkaz pre Sociálnu poisťovňu (typ O, nahrádza pôvodný)
+- [ ] Mesačný výkaz SP: vylúčené doby starostlivosti o dieťa, náhrada mzdy z vážnych prevádzkových dôvodov
 - [x] Mesačný výkaz preddavkov pre zdravotné poisťovne (dávka 514, nový aj opravný)
 - [ ] Oznámenia zamestnávateľa zdravotnej poisťovni (prihlásenie/odhlásenie, dávka 601), registračné listy SP
 - [x] Ročné zúčtovanie preddavkov na daň: výpočet zo súčtu uzavretých mesiacov, žiadosť, manžel/ka, III. pilier, iní zamestnávatelia, doklad na tlač
