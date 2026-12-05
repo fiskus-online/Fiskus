@@ -48,6 +48,33 @@ Pri mesačnej mzde Fiškus zníži základnú mzdu pomerne za hodiny dovolenky
 a pracovné dni PN; ak základnú mzdu zadáte ručne, nekráti ju. Výpočet
 priemeru, DVZ aj krátenia vidíte v poznámkach na výplatnej páske.
 
+## Lekár a prekážky v práci
+
+Za čas vyšetrenia alebo ošetrenia u lekára a za sprevádzanie rodinného
+príslušníka k lekárovi patrí zamestnancovi v pracovnom pomere pracovné
+voľno s náhradou mzdy v sume priemerného zárobku (§ 141 Zákonníka práce).
+Hodiny zadáte do poľa **Lekár, prekážky (hod.)**:
+
+- náhrada mzdy = hodiny × priemerný hodinový zárobok (ten istý ako pri
+  dovolenke; dá sa zadať ručne),
+- mesačná mzda sa kráti o tieto hodiny rovnako ako pri dovolenke —
+  zamestnanec dostane mzdu za odpracovaný čas a k nej náhradu,
+- pri hodinovej mzde je náhrada navyše k odpracovaným hodinám,
+- do čerpania dovolenky sa tieto hodiny nerátajú.
+
+Na výplatnej páske je náhrada v riadku **Náhrada mzdy**; výpočet je
+rozpísaný v poznámke pod formulárom.
+
+Ak vediete [dochádzku](dochadzka.md), hodiny lekára a sprevádzania
+prevezmete tlačidlom **Z dochádzky**. Zákonník práce obmedzuje platené
+voľno na vyšetrenie a na sprevádzanie počtom dní v roku — Fiškus limit
+nesleduje; hodiny nad limit do poľa nezadávajte (voľno bez náhrady mzdy
+mzdu kráti cez inú základnú mzdu). Pri dohodách sa pole neponúka, náhrada
+mzdy pri nich nepatrí.
+
+Pre inú prekážku s náhradou v inej výške použite pole **Iná náhrada
+mzdy** (suma).
+
 ## Evidencia dovoleniek
 
 Menu **Mzdy → Dovolenky** ukazuje za zvolený rok pri každom zamestnancovi

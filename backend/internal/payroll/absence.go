@@ -108,9 +108,28 @@ func applyAbsence(e Employee, in Input, r *Result) (leave money.Dec, err error) 
 		r.Notes = append(r.Notes, fmt.Sprintf("Náhrada mzdy %s h × %s € (priemerný zárobok, %s) = %s €.",
 			in.LeaveHours.Display(), Dec4(avg), note, pay.Display()))
 	}
-	// mesačná mzda patrí len za odpracovaný čas: dovolenka a PN ju krátia
+	// prekážky v práci s náhradou mzdy (§ 141 ZP): lekár, sprevádzanie
+	if in.ObstacleHours.Sign() > 0 {
+		if e.Contract.Agreement() {
+			return leave, fmt.Errorf("pri dohode náhrada mzdy za prekážky v práci nepatrí")
+		}
+		avg := in.AvgHourly
+		note := "zadaný ručne"
+		if avg.IsZero() {
+			avg, note = a.AvgHourly, a.AvgNote
+		}
+		if avg.Sign() <= 0 {
+			return leave, fmt.Errorf("chýba priemerný hodinový zárobok na náhradu mzdy — zadajte ho ručne")
+		}
+		pay := avg.Mul(in.ObstacleHours).RoundCents()
+		leave = leave.Add(pay)
+		r.AvgHourly, r.ObstaclePay = avg, pay
+		r.Notes = append(r.Notes, fmt.Sprintf("Náhrada mzdy za prekážky v práci %s h × %s € (priemerný zárobok, %s) = %s €.",
+			in.ObstacleHours.Display(), Dec4(avg), note, pay.Display()))
+	}
+	// mesačná mzda patrí len za odpracovaný čas: dovolenka, prekážky v práci a PN ju krátia
 	if !e.Hourly && in.Base.IsZero() && a.FundHours.Sign() > 0 {
-		off := in.LeaveHours.Add(a.SickHours)
+		off := in.LeaveHours.Add(in.ObstacleHours).Add(a.SickHours)
 		if off.Sign() > 0 {
 			worked := maxDec(money.Zero, a.FundHours.Sub(off))
 			r.BaseWage = e.Wage.MulRatio(worked, a.FundHours).RoundCents()

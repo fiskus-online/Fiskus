@@ -148,7 +148,7 @@ Súčty podľa dôvodu sú vo výkaze zamestnanca, na vytlačenom výkaze
 a v exporte; v prehľade je stĺpec **Neprítomnosť**.
 
 Neprítomnosť v dochádzke je evidencia — mzdu sama nemení. Do miezd sa
-z nej dá prevziať dovolenka a služobná cesta (pozri
+z nej dá prevziať dovolenka, lekár a služobná cesta (pozri
 [Hodiny a zvýhodnenia do miezd](#hodiny-a-zvyhodnenia-do-miezd)); PN
 zadáte vo [mzdách](dovolenka-pn.md).
 
@@ -253,6 +253,8 @@ Z dochádzky sa do výplatnej listiny dajú prevziať:
 - **odpracované hodiny** zamestnancov s hodinovou mzdou — vrátane
   služobných ciest, ktoré sa rátajú ako odpracovaný čas,
 - **hodiny dovolenky** zapísanej v dochádzke — pri každom zamestnancovi,
+- **lekár a sprevádzanie k lekárovi** — v pracovnom pomere, ako prekážky
+  v práci s náhradou mzdy,
 - **mzdové zvýhodnenia** za prácu v noci, v sobotu, v nedeľu a vo sviatok
   — pri každom zamestnancovi, aj s mesačnou mzdou.
 
@@ -263,7 +265,9 @@ Ako na to:
   len keď je čo prevziať a mesiac nie je uzavretý.
 - V detaile zamestnanca je riadok **Z dochádzky … h** s odkazom **použiť
   ako odpracované hodiny**, riadok **Dovolenka v dochádzke … h** s odkazom
-  **použiť ako hodiny dovolenky** a riadok **Zvýhodnenia** s rozpisom
+  **použiť ako hodiny dovolenky**, riadok **Lekár a sprevádzanie
+  v dochádzke … h** s odkazom **použiť ako prekážky v práci** a riadok
+  **Zvýhodnenia** s rozpisom
   a odkazom **použiť … €**. Odkazy doplnia polia; uloží sa až tlačidlom Prepočítať.
 
 Zvýhodnenia Fiškus počíta v najnižšej zákonnej výške z minimálnej
@@ -293,10 +297,14 @@ hodiny zadané vo mzdách ostávajú. Rovnako ostávajú odpracované hodiny
 zadané vo mzdách, keď zamestnanec v dochádzke nemá žiadnu zmenu ani
 služobnú cestu.
 
-**PN a lekár sa neprenášajú.** Pri PN záleží na jej prvom dni a trvaní
-v kalendárnych dňoch, pri lekárovi na dohodnutej náhrade — detail
-zamestnanca na ne upozorní („V dochádzke je aj PN … h“) a zadáte ich
-vo mzdách ručne. OČR, náhradné, neplatené voľno a neospravedlnená
+**Lekár a sprevádzanie k lekárovi** sa prevezmú do poľa **Lekár,
+prekážky (hod.)** — patrí za ne náhrada mzdy z priemerného zárobku (pozri
+[Lekár a prekážky v práci](dovolenka-pn.md#lekar-a-prekazky-v-praci)). Pri
+dohode náhrada mzdy nepatrí, preto sa neprenášajú.
+
+**PN sa neprenáša.** Záleží pri nej na prvom dni a trvaní v kalendárnych
+dňoch — detail zamestnanca na ňu upozorní („V dochádzke je aj PN … h“)
+a zadáte ju vo mzdách ručne. OČR, náhradné, neplatené voľno a neospravedlnená
 neprítomnosť mzdu vo Fiškuse nemenia; ak sa má mzda krátiť, zadajte inú
 základnú mzdu.
 

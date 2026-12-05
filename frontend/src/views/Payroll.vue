@@ -20,7 +20,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatMoney } from '../lib/format.js'
 import { payrollColumns } from '../lib/columns.js'
-import { attendanceOvertime, isAgreement, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
+import { attendanceObstacle, attendanceOvertime, isAgreement, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -242,7 +242,7 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
       <Button v-if="rows.length" label="Výplatné pásky" icon="pi pi-print" severity="secondary" size="small" outlined
         @click="router.push({ path: '/mzdy/tlac', query: { rok: year, mesiac: month } })" />
       <Button v-if="showAttHours" label="Z dochádzky" icon="pi pi-clock" severity="secondary" size="small" outlined :loading="attBusy"
-        title="Prevezme z dochádzky odpracované hodiny (hodinová mzda), dovolenku a zvýhodnenia za prácu v noci, cez víkend a vo sviatok" @click="takeAttendance" />
+        title="Prevezme z dochádzky odpracované hodiny (hodinová mzda), dovolenku, lekára a zvýhodnenia za prácu v noci, cez víkend a vo sviatok" @click="takeAttendance" />
       <template v-if="canWrite && view">
         <Button v-if="view.closed" label="Otvoriť…" icon="pi pi-lock-open" text size="small" @click="reopening = true" />
         <Button v-else-if="rows.length" label="Uzavrieť mesiac" icon="pi pi-lock" size="small" @click="closeMonth" />
@@ -314,6 +314,11 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <button v-if="editable && form && attendanceNote(view.attendance[row.employee.id]).usable" type="button" class="linkish"
             @click="form.leaveHours = attendanceLeave(view.attendance[row.employee.id]).value">použiť ako hodiny dovolenky</button>
         </p>
+        <p v-if="!view.closed && attendanceObstacle(view.attendance?.[row.employee.id], row.employee)" class="att">
+          <i class="pi pi-heart" /> <span>{{ attendanceObstacle(view.attendance[row.employee.id], row.employee).text }}</span>
+          <button v-if="editable && form && attendanceObstacle(view.attendance[row.employee.id], row.employee).value && attendanceNote(view.attendance[row.employee.id]).usable" type="button" class="linkish"
+            @click="form.obstacleHours = attendanceObstacle(view.attendance[row.employee.id], row.employee).value">použiť ako prekážky v práci</button>
+        </p>
         <p v-if="!view.closed && attendanceOvertime(view.attendance?.[row.employee.id], row.employee)" class="att">
           <i class="pi pi-stopwatch" /> <span>{{ attendanceOvertime(view.attendance[row.employee.id], row.employee).text }}</span>
           <button v-if="editable && form" type="button" class="linkish" title="O práci nadčas rozhoduje zamestnávateľ — použite, ak bola nariadená alebo odsúhlasená"
@@ -333,6 +338,9 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <FormField label="Odmeny a príplatky" :error="errors.extra"><InputText v-model="form.extra" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Mzdové zvýhodnenia" :error="errors.surcharges" hint="noc, sobota, nedeľa, sviatok"><InputText v-model="form.surcharges" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Dovolenka (hod.)" :error="errors.leaveHours" :hint="row.employee.hourly ? 'aj sviatok; náhrada z priemerného zárobku' : 'náhrada z priemerného zárobku'"><InputText v-model="form.leaveHours" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
+          <FormField v-if="!isAgreement(row.employee.contract)" label="Lekár, prekážky (hod.)" :error="errors.obstacleHours" hint="náhrada z priemerného zárobku">
+            <InputText v-model="form.obstacleHours" size="small" inputmode="decimal" class="num" :disabled="!editable" />
+          </FormField>
           <FormField v-if="!isAgreement(row.employee.contract)" label="Nadčas (hod.)" :error="errors.overtimeHours" :hint="row.employee.hourly ? 'zvýhodnenie 25 %; hodiny sú v odpracovaných' : 'mzda a zvýhodnenie 25 %'">
             <InputText v-model="form.overtimeHours" size="small" inputmode="decimal" class="num" :disabled="!editable" />
           </FormField>
