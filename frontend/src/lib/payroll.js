@@ -1,7 +1,7 @@
 // Mzdy: číselníky, formulár zamestnanca a hľadanie. Všetky sumy (odvody,
 // daň, čistá mzda, súčty) počíta server — tu sa iba zobrazujú.
 import { matches, searchTerms } from './search.js'
-import { formatAmount, fromISODate, toISODate } from './format.js'
+import { formatAmount, formatDate, fromISODate, toISODate } from './format.js'
 
 export const contracts = [
   { value: 'tpp', label: 'Pracovný pomer', short: 'PP' },
@@ -187,6 +187,7 @@ export function hasAttendanceHours(rows = [], attendance = {}) {
         Number(at.surcharge?.total) > 0 ||
         Number(r.input?.surcharges) > 0 ||
         Number(at.leaveHours) > 0 ||
+        at.sick?.length > 0 ||
         (Number(at.paidHours) > 0 && !isAgreement(r.employee.contract)))
     )
   })
@@ -384,7 +385,30 @@ export function attendanceLeave(att) {
 
 /** PN z dochádzky, ktorú treba vo mzdách zadať ručne; inak ''. */
 export function attendanceManual(att) {
+  if (att?.sick?.length) return ''
   return Number(att?.sickHours) > 0 ? `V dochádzke je aj PN ${hoursText(att.sickHours)} — zadajte PN nižšie ručne` : ''
+}
+
+/** „5. 10. 2026 – 9. 10. 2026“, jeden deň „7. 10. 2026“, bez konca „od 20. 10. 2026 (trvá)“. */
+export function sickSpellText(s) {
+  if (!s?.end) return `od ${formatDate(s?.start)} (trvá)`
+  return s.end === s.start ? formatDate(s.start) : `${formatDate(s.start)} – ${formatDate(s.end)}`
+}
+
+/** Riadok „PN v dochádzke: …“ v detaile zamestnanca; null, ak dochádzka obdobia PN nemá. */
+export function attendanceSick(att) {
+  if (!att?.sick?.length) return null
+  return { text: `PN v dochádzke: ${att.sick.map(sickSpellText).join(', ')}`, spells: att.sick }
+}
+
+/**
+ * Doplní do formulára PN z dochádzky, ktoré v ňom ešte nie sú (podľa prvého dňa).
+ * Zadané PN nemení — koniec mohol byť upravený podľa potvrdenia o PN.
+ */
+export function addSickSpells(formSick = [], spells = []) {
+  const have = new Set(formSick.filter((s) => s.start).map((s) => toISODate(s.start)))
+  const add = spells.filter((s) => !have.has(s.start)).map((s) => ({ start: fromISODate(s.start), end: s.end ? fromISODate(s.end) : null }))
+  return [...formSick.filter((s) => s.start || s.end), ...add].sort((a, b) => (a.start ?? 0) - (b.start ?? 0))
 }
 
 /**

@@ -34,6 +34,11 @@ nemocenské Sociálna poisťovňa. Náhrada sa zaokrúhľuje na centy nahor.
 Patrí iba nemocensky poistenému zamestnancovi — nie dohodárovi
 s nepravidelným príjmom ani pri DoBPŠ.
 
+Ak vediete [dochádzku](dochadzka.md#pn-z-dochadzky), PN zapísanú v nej
+prevezmete odkazom **použiť ako PN** v detaile zamestnanca alebo
+tlačidlom **Z dochádzky**. Posledný deň potom skontrolujte podľa
+potvrdenia o PN.
+
 Denný vymeriavací základ je úhrn vymeriavacích základov na nemocenské
 poistenie z uzavretých miezd predchádzajúceho kalendárneho roka delený
 počtom jeho dní bez dní PN, zaokrúhlený na štyri desatinné miesta nadol,

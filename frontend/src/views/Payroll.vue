@@ -21,7 +21,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatMoney } from '../lib/format.js'
 import { payrollColumns } from '../lib/columns.js'
-import { attendanceObstacle, attendanceOvertime, isAgreement, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, overtimePercent, periodLabel, postingPairs, ratesSummary, settleLines, shiftMonth } from '../lib/payroll.js'
+import { addSickSpells, attendanceSick, attendanceObstacle, attendanceOvertime, isAgreement, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, overtimePercent, periodLabel, postingPairs, ratesSummary, settleLines, shiftMonth } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -254,7 +254,7 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
       <Button v-if="rows.length" label="Výplatné pásky" icon="pi pi-print" severity="secondary" size="small" outlined
         @click="router.push({ path: '/mzdy/tlac', query: { rok: year, mesiac: month } })" />
       <Button v-if="showAttHours" label="Z dochádzky" icon="pi pi-clock" severity="secondary" size="small" outlined :loading="attBusy"
-        title="Prevezme z dochádzky odpracované hodiny (hodinová mzda), dovolenku, lekára a zvýhodnenia za prácu v noci, cez víkend a vo sviatok" @click="takeAttendance" />
+        title="Prevezme z dochádzky odpracované hodiny (hodinová mzda), dovolenku, lekára, PN a zvýhodnenia za prácu v noci, cez víkend a vo sviatok" @click="takeAttendance" />
       <Button v-if="canWrite && view && !view.closed && rows.length" label="Sadzby…" icon="pi pi-percentage" severity="secondary" size="small" outlined
         :title="ratesSummary(view.rates) ? `Vlastné sadzby zvýhodnení: ${ratesSummary(view.rates)}` : 'Sadzby zvýhodnení za prácu v noci, v sobotu, v nedeľu a nadčas'" @click="ratesOpen = true" />
       <template v-if="canWrite && view">
@@ -337,6 +337,11 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <i class="pi pi-stopwatch" /> <span>{{ attendanceOvertime(view.attendance[row.employee.id], row.employee).text }}</span>
           <button v-if="editable && form" type="button" class="linkish" title="O práci nadčas rozhoduje zamestnávateľ — použite, ak bola nariadená alebo odsúhlasená"
             @click="form.overtimeHours = attendanceOvertime(view.attendance[row.employee.id], row.employee).value">použiť ako nadčas</button>
+        </p>
+        <p v-if="!view.closed && attendanceSick(view.attendance?.[row.employee.id])" class="att">
+          <i class="pi pi-heart" /> <span>{{ attendanceSick(view.attendance[row.employee.id]).text }}</span>
+          <button v-if="editable && form" type="button" class="linkish" title="Posledný deň skontrolujte podľa potvrdenia o PN — náhrada príjmu patrí aj za víkend a sviatok"
+            @click="form.sick = addSickSpells(form.sick, attendanceSick(view.attendance[row.employee.id]).spells)">použiť ako PN</button>
         </p>
         <p v-if="!view.closed && attendanceManual(view.attendance?.[row.employee.id])" class="att">
           <i class="pi pi-info-circle" /> <span>{{ attendanceManual(view.attendance[row.employee.id]) }}</span>

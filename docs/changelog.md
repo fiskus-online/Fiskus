@@ -13,6 +13,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Mzdy: PN z dochádzky.** Celodenné PN zapísané v dochádzke sa
+  prevezmú do miezd ako obdobia PN — víkend ani sviatok PN nepreruší
+  a prvý deň sa nájde aj v predchádzajúcom mesiaci. PN upravené vo
+  mzdách ostávajú.
 - **Mzdy: sadzby zvýhodnení.** V Mzdy → Sadzby… nastavíte pre firmu
   sadzbu za nočnú prácu, sobotu, nedeľu a nadčas (napríklad 50 % a 35 %
   pri rizikových prácach alebo znížené 35 / 45 / 90 % pri pravidelnej
