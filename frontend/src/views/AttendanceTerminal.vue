@@ -1,9 +1,10 @@
 <script setup>
 // Dochádzkový terminál pre tablet: zamestnanec ťukne na svoje meno, vyberie
-// udalosť a potvrdí PIN-om. Stránku otvára tajný odkaz, bez prihlásenia;
+// udalosť a potvrdí PIN-om, alebo priloží čip k čítačke (píše ako klávesnica). Stránku otvára tajný odkaz, bez prihlásenia;
 // vidí iba mená a stav dochádzky.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../lib/api.js'
+import { createWedge } from '../lib/wedge.js'
 import { clock, kindLabel, nextKinds, stateInfo, timeOf } from '../lib/attendance.js'
 
 const props = defineProps({ token: { type: String, required: true } })
@@ -16,6 +17,10 @@ const pin = ref('')
 const pinError = ref('')
 const busy = ref(false)
 const done = ref(null) // potvrdenie posledného zápisu
+const card = ref('') // kód priloženého čipu (zamestnanec sa ním už preukázal)
+const cardError = ref('')
+const wedge = createWedge()
+const anyCard = computed(() => (view.value?.employees ?? []).some((e) => e.hasCard))
 
 // hodiny podľa servera (tablet môže mať zlý čas)
 const skew = ref(0)
@@ -54,6 +59,7 @@ function reset() {
   pin.value = ''
   pinError.value = ''
   done.value = null
+  card.value = ''
   clearTimeout(idle)
 }
 function touch(ms = 30000) {
@@ -83,6 +89,36 @@ function choose(k) {
   pin.value = ''
   pinError.value = ''
   touch()
+  if (card.value) submit()
+}
+// priložený čip: zistí zamestnanca; ak je možná iba jedna udalosť, hneď ju zapíše
+let cardTimer = null
+function showCardError(msg) {
+  cardError.value = msg
+  clearTimeout(cardTimer)
+  cardTimer = setTimeout(() => (cardError.value = ''), 5000)
+}
+async function onCard(code) {
+  if (busy.value) return
+  reset()
+  cardError.value = ''
+  busy.value = true
+  let e
+  try {
+    e = await api.terminalCard(props.token, code)
+  } catch (err) {
+    if (err.status === 404) error.value = 'Odkaz na terminál neplatí.'
+    else if (err.status === 403) showCardError('Neznámy čip. Priradí ho ten, kto vedie dochádzku.')
+    else showCardError(err.fields?.[0]?.message ?? err.message ?? 'Čip sa nepodarilo overiť')
+    return
+  } finally {
+    busy.value = false
+  }
+  who.value = e
+  card.value = code
+  const next = nextKinds(e.state)
+  touch()
+  if (next.length === 1) choose(next[0])
 }
 function press(d) {
   if (busy.value) return
@@ -92,10 +128,11 @@ function press(d) {
   touch()
 }
 async function submit() {
-  if (pin.value.length < 4 || busy.value) return
+  if ((!card.value && pin.value.length < 4) || busy.value) return
   busy.value = true
   try {
-    const r = await api.terminalPunch(props.token, { employeeId: who.value.id, pin: pin.value, kind: kind.value })
+    const body = card.value ? { card: card.value, kind: kind.value } : { employeeId: who.value.id, pin: pin.value, kind: kind.value }
+    const r = await api.terminalPunch(props.token, body)
     apply(r.view)
     who.value = null
     done.value = r
@@ -105,6 +142,10 @@ async function submit() {
     if (e.status === 404) {
       reset()
       error.value = 'Odkaz na terminál neplatí.'
+    } else if (card.value) {
+      reset()
+      showCardError(e.fields?.[0]?.message ?? e.message ?? 'Zápis sa nepodaril')
+      load()
     } else {
       pinError.value = e.fields?.[0]?.message ?? e.message ?? 'Zápis sa nepodaril'
       if (e.status === 422) {
@@ -118,7 +159,14 @@ async function submit() {
   }
 }
 function onKey(e) {
-  if (!who.value || !kind.value) return
+  // čítačka čipov napíše kód rýchlo a ukončí ho Enterom — má prednosť pred PIN-om
+  const code = wedge.key(e.key, e.timeStamp)
+  if (code) {
+    e.preventDefault()
+    onCard(code)
+    return
+  }
+  if (!who.value || !kind.value || card.value) return
   if (/^\d$/.test(e.key)) press(e.key)
   else if (e.key === 'Backspace') press('back')
   else if (e.key === 'Enter') submit()
@@ -148,6 +196,8 @@ const doneText = computed(() => {
     <template v-else>
       <p v-if="offline" class="offline" role="status"><i class="pi pi-wifi" /> Bez spojenia s Fiškusom — skontrolujte, či je počítač zapnutý a tablet v sieti.</p>
 
+      <p v-if="cardError" class="offline" role="alert"><i class="pi pi-id-card" /> {{ cardError }}</p>
+
       <!-- potvrdenie zápisu -->
       <section v-if="done" class="done" :data-kind="done.kind" role="status" @click="reset">
         <div class="done-kind">{{ kindLabel(done.kind) }} {{ timeOf(done.at) }}</div>
@@ -164,6 +214,7 @@ const doneText = computed(() => {
         <div v-if="!kind" class="kinds">
           <button v-for="k in nextKinds(who.state)" :key="k" type="button" class="kind" :data-kind="k" @click="choose(k)">{{ kindLabel(k) }}</button>
         </div>
+        <p v-else-if="card" class="pin-msg" role="status">Zapisujem…</p>
         <template v-else>
           <p class="chosen" :data-kind="kind">
             {{ kindLabel(kind) }}
@@ -185,10 +236,11 @@ const doneText = computed(() => {
       <!-- zoznam zamestnancov -->
       <section v-else class="people">
         <p v-if="view && !view.employees.length" class="fatal">Vo Fiškuse zatiaľ nie je žiadny zamestnanec.</p>
+        <p v-if="anyCard" class="scan-hint"><i class="pi pi-id-card" /> Priložte čip k čítačke alebo ťuknite na svoje meno.</p>
         <button v-for="e in view?.employees ?? []" :key="e.id" type="button" class="person" :data-state="e.state" :disabled="!e.hasPin" @click="pick(e)">
           <span class="name">{{ e.name }}</span>
-          <span v-if="e.hasPin" class="tag" :data-tone="stateInfo(e.state, e.since).tone"><span class="tag-text">{{ stateInfo(e.state, e.since).label }}</span></span>
-          <span v-else class="nopin">bez PIN-u — nastaví ho účtovník</span>
+          <span v-if="e.hasPin || e.hasCard" class="tag" :data-tone="stateInfo(e.state, e.since).tone"><span class="tag-text">{{ stateInfo(e.state, e.since).label }}</span></span>
+          <span v-if="!e.hasPin" class="nopin">{{ e.hasCard ? 'iba čipom' : 'bez PIN-u — nastaví ho účtovník' }}</span>
         </button>
       </section>
     </template>
@@ -196,6 +248,15 @@ const doneText = computed(() => {
 </template>
 
 <style scoped>
+.scan-hint {
+  grid-column: 1 / -1;
+  margin: 0 0 4px;
+  color: var(--ink-soft);
+  font-size: var(--fs-md);
+}
+.scan-hint .pi {
+  margin-right: 6px;
+}
 .terminal {
   min-height: 100vh;
   min-height: 100dvh;

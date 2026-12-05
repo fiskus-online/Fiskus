@@ -123,6 +123,29 @@ func TestAttendanceAPI(t *testing.T) {
 	e.do("DELETE", base+"/attendance/2026/10/events/999", nil, 422, nil)
 	e.do("GET", base+"/attendance/2026/13", nil, 400, nil)
 
+	// čip na terminál
+	e.do("PUT", fmt.Sprintf("%s/attendance-cards/%d", base, emp.ID), `{"code":"123"}`, 422, nil)
+	e.do("PUT", base+"/attendance-cards/x", `{"code":"0012345678"}`, 400, nil)
+	var cs struct {
+		HasCard map[string]bool `json:"hasCard"`
+	}
+	e.do("PUT", fmt.Sprintf("%s/attendance-cards/%d", base, emp.ID), `{"code":"0012345678"}`, 200, &cs)
+	if !cs.HasCard[fmt.Sprint(emp.ID)] {
+		t.Errorf("čip nie je priradený: %+v", cs)
+	}
+	var ce struct {
+		ID    int64  `json:"id"`
+		State string `json:"state"`
+	}
+	e.do("POST", pub+"/card", `{"card":"0012345678"}`, 200, &ce)
+	if ce.ID != emp.ID {
+		t.Errorf("priloženie čipu: %+v", ce)
+	}
+	e.do("POST", pub+"/card", `{"card":"0000000000"}`, 403, nil)
+	e.do("POST", pub+"/punch", `{"card":"0000000000","kind":"in"}`, 403, nil)
+	e.do("POST", pub+"/punch", fmt.Sprintf(`{"card":"0012345678","kind":"%s"}`, map[string]string{"out": "in", "in": "out", "break": "back"}[ce.State]), 200, nil)
+	e.do("POST", "/api/public/attendance/"+strings.Repeat("A", 43)+"/card", `{"card":"0012345678"}`, 404, nil)
+
 	// neprítomnosti
 	var av struct {
 		Rows []struct {

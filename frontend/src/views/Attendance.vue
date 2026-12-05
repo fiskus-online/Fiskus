@@ -52,7 +52,7 @@ const hasDays = computed(() => printRows(view.value?.rows).length > 0)
 function printSheets(id) {
   router.push({ path: '/dochadzka/vykaz', query: { rok: year.value, mesiac: month.value, ...(id ? { id } : {}) } })
 }
-const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, workFrom: '', workTo: '', breakAt: '', work: {}, hasPin: {} })
+const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, workFrom: '', workTo: '', breakAt: '', work: {}, hasPin: {}, hasCard: {} })
 
 // ---- výkaz zamestnanca ----
 const currentId = ref(null)
@@ -209,6 +209,20 @@ async function setPin(emp, pin) {
     toast.add({ severity: 'success', summary: pin ? 'PIN nastavený' : 'PIN zrušený', detail: employeeName(emp), life: 2500 })
   } catch (e) {
     pinErrors.value[emp.id] = e.fields?.[0]?.message ?? e.message
+  }
+}
+// čip alebo karta zamestnanca: kód napíše čítačka (alebo ručne), prázdny ho zruší
+const cards = ref({})
+const cardErrors = ref({})
+async function setCard(emp, code) {
+  try {
+    const s = await api.setAttendanceCard(session.companyId, emp.id, code)
+    view.value = { ...view.value, settings: s }
+    cards.value[emp.id] = ''
+    cardErrors.value[emp.id] = ''
+    toast.add({ severity: 'success', summary: code ? 'Čip priradený' : 'Čip zrušený', detail: employeeName(emp), life: 2500 })
+  } catch (e) {
+    cardErrors.value[emp.id] = e.fields?.[0]?.message ?? e.message
   }
 }
 async function copyURL() {
@@ -429,6 +443,20 @@ async function copyURL() {
           <Button label="Nastaviť" size="small" severity="secondary" outlined :disabled="!pins[r.employee.id]" @click="setPin(r.employee, pins[r.employee.id])" />
           <Button v-if="settings.hasPin[r.employee.id]" icon="pi pi-times" text rounded size="small" severity="secondary" :aria-label="`Zrušiť PIN ${employeeName(r.employee)}`" @click="setPin(r.employee, '')" />
           <small v-if="pinErrors[r.employee.id]" class="err">{{ pinErrors[r.employee.id] }}</small>
+        </div>
+      
+        <h3>Čip alebo karta</h3>
+        <p class="hint">
+          Namiesto mena a PIN-u môže zamestnanec priložiť čip alebo kartu k čítačke pripojenej k tabletu (USB alebo Bluetooth čítačka, ktorá píše ako klávesnica).
+          Kliknite do poľa zamestnanca a priložte jeho čip — kód sa vyplní sám. Fiškus ho neukladá čitateľne.
+        </p>
+        <div v-for="r in view?.rows ?? []" :key="`c${r.employee.id}`" class="pin-row">
+          <span class="pin-name">{{ employeeName(r.employee) }} <i v-if="settings.hasCard[r.employee.id]" class="pi pi-check-circle ok" title="Čip je priradený" /></span>
+          <InputText v-model="cards[r.employee.id]" size="small" maxlength="64" autocomplete="off" :placeholder="settings.hasCard[r.employee.id] ? 'nový čip' : 'priložte čip'"
+            :aria-label="`Čip ${employeeName(r.employee)}`" @keydown.enter.prevent="cards[r.employee.id] && setCard(r.employee, cards[r.employee.id])" />
+          <Button label="Priradiť" size="small" severity="secondary" outlined :disabled="!cards[r.employee.id]" @click="setCard(r.employee, cards[r.employee.id])" />
+          <Button v-if="settings.hasCard[r.employee.id]" icon="pi pi-times" text rounded size="small" severity="secondary" :aria-label="`Zrušiť čip ${employeeName(r.employee)}`" @click="setCard(r.employee, '')" />
+          <small v-if="cardErrors[r.employee.id]" class="err">{{ cardErrors[r.employee.id] }}</small>
         </div>
       </div>
     </Dialog>

@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Dochádzka: čip alebo karta.** Na termináli sa dá namiesto mena
+  a PIN-u priložiť čip ku čítačke pripojenej k tabletu (USB alebo
+  Bluetooth čítačka, ktorá píše ako klávesnica); príchod sa zapíše hneď.
 - **Dochádzka: neprítomnosť.** Vo výkaze zamestnanca sa zapíše dôvod
   neprítomnosti (lekár, služobná cesta, dovolenka, PN, OČR, voľno,
   neospravedlnená) na celý deň alebo na hodiny; ospravedlnená sa ráta do

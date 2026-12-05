@@ -167,6 +167,31 @@ func (s *Server) putAttendanceWorkTime(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, v)
 }
 
+// putAttendanceCard: PUT …/attendance-cards/{employee} — čip alebo karta zamestnanca
+func (s *Server) putAttendanceCard(w http.ResponseWriter, r *http.Request) {
+	cid, ok := s.company(w, r)
+	if !ok {
+		return
+	}
+	emp, err := strconv.ParseInt(r.PathValue("employee"), 10, 64)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "Neplatný zamestnanec", nil)
+		return
+	}
+	var in struct {
+		Code string `json:"code"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.App.SetAttendanceCard(r.Context(), cid, emp, in.Code)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
 // ---- terminál (bez prihlásenia, tajný odkaz) ----
 
 func (s *Server) failTerminal(w http.ResponseWriter, r *http.Request, err error) {
@@ -174,7 +199,7 @@ func (s *Server) failTerminal(w http.ResponseWriter, r *http.Request, err error)
 	case errors.Is(err, app.ErrTerminalNotFound):
 		s.shareLimit.fail(clientIP(r), time.Now())
 		writeErr(w, http.StatusNotFound, err.Error(), nil)
-	case errors.Is(err, app.ErrTerminalPIN):
+	case errors.Is(err, app.ErrTerminalPIN), errors.Is(err, app.ErrTerminalCard):
 		writeErr(w, http.StatusForbidden, err.Error(), nil)
 	case errors.Is(err, app.ErrTerminalLocked):
 		writeErr(w, http.StatusTooManyRequests, err.Error(), nil)
@@ -206,12 +231,39 @@ func (s *Server) terminalPunch(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		EmployeeID int64           `json:"employeeId"`
 		PIN        string          `json:"pin"`
+		Card       string          `json:"card"` // priložený čip namiesto mena a PIN-u
 		Kind       attendance.Kind `json:"kind"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	v, err := s.App.TerminalPunch(r.Context(), r.PathValue("token"), in.EmployeeID, in.PIN, in.Kind)
+	var v app.TerminalResult
+	var err error
+	if in.Card != "" {
+		v, err = s.App.TerminalPunchCard(r.Context(), r.PathValue("token"), in.Card, in.Kind)
+	} else {
+		v, err = s.App.TerminalPunch(r.Context(), r.PathValue("token"), in.EmployeeID, in.PIN, in.Kind)
+	}
+	if err != nil {
+		s.failTerminal(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, v)
+}
+
+// terminalCard: POST /api/public/attendance/{token}/card — komu patrí priložený čip
+func (s *Server) terminalCard(w http.ResponseWriter, r *http.Request) {
+	if !s.publicGuard(w, r) {
+		return
+	}
+	var in struct {
+		Card string `json:"card"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.App.TerminalCard(r.Context(), r.PathValue("token"), in.Card)
 	if err != nil {
 		s.failTerminal(w, r, err)
 		return
