@@ -40,6 +40,11 @@ async function main() {
   const stocked = items.find((x) => x.ean)?.id ?? items[0].id
   const assets = (await api(`${F}/assets`)).items
   const car = assets.find((a) => /Transit|auto|vozidlo/i.test(a.name))?.id ?? assets[0].id
+  // dochádzka: aktuálny mesiac (ukážkové dáta sú vždy k dnešku) a odkaz na terminál
+  const today = new Date()
+  const att = await api(`${F}/attendance/${today.getFullYear()}/${today.getMonth() + 1}`)
+  const terminal = att.settings.path
+  const worker = att.rows.reduce((a, r) => (r.minutes > (a?.minutes ?? -1) ? r : a), null)
 
   // názov, cesta, firma, akcia, voľby (mobil, celá stránka, web)
   const shots = [
@@ -78,6 +83,25 @@ async function main() {
     // mzdy
     ['mzdy', '/mzdy', firm, null, { site: true }],
     ['zamestnanci', '/zamestnanci', firm],
+    ['dovolenky', '/dovolenky', firm],
+    // dochádzka
+    ['dochadzka', '/dochadzka', firm],
+    ['dochadzka-vykaz', '/dochadzka', firm, async (p) => {
+      await p.locator('.who', { hasText: worker.employee.lastName }).first().click()
+      await p.waitForTimeout(900)
+    }],
+    ['dochadzka-nastavenie', '/dochadzka', firm, async (p) => {
+      await p.getByRole('button', { name: 'Nastavenie' }).click()
+      await p.waitForTimeout(700)
+      // tajný odkaz na terminál na snímke nahradí vzorový
+      await p.locator('.p-dialog input[readonly]').first().evaluate((el) => (el.value = 'http://192.168.1.20:8787/terminal/…'))
+    }],
+    ['dochadzka-terminal', terminal, firm],
+    ['dochadzka-terminal-mobil', terminal, firm, async (p) => {
+      await p.locator('.person:not([disabled])').first().click()
+      await p.waitForTimeout(400)
+    }, { mobile: true }],
+    ['dochadzka-tlac', `/dochadzka/vykaz?rok=${today.getFullYear()}&mesiac=${today.getMonth() + 1}&id=${worker.employee.id}`, firm, null, { full: true }],
     // účtovníctvo (jednoduché)
     ['penazny-dennik', '/dennik', firm, null, { site: true }],
     ['pohladavky-zavazky', '/pohladavky-zavazky', firm],
@@ -191,7 +215,8 @@ async function main() {
 
   fs.mkdirSync(DOCS, { recursive: true })
   fs.mkdirSync(SITE, { recursive: true })
-  const browser = await chromium.launch()
+  // CHROME=/cesta/k/chrome použije nainštalovaný prehliadač namiesto stiahnutého Chromia
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {})
   const run = async (list) => {
     for (const [name, url, company, action, o = {}] of list) {
       if (only.length && !only.includes(name)) continue

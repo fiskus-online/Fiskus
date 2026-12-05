@@ -81,6 +81,9 @@ Menu **Mzdy → Dovolenky** ukazuje za zvolený rok pri každom zamestnancovi
 v pracovnom pomere nárok, prenos z minulého roka, čerpanie a zostatok
 v dňoch (pri päťdňovom pracovnom týždni). Dohodárom dovolenka nepatrí.
 
+![Evidencia dovoleniek — nárok, prenos, čerpanie a zostatok](../obrazky/dovolenky.webp)
+*Evidencia dovoleniek — nárok, prenos, čerpanie a zostatok*
+
 - **Výmera** je 4 týždne (20 dní); 5 týždňov, ak zamestnanec do konca roka
   dovŕši 33 rokov (z rodného čísla) alebo sa trvalo stará o dieťa (prepínač
   pri zamestnancovi). Vyššiu výmeru podľa zmluvy alebo kolektívnej
