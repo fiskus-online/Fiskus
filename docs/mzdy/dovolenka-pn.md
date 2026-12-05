@@ -72,9 +72,12 @@ rozpísaný v poznámke pod formulárom.
 
 Ak vediete [dochádzku](dochadzka.md), hodiny lekára a sprevádzania
 prevezmete tlačidlom **Z dochádzky**. Zákonník práce obmedzuje platené
-voľno na vyšetrenie a na sprevádzanie počtom dní v roku — Fiškus limit
-nesleduje; hodiny nad limit do poľa nezadávajte (voľno bez náhrady mzdy
-mzdu kráti cez inú základnú mzdu). Pri dohodách sa pole neponúka, náhrada
+voľno na 7 dní v kalendárnom roku na vyšetrenie a ďalších 7 dní na
+sprevádzanie — dochádzka
+[limit sleduje](dochadzka.md#rocny-limit-plateneho-volna) a do miezd
+prevezme iba hodiny v limite. Ak dochádzku nevediete, limit si strážte
+sami: hodiny nad limit do poľa nezadávajte (voľno bez náhrady mzdy mzdu
+kráti cez inú základnú mzdu). Pri dohodách sa pole neponúka, náhrada
 mzdy pri nich nepatrí.
 
 Pre inú prekážku s náhradou v inej výške použite pole **Iná náhrada

@@ -18,7 +18,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
 import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
-import { toleranceInput, planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceOptions, absenceText, absenceToForm, balance, clock, newAbsence, rowAbsences, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
+import { toleranceInput, planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceOptions, absenceText, absenceToForm, limitNotes, balance, clock, newAbsence, rowAbsences, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -377,6 +377,8 @@ async function copyURL() {
           <span v-if="current.fundMinutes" :class="{ minus: balance(current) < 0 }">Rozdiel <strong>{{ clock(balance(current)) }}</strong></span>
           <span v-for="x in rowExtras(current)" :key="x.label">{{ x.label }} <strong>{{ clock(x.minutes) }}</strong></span>
           <span v-for="x in rowAbsences(current)" :key="x.kind" :class="{ minus: x.kind === 'unexcused' }">{{ x.label }} <strong>{{ clock(x.minutes) }}</strong></span>
+          <span v-for="l in limitNotes(current)" :key="`limit-${l.kind}`" :class="{ minus: l.over }"
+            title="Pracovné voľno s náhradou mzdy patrí najviac 7 dní v kalendárnom roku, osobitne na lekára a na sprevádzanie (§ 141 Zákonníka práce)">{{ l.text }}</span>
           <span v-if="planSummary(current)" class="minus">Oproti rozpisu: <strong>{{ planSummary(current) }}</strong></span>
           <div class="spacer" />
           <Button v-if="canWrite" label="Neprítomnosť" icon="pi pi-calendar-minus" severity="secondary" size="small" outlined @click="addAbsence()" />

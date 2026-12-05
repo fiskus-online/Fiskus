@@ -303,6 +303,8 @@ describe('dochádzka vo mzdách', () => {
     [{ paidHours: '3.50' }, { contract: 'tpp' }, { text: 'Lekár a sprevádzanie v dochádzke 3,50 h', value: '3,50' }],
     [{ paidHours: '2.00' }, { contract: 'dobps' }, { text: 'Lekár a sprevádzanie v dochádzke 2,00 h — pri dohode bez náhrady mzdy', value: '' }],
     [{ paidHours: '0.00' }, { contract: 'tpp' }, null],
+    [{ paidHours: '11.00', unpaidHours: '2.00' }, { contract: 'tpp' }, { text: 'Lekár a sprevádzanie v dochádzke 11,00 h; ďalších 2,00 h je nad ročný limit 7 dní — bez náhrady mzdy', value: '11,00' }],
+    [{ paidHours: '0.00', unpaidHours: '4.00' }, { contract: 'tpp' }, { text: 'Lekár a sprevádzanie v dochádzke 4,00 h — nad ročný limit 7 dní, bez náhrady mzdy', value: '' }],
     [undefined, { contract: 'tpp' }, null],
   ])('lekár z dochádzky %#', (att, e, out) => expect(attendanceObstacle(att, e)).toEqual(out))
 
