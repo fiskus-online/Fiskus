@@ -103,7 +103,14 @@ type Day struct {
 	Sunday   int `json:"sunday"`
 	Holiday  int `json:"holiday"`
 	// Outside je práca mimo nastavenej pracovnej doby (Options.WorkFrom – WorkTo).
-	Outside  int      `json:"outside"`
+	Outside int `json:"outside"`
+	// Kontrola rozpisu zmien (iba deň s naplánovanou zmenou): Late je meškanie
+	// prvého príchodu oproti začiatku zmeny, Early skorší posledný odchod
+	// oproti jej koncu (minúty). Missed dopĺňa aplikácia: na naplánovanú
+	// zmenu zamestnanec neprišiel a nemá zapísanú neprítomnosť.
+	Late     int      `json:"late"`
+	Early    int      `json:"early"`
+	Missed   bool     `json:"missed"`
 	Problems []string `json:"problems"`
 	Events   []Event  `json:"events"` // Absences sú neprítomnosti v tomto dni a AbsenceMinutes ich dĺžka spolu
 	// (dopĺňa aplikácia; Compute ich nepozná).
@@ -131,6 +138,26 @@ type Options struct {
 	// WorkOf vráti pracovnú dobu a čas prestávky pre zmenu, ktorá sa začala
 	// v deň date (rozpis zmien); ok = false znamená použiť WorkFrom, WorkTo a BreakAt.
 	WorkOf func(date string) (from, to, breakAt string, ok bool)
+}
+
+// planned vráti začiatok a koniec zmeny naplánovanej na deň date; bez rozpisu ok = false.
+func (o Options) planned(date string) (start, end time.Time, ok bool) {
+	if o.WorkOf == nil {
+		return
+	}
+	from, to, _, has := o.WorkOf(date)
+	f, ok1 := MinuteOfDay(from)
+	t, ok2 := MinuteOfDay(to)
+	day, err := time.Parse("2006-01-02", date)
+	if !has || !ok1 || !ok2 || f == t || err != nil {
+		return
+	}
+	start = day.Add(time.Duration(f) * time.Minute)
+	end = day.Add(time.Duration(t) * time.Minute)
+	if t <= f {
+		end = end.Add(24 * time.Hour)
+	}
+	return start, end, true
 }
 
 // forDay vráti nastavenie s pracovnou dobou platnou pre zmenu zo dňa date.
@@ -339,6 +366,11 @@ func Compute(events []Event, o Options) Result {
 		d.Holiday += minInt(hol, min)
 		d.Breaks += br
 		d.AutoBreak += auto
+		// skorší odchod oproti rozpisu: rozhoduje posledný odchod dňa
+		d.Early = 0
+		if _, planEnd, ok := o.planned(cur.date); ok && end.Before(planEnd) {
+			d.Early = int(planEnd.Sub(end).Minutes())
+		}
 		if end.Format("2006-01-02") == cur.date {
 			d.Last = end.Format("15:04")
 		} else {
@@ -362,6 +394,9 @@ func Compute(events []Event, o Options) Result {
 			d := day(date)
 			if d.First == "" {
 				d.First = t.Format("15:04")
+				if planStart, _, ok := o.planned(date); ok && t.After(planStart) {
+					d.Late = int(t.Sub(planStart).Minutes())
+				}
 			}
 			res.State = Working
 		case Out:

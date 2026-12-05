@@ -207,7 +207,28 @@ v ktorom sa začala — rozpis sa zadáva na tento deň.
 
 Zmenu môžete neskôr upraviť (platí aj pre už naplánované dni) alebo
 zmazať — zmazaná zmena z rozpisu vypadne. Názov zmeny je vo výkaze,
-v exporte a na vytlačenom výkaze v poznámke dňa. Zmena nastavenia prepočíta aj staršie mesiace, pretože výkaz sa
+v exporte a na vytlačenom výkaze v poznámke dňa.
+
+### Kontrola rozpisu
+
+Pri dňoch s rozpisom Fiškus porovná skutočnú dochádzku so zmenou
+a odchýlky vypíše červenou:
+
+| Odchýlka | Kedy |
+|---|---|
+| **meškanie** | prvý príchod je neskôr ako začiatok zmeny |
+| **skorší odchod** | posledný odchod je skôr ako koniec zmeny |
+| **neprišiel na zmenu** | deň s rozpisom už uplynul a zamestnanec nemá dochádzku ani zapísanú neprítomnosť |
+
+Skorší príchod a neskorší odchod odchýlkou nie sú (rátajú sa ako čas
+mimo pracovnej doby). Deň so zapísanou neprítomnosťou sa nekontroluje —
+kto bol ráno u lekára, nemešká; stačí neprítomnosť zapísať a odchýlka
+zmizne. Dnešná a budúce zmeny sa za zmeškané nepovažujú.
+
+Súčet za mesiac („neprišiel 1×, meškanie 2× (0:37)“) je v prehľade, vo
+výkaze zamestnanca, na vytlačenom výkaze a v exporte. Odchýlky sú iba
+upozornenie: odpracovaný čas ani mzdu nemenia a neprenášajú sa do miezd.
+Dni bez rozpisu sa nekontrolujú. Zmena nastavenia prepočíta aj staršie mesiace, pretože výkaz sa
 vždy počíta zo zapísaných udalostí.
 
 ## Tlač výkazu

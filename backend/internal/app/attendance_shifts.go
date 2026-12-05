@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/fiskus-online/fiskus/backend/internal/attendance"
 	"github.com/fiskus-online/fiskus/backend/internal/audit"
 	"github.com/fiskus-online/fiskus/backend/internal/auth"
 	"github.com/fiskus-online/fiskus/backend/internal/invoice"
@@ -171,5 +172,27 @@ func (c attendanceConfig) planOf(m attendanceMonth, emp int64) map[string]int {
 			out[d] = id
 		}
 	}
+	return out
+}
+
+// checkPlan porovná dni zamestnanca s rozpisom zmien: deň s neprítomnosťou
+// sa za meškanie ani skorší odchod nepovažuje (neprítomnosť ho vysvetľuje)
+// a naplánovaný deň pred dneškom bez dochádzky aj neprítomnosti pribudne
+// ako zmeškaná zmena.
+func checkPlan(days []attendance.Day, plan map[string]int, today string) []attendance.Day {
+	out := append([]attendance.Day(nil), days...)
+	seen := map[string]bool{}
+	for i := range out {
+		seen[out[i].Date] = true
+		if len(out[i].Absences) > 0 {
+			out[i].Late, out[i].Early = 0, 0
+		}
+	}
+	for d := range plan {
+		if d < today && !seen[d] {
+			out = append(out, attendance.Day{Date: d, Missed: true, Problems: []string{}, Events: []attendance.Event{}, Absences: []attendance.Absence{}})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Date < out[j].Date })
 	return out
 }

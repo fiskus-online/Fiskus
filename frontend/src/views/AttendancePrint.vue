@@ -9,7 +9,7 @@ import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { addressLines } from '../lib/parties.js'
 import { employeeName, periodLabel } from '../lib/payroll.js'
-import { balance, clock, dayNote, extrasText, monthSheet, plannedShift, printRows, rowAbsences, rowExtras, shortDate, weekday, workTimeLabel, workTimeOf } from '../lib/attendance.js'
+import { balance, clock, dayNote, extrasText, monthSheet, plannedShift, planSummary, printRows, rowAbsences, rowExtras, shortDate, weekday, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -115,6 +115,10 @@ const print = () => window.print()
       <p v-if="rowAbsences(r).length" class="sums">
         <strong>Neprítomnosť:</strong>
         <span v-for="x in rowAbsences(r)" :key="x.kind">{{ x.label }} {{ clock(x.minutes) }}</span>
+      </p>
+      <p v-if="planSummary(r)" class="sums">
+        <strong>Oproti rozpisu zmien:</strong>
+        <span>{{ planSummary(r) }}</span>
       </p>
       <p class="legend">
         Časy sú v hodinách a minútach. Zmena patrí dňu, v ktorom sa začala. Noc je čas od 22:00 do 6:00.

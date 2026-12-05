@@ -18,7 +18,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
 import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
-import { bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceOptions, absenceText, absenceToForm, balance, clock, newAbsence, rowAbsences, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
+import { planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceOptions, absenceText, absenceToForm, balance, clock, newAbsence, rowAbsences, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -340,7 +340,10 @@ async function copyURL() {
             </td>
             <td class="num hide-m">{{ r.fundMinutes ? clock(r.fundMinutes) : '' }}</td>
             <td class="num hide-m" :class="{ minus: balance(r) < 0 }">{{ balance(r) === null ? '' : clock(balance(r)) }}</td>
-            <td class="hide-m extras">{{ extrasText(r) }}</td>
+            <td class="hide-m extras">
+              {{ extrasText(r) }}
+              <div v-if="planSummary(r)" class="warn">{{ planSummary(r) }}</div>
+            </td>
           </tr>
         </tbody>
       </table>
@@ -357,6 +360,7 @@ async function copyURL() {
           <span v-if="current.fundMinutes" :class="{ minus: balance(current) < 0 }">Rozdiel <strong>{{ clock(balance(current)) }}</strong></span>
           <span v-for="x in rowExtras(current)" :key="x.label">{{ x.label }} <strong>{{ clock(x.minutes) }}</strong></span>
           <span v-for="x in rowAbsences(current)" :key="x.kind" :class="{ minus: x.kind === 'unexcused' }">{{ x.label }} <strong>{{ clock(x.minutes) }}</strong></span>
+          <span v-if="planSummary(current)" class="minus">Oproti rozpisu: <strong>{{ planSummary(current) }}</strong></span>
           <div class="spacer" />
           <Button v-if="canWrite" label="Neprítomnosť" icon="pi pi-calendar-minus" severity="secondary" size="small" outlined @click="addAbsence()" />
           <Button label="Tlač" icon="pi pi-print" severity="secondary" size="small" outlined @click="printSheets(current.employee.id)" />
@@ -437,6 +441,7 @@ async function copyURL() {
                   </button>
                   <span v-if="d.day.open" class="tag" data-tone="paid"><span class="tag-text">zmena trvá</span></span>
                   <div v-if="extrasText(d.day)" class="sub extras">z toho {{ extrasText(d.day) }}</div>
+                  <div v-for="n in planNotes(d.day)" :key="n" class="warn">{{ n }}</div>
                   <div v-for="p in d.day.problems" :key="p" class="warn"><i class="pi pi-exclamation-triangle" /> {{ p }}</div>
                 </template>
               </td>
