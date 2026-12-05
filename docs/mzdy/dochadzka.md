@@ -65,6 +65,32 @@ Fiškus upozorní na:
 - **Odchod bez príchodu**, **prestávku bez príchodu**,
 - **zmenu dlhšiu ako 16 hodín**.
 
+## Noc, sobota, nedeľa a sviatok
+
+Z odpracovaného času Fiškus zvlášť spočíta prácu, za ktorú patrí mzdové
+zvýhodnenie:
+
+| Čas | Kedy |
+|---|---|
+| V noci | medzi 22:00 a 6:00 (§ 98 Zákonníka práce) |
+| V sobotu, v nedeľu | podľa kalendárneho dňa |
+| Vo sviatok | dni pracovného pokoja z **Nastavenia → Legislatíva** |
+
+Ráta sa podľa skutočného času, nie podľa dňa, ktorému zmena patrí: zmena
+od soboty 22:00 do nedele 6:00 má 8 hodín v noci, 2 hodiny v sobotu
+a 6 hodín v nedeľu. Sviatok v sobotu sa počíta do oboch. Zapísané
+prestávky sa nerátajú; automaticky odpočítaná prestávka sa ráta od
+polovice zmeny.
+
+Súčty sú v prehľade (stĺpec **Noc, víkend, sviatok**), vo výkaze
+zamestnanca pri dni aj v súčte, na vytlačenom výkaze a v exporte do
+Excelu a CSV. Rozdiel oproti fondu ukazuje čas nad fond pracovného času —
+či ide o prácu nadčas, rozhoduje zamestnávateľ (nadčas je práca na jeho
+príkaz alebo s jeho súhlasom).
+
+Zvýhodnenia sa zatiaľ do miezd neprenášajú samy: sumu za hodiny z výkazu
+zadáte vo mzdách do poľa **Odmeny a príplatky**.
+
 ## Tlač výkazu
 
 Mesačný výkaz dochádzky vytlačíte alebo uložíte do PDF:
@@ -101,4 +127,4 @@ dochádzky; ručne zadané hodiny ostatných zamestnancov sa nemenia.
 Pri mesačnej mzde sa hodiny z dochádzky do miezd neprenášajú — mzda sa
 nekráti podľa dochádzky; dovolenku a PN zadávate vo mzdách.
 
-Dochádzka zatiaľ neeviduje nadčasy, nočnú prácu ani dôvody neprítomnosti.
+Dochádzka zatiaľ neeviduje dôvody neprítomnosti (lekár, služobná cesta).

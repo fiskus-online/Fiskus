@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balance, clock, dayNote, printRows, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
+import { balance, clock, dayNote, extrasText, printRows, rowExtras, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
 
 describe('dochádzka', () => {
   it.each([
@@ -86,4 +86,18 @@ describe('dochádzka', () => {
     expect(printRows(rows, '2').map((r) => r.employee.id)).toEqual([2])
     expect(printRows(undefined)).toEqual([])
   })
+
+  it('súčty na zvýhodnenia: iba nenulové', () => {
+    const row = { nightMinutes: 360, saturdayMinutes: 0, sundayMinutes: 90, holidayMinutes: 0, overMinutes: 30 }
+    expect(rowExtras(row).map((x) => [x.label, x.minutes])).toEqual([['V noci', 360], ['V nedeľu', 90]])
+    expect(rowExtras({})).toEqual([])
+    expect(rowExtras(null)).toEqual([])
+  })
+
+  it.each([
+    [{ nightMinutes: 360, sundayMinutes: 90, overMinutes: 30 }, 'noc 6:00, ne 1:30'],
+    [{ date: '2026-12-25', night: 360, saturday: 0, sunday: 0, holiday: 480 }, 'noc 6:00, sviatok 8:00'],
+    [{ date: '2026-12-01', night: 0 }, ''],
+    [null, ''],
+  ])('text zvýhodnení %#', (x, out) => expect(extrasText(x)).toBe(out))
 })

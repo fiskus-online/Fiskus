@@ -260,3 +260,31 @@ func TestPayrollHoursFromAttendance(t *testing.T) {
 		}
 	}
 }
+
+func TestAttendanceExtraMinutes(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	emp, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Nora", LastName: "Nočná", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("300"), Hours: m.MustParse("1")})
+	// 25. 12. (sviatok, piatok) 20:00 – 26. 12. (sviatok, sobota) 4:00
+	for at, k := range map[string]attendance.Kind{"2026-12-25T20:00": attendance.In, "2026-12-26T04:00": attendance.Out} {
+		if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: emp.ID, At: at, Kind: k}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v, err := a.Attendance(ctx, cid, 2026, 12)
+	if err != nil || len(v.Rows) != 1 {
+		t.Fatal(v, err)
+	}
+	r := v.Rows[0]
+	if r.Minutes != 480 || r.NightMinutes != 360 || r.SaturdayMinutes != 240 || r.SundayMinutes != 0 || r.HolidayMinutes != 480 {
+		t.Errorf("minúty %d noc %d so %d ne %d sviatok %d", r.Minutes, r.NightMinutes, r.SaturdayMinutes, r.SundayMinutes, r.HolidayMinutes)
+	}
+	if r.FundMinutes == 0 || r.FundMinutes >= 480 || r.OverMinutes != 480-r.FundMinutes {
+		t.Errorf("fond %d, nad fond %d", r.FundMinutes, r.OverMinutes)
+	}
+	if d := r.Days[0]; d.Date != "2026-12-25" || d.Night != 360 || d.Holiday != 480 {
+		t.Errorf("deň %+v", d)
+	}
+}

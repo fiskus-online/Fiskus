@@ -17,7 +17,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
 import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
-import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, monthSheet, newEvent, printRows, shortDate, stateInfo, timeOf, weekday } from '../lib/attendance.js'
+import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -173,6 +173,7 @@ async function copyURL() {
             <th class="num">Odpracované</th>
             <th class="num hide-m">Fond</th>
             <th class="num hide-m">Rozdiel</th>
+            <th class="hide-m">Noc, víkend, sviatok</th>
           </tr>
         </thead>
         <tbody>
@@ -189,6 +190,7 @@ async function copyURL() {
             <td class="num strong">{{ clock(r.minutes) }}</td>
             <td class="num hide-m">{{ r.fundMinutes ? clock(r.fundMinutes) : '' }}</td>
             <td class="num hide-m" :class="{ minus: balance(r) < 0 }">{{ balance(r) === null ? '' : clock(balance(r)) }}</td>
+            <td class="hide-m extras">{{ extrasText(r) }}</td>
           </tr>
         </tbody>
       </table>
@@ -203,6 +205,7 @@ async function copyURL() {
           <span>Dni <strong>{{ current.workedDays }}</strong></span>
           <span v-if="current.fundMinutes">Fond <strong>{{ clock(current.fundMinutes) }}</strong></span>
           <span v-if="current.fundMinutes" :class="{ minus: balance(current) < 0 }">Rozdiel <strong>{{ clock(balance(current)) }}</strong></span>
+          <span v-for="x in rowExtras(current)" :key="x.label">{{ x.label }} <strong>{{ clock(x.minutes) }}</strong></span>
           <div class="spacer" />
           <Button label="Tlač" icon="pi pi-print" severity="secondary" size="small" outlined @click="printSheets(current.employee.id)" />
           <ExportButton :name="`Dochádzka ${employeeName(current.employee)} ${periodLabel(year, month)}`" :columns="attendanceDayColumns" :rows="sheet" />
@@ -244,6 +247,7 @@ async function copyURL() {
                     <span>{{ kindLabel(e.kind) }}</span> {{ e.at.slice(0, 10) === d.date ? timeOf(e.at) : `${shortDate(e.at)} ${timeOf(e.at)}` }}<i v-if="e.manual" class="pi pi-pencil" />
                   </button>
                   <span v-if="d.day.open" class="tag" data-tone="paid"><span class="tag-text">zmena trvá</span></span>
+                  <div v-if="extrasText(d.day)" class="sub extras">z toho {{ extrasText(d.day) }}</div>
                   <div v-for="p in d.day.problems" :key="p" class="warn"><i class="pi pi-exclamation-triangle" /> {{ p }}</div>
                 </template>
               </td>
@@ -255,7 +259,7 @@ async function copyURL() {
             </tr>
           </tbody>
         </table>
-        <p class="hint">Zmena patrí dňu, v ktorom sa začala. <template v-if="settings.autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</template></p>
+        <p class="hint">Zmena patrí dňu, v ktorom sa začala; práca v noci (22:00 – 6:00), v sobotu, v nedeľu a vo sviatok sa ráta podľa skutočného času. <template v-if="settings.autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</template></p>
       </div>
     </Dialog>
 

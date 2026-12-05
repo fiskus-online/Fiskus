@@ -9,7 +9,7 @@ import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { addressLines } from '../lib/parties.js'
 import { employeeName, periodLabel } from '../lib/payroll.js'
-import { balance, clock, dayNote, monthSheet, printRows, shortDate, weekday } from '../lib/attendance.js'
+import { balance, clock, dayNote, extrasText, monthSheet, printRows, rowExtras, shortDate, weekday } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -87,7 +87,7 @@ const print = () => window.print()
               <template v-if="d.day && d.day.breaks + d.day.autoBreak">{{ clock(d.day.breaks + d.day.autoBreak) }}<span v-if="d.day.autoBreak"> A</span></template>
             </td>
             <td class="num strong">{{ d.day?.minutes ? clock(d.day.minutes) : '' }}</td>
-            <td class="note">{{ dayNote(d.day) }}</td>
+            <td class="note">{{ [extrasText(d.day), dayNote(d.day)].filter(Boolean).join('; ') }}</td>
           </tr>
         </tbody>
         <tfoot>
@@ -106,10 +106,15 @@ const print = () => window.print()
             <td class="num">{{ clock(balance(r)) }}</td>
             <td />
           </tr>
+          <tr v-for="x in rowExtras(r)" :key="x.label" class="fund">
+            <td colspan="4">Z toho {{ x.label.toLowerCase() }}</td>
+            <td class="num">{{ clock(x.minutes) }}</td>
+            <td />
+          </tr>
         </tfoot>
       </table>
       <p class="legend">
-        Časy sú v hodinách a minútach. Zmena patrí dňu, v ktorom sa začala.
+        Časy sú v hodinách a minútach. Zmena patrí dňu, v ktorom sa začala. Noc je čas od 22:00 do 6:00.
         <template v-if="autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</template>
       </p>
       <footer class="sign">

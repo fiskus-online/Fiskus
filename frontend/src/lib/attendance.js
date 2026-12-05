@@ -108,3 +108,24 @@ export function dayNote(day) {
 export function printRows(rows = [], id = 0) {
   return rows.filter((r) => (id ? r.employee.id === Number(id) : (r.days ?? []).length > 0))
 }
+
+/** Druhy času na mzdové zvýhodnenia; kľúč dňa a kľúč mesačného súčtu. */
+export const extraKinds = [
+  { day: 'night', row: 'nightMinutes', label: 'V noci', short: 'noc' },
+  { day: 'saturday', row: 'saturdayMinutes', label: 'V sobotu', short: 'so' },
+  { day: 'sunday', row: 'sundayMinutes', label: 'V nedeľu', short: 'ne' },
+  { day: 'holiday', row: 'holidayMinutes', label: 'Vo sviatok', short: 'sviatok' },
+]
+
+/** Nenulové mesačné súčty zamestnanca: noc, sobota, nedeľa, sviatok. */
+export function rowExtras(row) {
+  if (!row) return []
+  return extraKinds.map((k) => ({ label: k.label, short: k.short, minutes: row[k.row] || 0 })).filter((x) => x.minutes > 0)
+}
+
+/** „noc 6:00, so 4:00“ — mesačný súčet (riadok) alebo deň. */
+export function extrasText(x) {
+  if (!x) return ''
+  const list = 'date' in x ? extraKinds.map((k) => ({ short: k.short, minutes: x[k.day] || 0 })).filter((e) => e.minutes > 0) : rowExtras(x)
+  return list.map((e) => `${e.short} ${clock(e.minutes)}`).join(', ')
+}

@@ -145,3 +145,70 @@ func TestStateAndClock(t *testing.T) {
 		t.Error("druhy udalostí")
 	}
 }
+
+func TestComputeExtra(t *testing.T) {
+	holiday := func(d string) bool { return d == "2026-12-24" || d == "2026-12-26" }
+	tests := []struct {
+		name                    string
+		events                  []Event
+		auto                    bool
+		minutes                 int
+		night, sat, sun, holday int
+	}{
+		{name: "denná zmena v pracovný deň",
+			events: []Event{ev("2026-12-01T08:00", In), ev("2026-12-01T16:00", Out)}, minutes: 480},
+		{name: "nočná zmena 22 – 6",
+			events: []Event{ev("2026-12-01T22:00", In), ev("2026-12-02T06:00", Out)}, minutes: 480, night: 480},
+		{name: "večer zasiahne do noci",
+			events: []Event{ev("2026-12-04T18:00", In), ev("2026-12-04T23:30", Out)}, minutes: 330, night: 90},
+		{name: "ranná od 5:30 má pol hodiny noci",
+			events: []Event{ev("2026-12-01T05:30", In), ev("2026-12-01T13:30", Out)}, minutes: 480, night: 30},
+		{name: "z piatka do soboty",
+			events: []Event{ev("2026-12-04T20:00", In), ev("2026-12-05T04:00", Out)}, minutes: 480, night: 360, sat: 240},
+		{name: "zo soboty do nedele",
+			events: []Event{ev("2026-12-05T22:00", In), ev("2026-12-06T06:00", Out)}, minutes: 480, night: 480, sat: 120, sun: 360},
+		{name: "nedeľa s prestávkou",
+			events: []Event{ev("2026-12-06T08:00", In), ev("2026-12-06T10:00", BreakStart), ev("2026-12-06T10:30", BreakEnd),
+				ev("2026-12-06T12:00", Out)}, minutes: 210, sun: 210},
+		{name: "sviatok",
+			events: []Event{ev("2026-12-24T08:00", In), ev("2026-12-24T16:00", Out)}, minutes: 480, holday: 480},
+		{name: "sviatok v sobotu sa počíta do oboch",
+			events: []Event{ev("2026-12-26T06:00", In), ev("2026-12-26T14:00", Out)}, minutes: 480, sat: 480, holday: 480},
+		{name: "zmena zo sviatku do pracovného dňa",
+			events: []Event{ev("2026-12-24T20:00", In), ev("2026-12-25T02:00", Out)}, minutes: 360, night: 240, holday: 240},
+		{name: "prestávka v noci sa do nočnej práce neráta",
+			events: []Event{ev("2026-12-01T22:00", In), ev("2026-12-02T01:00", BreakStart), ev("2026-12-02T01:30", BreakEnd),
+				ev("2026-12-02T06:00", Out)}, minutes: 450, night: 450},
+		{name: "automatická prestávka zníži aj nočnú prácu",
+			events: []Event{ev("2026-12-01T22:00", In), ev("2026-12-02T06:00", Out)}, auto: true, minutes: 450, night: 450},
+		{name: "automatická prestávka je v polovici zmeny",
+			events: []Event{ev("2026-12-05T20:00", In), ev("2026-12-06T05:00", Out)}, auto: true, minutes: 510, night: 390, sat: 240, sun: 270},
+		{name: "krátka prestávka sa doplní od polovice zmeny",
+			events: []Event{ev("2026-12-05T18:00", In), ev("2026-12-05T20:00", BreakStart), ev("2026-12-05T20:10", BreakEnd),
+				ev("2026-12-06T02:00", Out)}, auto: true, minutes: 450, night: 220, sat: 330, sun: 120},
+		{name: "automatická prestávka mimo noci nočnú prácu nezníži",
+			events: []Event{ev("2026-12-01T15:00", In), ev("2026-12-01T23:00", Out)}, auto: true, minutes: 450, night: 60},
+		{name: "odchod počas prestávky",
+			events:  []Event{ev("2026-12-05T21:00", In), ev("2026-12-05T23:00", BreakStart), ev("2026-12-05T23:30", Out)},
+			minutes: 120, night: 60, sat: 120},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := Compute(tt.events, Options{AutoBreak: tt.auto, Holiday: holiday})
+			if len(r.Days) != 1 {
+				t.Fatalf("dni = %d, chcem 1", len(r.Days))
+			}
+			d := r.Days[0]
+			if d.Minutes != tt.minutes || d.Night != tt.night || d.Saturday != tt.sat || d.Sunday != tt.sun || d.Holiday != tt.holday {
+				t.Errorf("min %d noc %d so %d ne %d sv %d, chcem %d %d %d %d %d",
+					d.Minutes, d.Night, d.Saturday, d.Sunday, d.Holiday, tt.minutes, tt.night, tt.sat, tt.sun, tt.holday)
+			}
+		})
+	}
+	t.Run("bez funkcie sviatkov", func(t *testing.T) {
+		r := Compute([]Event{ev("2026-12-24T08:00", In), ev("2026-12-24T16:00", Out)}, Options{})
+		if r.Days[0].Holiday != 0 {
+			t.Errorf("sviatok = %d, chcem 0", r.Days[0].Holiday)
+		}
+	})
+}
