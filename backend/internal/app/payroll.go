@@ -48,6 +48,9 @@ type PayrollRow struct {
 	Employee payroll.Employee `json:"employee"`
 	Input    payroll.Input    `json:"input"`
 	Result   payroll.Result   `json:"result"`
+	// Comp je stav náhradného voľna za nadčas (iba v otvorenom mesiaci a ak
+	// zamestnanec nejaký nárok alebo čerpanie má).
+	Comp *CompTime `json:"comp,omitempty"`
 }
 
 // PayrollView je mzdové obdobie s výpočtom.
@@ -377,6 +380,7 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 			return v, err
 		}
 		hist := a.payHistory(ctx, cid)
+		comp := a.compTimes(ctx, cid, year, month)
 		days := calendar.NewDays(a.legalParams().Holidays)
 		if v.Attendance, err = a.payrollAttendance(ctx, cid, year, month); err != nil {
 			return v, err
@@ -403,7 +407,11 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 				}
 				r.Notes = append(r.Notes, fmt.Sprintf("Ročné zúčtovanie za %d: %s %s €.", year-1, what, d.Abs().Display()))
 			}
-			v.Rows = append(v.Rows, PayrollRow{Employee: e, Input: in, Result: r})
+			ct, err := comp(e, in)
+			if err != nil {
+				return v, err
+			}
+			v.Rows = append(v.Rows, PayrollRow{Employee: e, Input: in, Result: r, Comp: ct})
 			insurers[e.ID] = e.Insurer
 			// mzdové zvýhodnenia za hodiny z dochádzky (návrh na prevzatie)
 			if at, ok := v.Attendance[e.ID]; ok {

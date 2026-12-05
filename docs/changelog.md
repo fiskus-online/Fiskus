@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Mzdy: náhradné voľno za nadčas.** Nové pole Z toho za náhradné
+  voľno (hod.): za tieto hodiny nadčasu nepatrí zvýhodnenie. Detail
+  zamestnanca sleduje nárok, čerpanie z dochádzky a lehotu 4 mesiacov.
 - **Mzdy: PN z dochádzky.** Celodenné PN zapísané v dochádzke sa
   prevezmú do miezd ako obdobia PN — víkend ani sviatok PN nepreruší
   a prvý deň sa nájde aj v predchádzajúcom mesiaci. PN upravené vo

@@ -24,6 +24,23 @@ func applyOvertime(e Employee, in Input, p Params, r *Result) error {
 	if e.Contract.Agreement() {
 		return fmt.Errorf("pri dohode sa práca nadčas nevykonáva — hodiny zadajte ako odpracované")
 	}
+	// hodiny, za ktoré sa čerpá náhradné voľno: bez zvýhodnenia (§ 121 ods. 3 ZP)
+	comp := in.OvertimeCompHours
+	if comp.Sign() < 0 || comp.Cmp(in.OvertimeHours) > 0 {
+		return fmt.Errorf("hodiny nadčasu za náhradné voľno nemôžu byť vyššie než hodiny nadčasu")
+	}
+	if comp.Sign() > 0 {
+		how := "mzda za ne je v čase čerpania voľna (mesačná mzda sa vtedy nekráti)"
+		if e.Hourly {
+			how = "mzdu za ne má zamestnanec v odpracovaných hodinách"
+		}
+		r.Notes = append(r.Notes, fmt.Sprintf("Za %s h nadčasu je dohodnuté náhradné voľno — zvýhodnenie nepatrí, %s. Voľno treba poskytnúť do 4 mesiacov, inak zvýhodnenie patrí.",
+			comp.Display(), how))
+	}
+	paid := in.OvertimeHours.Sub(comp)
+	if paid.Sign() <= 0 {
+		return nil
+	}
 	avg, note := in.AvgHourly, "zadaný ručne"
 	if avg.IsZero() {
 		avg, note = in.Abs.AvgHourly, in.Abs.AvgNote
@@ -34,9 +51,10 @@ func applyOvertime(e Employee, in Input, p Params, r *Result) error {
 	r.AvgHourly = avg
 	percent := p.Rates.Normal().Overtime
 	r.OvertimePercent = percent
-	r.OvertimePay = in.OvertimeHours.Mul(avg).MulRatio(money.FromInt(int64(percent)), money.FromInt(100)).CeilCents()
+	r.OvertimePaidHours = paid
+	r.OvertimePay = paid.Mul(avg).MulRatio(money.FromInt(int64(percent)), money.FromInt(100)).CeilCents()
 	r.Notes = append(r.Notes, fmt.Sprintf("Zvýhodnenie za nadčas %s h × %d %% z %s € (priemerný zárobok, %s) = %s €.",
-		in.OvertimeHours.Display(), percent, Dec4(avg), note, r.OvertimePay.Display()))
+		paid.Display(), percent, Dec4(avg), note, r.OvertimePay.Display()))
 	if e.Hourly {
 		return nil
 	}
@@ -47,8 +65,8 @@ func applyOvertime(e Employee, in Input, p Params, r *Result) error {
 	if !in.Base.IsZero() {
 		monthly = in.Base
 	}
-	r.OvertimeWage = monthly.MulRatio(in.OvertimeHours, in.Abs.FundHours).RoundCents()
+	r.OvertimeWage = monthly.MulRatio(paid, in.Abs.FundHours).RoundCents()
 	r.Notes = append(r.Notes, fmt.Sprintf("Mzda za nadčas %s h: %s € / %s h fondu pracovného času = %s €.",
-		in.OvertimeHours.Display(), monthly.Display(), in.Abs.FundHours.Display(), r.OvertimeWage.Display()))
+		paid.Display(), monthly.Display(), in.Abs.FundHours.Display(), r.OvertimeWage.Display()))
 	return nil
 }

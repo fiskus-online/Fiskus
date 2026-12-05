@@ -7,7 +7,7 @@ import {
   postingPairs, payTotal, payDefault, paySettingsForm,
   activeIn, addSickSpells, attendanceSick, sickSpellText, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
-  overtimePercent, rateFields, rateHint, ratesFromForm, ratesSummary, ratesToForm,
+  compTimeNote, overtimePaidHours, overtimePercent, rateFields, rateHint, ratesFromForm, ratesSummary, ratesToForm,
 } from './payroll.js'
 
 const list = [
@@ -359,5 +359,27 @@ describe('sadzby zvýhodnení', () => {
     expect(overtimePercent({ overtimePercent: 35 })).toBe(35)
     expect(overtimePercent({})).toBe(25)
     expect(rateFields.map(([k]) => k)).toEqual(['night', 'saturday', 'sunday', 'overtime'])
+  })
+})
+
+describe('náhradné voľno za nadčas', () => {
+  it.each([
+    ['bez nároku', undefined, null],
+    ['vyčerpané', { earned: '8.00', taken: '8.00', left: '0.00', overdue: '0.00' }, { text: 'Náhradné voľno za nadčas: nárok 8,00 h, čerpané 8,00 h — vyčerpané', warn: false }],
+    ['ostáva s lehotou', { earned: '8.00', taken: '6.00', left: '2.00', overdue: '0.00', due: '2027-01' },
+      { text: 'Náhradné voľno za nadčas: nárok 8,00 h, čerpané 6,00 h, ostáva 2,00 h — vyčerpať do konca mesiaca január 2027', warn: false }],
+    ['po lehote', { earned: '8.00', taken: '6.00', left: '2.00', overdue: '2.00' },
+      { text: 'Náhradné voľno za nadčas: nárok 8,00 h, čerpané 6,00 h, ostáva 2,00 h — z toho 2,00 h po lehote 4 mesiacov, patrí za ne zvýhodnenie', warn: true }],
+  ])('riadok v detaile: %s', (_, comp, out) => expect(compTimeNote(comp)).toEqual(out))
+
+  it('hodiny nadčasu so mzdou na páske', () => {
+    expect(overtimePaidHours({ input: { overtimeHours: '10.00' }, result: { overtimePaidHours: '6.00' } })).toBe('6.00')
+    expect(overtimePaidHours({ input: { overtimeHours: '10.00' }, result: {} })).toBe('10.00')
+  })
+
+  it('formulár nesie hodiny za náhradné voľno', () => {
+    const f = inputToForm({ employeeId: 1, overtimeHours: '10.00', overtimeCompHours: '4.00' })
+    expect(f.overtimeCompHours).toBe('4,00')
+    expect(inputFromForm(f).overtimeCompHours).toBe('4.00')
   })
 })

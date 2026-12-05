@@ -91,9 +91,42 @@ pri dovolenke) alebo z poľa **Priemerný zárobok**, ak ho zadáte ručne.
 Obe sumy sú súčasťou hrubej mzdy, majú vlastné riadky na výplatnej páske
 a hodiny nadčasu sa rátajú do priemerného zárobku ďalšieho štvrťroka.
 
-Ak zamestnanec za nadčas čerpá náhradné voľno alebo má nadčas zahrnutý
-v mzde, hodiny nezadávajte a sumu upravte v poli **Odmeny a príplatky**. Pri dohodách sa pole neponúka —
+Ak má zamestnanec nadčas zahrnutý v mzde (§ 121 ods. 2), hodiny
+nezadávajte. Pri dohodách sa pole neponúka —
 práca nadčas sa pri nich nevykonáva.
+
+#### Náhradné voľno za nadčas
+
+Ak ste sa so zamestnancom dohodli, že za nadčas bude čerpať náhradné
+voľno (§ 121 ods. 3 Zákonníka práce), zadajte tieto hodiny do poľa
+**Z toho za náhradné voľno (hod.)** — sú súčasťou hodín v poli Nadčas,
+nie navyše. Za každú hodinu nadčasu patrí hodina voľna a zvýhodnenie za
+ňu nepatrí.
+
+| | Mesačná mzda | Hodinová mzda |
+|---|---|---|
+| **V mesiaci nadčasu** | za tieto hodiny sa nevyplatí mzda za nadčas ani zvýhodnenie | hodiny sú v odpracovaných a zaplatené; zvýhodnenie nie |
+| **V mesiaci čerpania voľna** | mesačná mzda sa nekráti — mzdu za nadčas dostane zamestnanec vtedy | za čas voľna mzda nepatrí (hodiny nie sú odpracované) |
+
+Príklad: mzda 1 600 €, fond 160 hodín, priemerný zárobok 10 €/h, nadčas
+10 hodín, z toho 4 hodiny za náhradné voľno → mzda za nadčas 6 hodín je
+60 €, zvýhodnenie 15 €. Štyri hodiny si zamestnanec vyčerpá ako voľno
+pri plnej mesačnej mzde.
+
+Čerpanie zapisujte v [dochádzke](dochadzka.md#nepritomnost) ako
+neprítomnosť **Náhradné voľno**. Detail zamestnanca vo mzdách potom
+ukazuje stav: **Náhradné voľno za nadčas: nárok 8,00 h, čerpané 6,00 h,
+ostáva 2,00 h — vyčerpať do konca mesiaca január 2027**. Nárok sa berie
+z miezd za posledné dva roky, čerpanie z dochádzky; čerpanie sa
+odpočítava od najstaršieho nároku.
+
+Voľno treba poskytnúť najneskôr do konca štvrtého kalendárneho mesiaca
+po mesiaci nadčasu, ak ste si nedohodli iný termín (§ 121 ods. 4). Čo
+ostane po lehote, Fiškus zvýrazní červeno s textom **po lehote
+4 mesiacov, patrí za ne zvýhodnenie** — zvýhodnenie potom doplaťte
+v poli **Odmeny a príplatky** a hodiny za náhradné voľno v mesiaci
+nadčasu znížte, ak je ešte otvorený. Samo sa nedopláca. Ak máte
+dohodnutý iný termín, upozornenie si nevšímajte.
 
 Ak vediete [dochádzku](dochadzka.md), detail zamestnanca s mesačnou mzdou
 ukáže čas nad fond pracovného času s odkazom **použiť ako nadčas**. Sám

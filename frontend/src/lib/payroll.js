@@ -102,7 +102,7 @@ export function dec4(v) {
 export function inputToForm(i) {
   return {
     employeeId: i.employeeId, hours: amt(i.hours), base: amt(i.base), extra: amt(i.extra), surcharges: amt(i.surcharges), leave: amt(i.leave), sickPay: amt(i.sickPay),
-    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), obstacleHours: amt(i.obstacleHours), overtimeHours: amt(i.overtimeHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
+    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), obstacleHours: amt(i.obstacleHours), overtimeHours: amt(i.overtimeHours), overtimeCompHours: amt(i.overtimeCompHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
     sick: (i.sick ?? []).map((s) => ({ start: s.start ? fromISODate(s.start) : null, end: s.end ? fromISODate(s.end) : null })),
   }
 }
@@ -110,7 +110,7 @@ export function inputToForm(i) {
 export function inputFromForm(f) {
   return {
     employeeId: f.employeeId, hours: num(f.hours), base: num(f.base), extra: num(f.extra), surcharges: num(f.surcharges), leave: num(f.leave), sickPay: num(f.sickPay),
-    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), obstacleHours: num(f.obstacleHours), overtimeHours: num(f.overtimeHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
+    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), obstacleHours: num(f.obstacleHours), overtimeHours: num(f.overtimeHours), overtimeCompHours: num(f.overtimeCompHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
     sick: (f.sick ?? []).filter((s) => s.start || s.end).map((s) => ({ start: s.start ? toISODate(s.start) : '', end: s.end ? toISODate(s.end) : '' })),
   }
 }
@@ -479,4 +479,31 @@ export function ratesSummary(rv = {}) {
 /** Sadzba zvýhodnenia za nadčas na páske; staršie uzavreté mesiace ju nemajú uloženú (25 %). */
 export function overtimePercent(result = {}) {
   return result.overtimePercent || 25
+}
+
+// ----- náhradné voľno za nadčas -----
+
+/** „január 2027“ z „2027-01“. */
+function ymLabel(ym) {
+  const [y, m] = String(ym).split('-').map(Number)
+  return periodLabel(y, m)
+}
+
+/**
+ * Riadok o náhradnom voľne za nadčas v detaile zamestnanca; null, ak žiadne nemá.
+ * warn = časť je po lehote 4 mesiacov a patrí za ňu zvýhodnenie.
+ */
+export function compTimeNote(comp) {
+  if (!comp) return null
+  const base = `Náhradné voľno za nadčas: nárok ${hoursText(comp.earned)}, čerpané ${hoursText(comp.taken)}`
+  if (!(Number(comp.left) > 0)) return { text: `${base} — vyčerpané`, warn: false }
+  if (Number(comp.overdue) > 0) {
+    return { text: `${base}, ostáva ${hoursText(comp.left)} — z toho ${hoursText(comp.overdue)} po lehote 4 mesiacov, patrí za ne zvýhodnenie`, warn: true }
+  }
+  return { text: `${base}, ostáva ${hoursText(comp.left)}${comp.due ? ` — vyčerpať do konca mesiaca ${ymLabel(comp.due)}` : ''}`, warn: false }
+}
+
+/** Hodiny nadčasu so mzdou na páske; staršie mesiace ich nemajú uložené (všetky hodiny nadčasu). */
+export function overtimePaidHours(row = {}) {
+  return Number(row.result?.overtimePaidHours) > 0 ? row.result.overtimePaidHours : row.input?.overtimeHours
 }

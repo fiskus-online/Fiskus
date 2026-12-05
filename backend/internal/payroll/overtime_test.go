@@ -49,6 +49,21 @@ func TestOvertime(t *testing.T) {
 		{name: "s dovolenkou v tom istom mesiaci", e: monthly,
 			in:   Input{LeaveHours: m("16"), OvertimeHours: m("5"), Abs: Absence{FundHours: m("160"), AvgHourly: m("10")}},
 			wage: "50", pay: "12.5", gross: "1662.5", avg: "10"},
+		// 10 h nadčasu, z toho 4 h za náhradné voľno: mzda 1 600 / 160 × 6 = 60, zvýhodnenie 6 × 10 × 25 % = 15
+		{name: "časť za náhradné voľno", e: monthly,
+			in:   Input{OvertimeHours: m("10"), OvertimeCompHours: m("4"), Abs: Absence{FundHours: m("160"), AvgHourly: m("10")}},
+			wage: "60", pay: "15", gross: "1675", avg: "10"},
+		// celý nadčas za náhradné voľno: nič navyše, priemerný zárobok netreba
+		{name: "celý nadčas za náhradné voľno", e: monthly,
+			in:   Input{OvertimeHours: m("10"), OvertimeCompHours: m("10"), Abs: Absence{FundHours: m("160")}},
+			wage: "0", pay: "0", gross: "1600", avg: "0"},
+		// hodinová mzda: hodiny sú v odpracovaných, zvýhodnenie iba za 6 h: 6 × 8,4 × 25 % = 12,60
+		{name: "hodinová mzda, časť za náhradné voľno", e: hourly,
+			in:   Input{Hours: m("170"), OvertimeHours: m("10"), OvertimeCompHours: m("4"), Abs: Absence{AvgHourly: m("8.4")}},
+			wage: "0", pay: "12.6", gross: "1372.6", avg: "8.4"},
+		{name: "náhradné voľno nad hodiny nadčasu", e: monthly,
+			in:      Input{OvertimeHours: m("4"), OvertimeCompHours: m("5"), Abs: Absence{FundHours: m("160"), AvgHourly: m("10")}},
+			errPart: "nemôžu byť vyššie"},
 		{name: "chýba priemerný zárobok", e: monthly,
 			in:      Input{OvertimeHours: m("10"), Abs: Absence{FundHours: m("160")}},
 			errPart: "priemerný hodinový zárobok"},
