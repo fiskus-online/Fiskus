@@ -972,6 +972,10 @@ type PayrollAttendance struct {
 	// sprevádzanie) — iba upozornenie, do miezd sa zadávajú ručne
 	SickHours money.Dec `json:"sickHours"`
 	PaidHours money.Dec `json:"paidHours"`
+	// OverHours je čas nad fond pracovného času (mesačná mzda) — návrh hodín
+	// nadčasu; či ide o prácu nadčas, rozhoduje zamestnávateľ, preto sa
+	// neprenáša sám
+	OverHours money.Dec `json:"overHours"`
 	Problems  int       `json:"problems"` // dni na kontrolu
 	Open      bool      `json:"open"`     // zmena práve trvá (nie je započítaná)
 	// Extra sú hodiny práce v noci, v sobotu, v nedeľu a vo sviatok a Surcharge
@@ -1006,7 +1010,7 @@ func (a *App) payrollAttendance(ctx context.Context, cid int64, year, month int)
 		worked := trip+by(attendance.Leave, attendance.Sick, attendance.Doctor, attendance.Escort) > 0
 		pa := PayrollAttendance{Hours: attendanceHours(r.Minutes + trip), TripHours: attendanceHours(trip),
 			LeaveHours: attendanceHours(by(attendance.Leave)), SickHours: attendanceHours(by(attendance.Sick)),
-			PaidHours: attendanceHours(by(attendance.Doctor, attendance.Escort)), Problems: r.Problems, Extra: payroll.SurchargeHours{
+			PaidHours: attendanceHours(by(attendance.Doctor, attendance.Escort)), OverHours: attendanceHours(r.OverMinutes), Problems: r.Problems, Extra: payroll.SurchargeHours{
 				Night: attendanceHours(r.NightMinutes), Saturday: attendanceHours(r.SaturdayMinutes),
 				Sunday: attendanceHours(r.SundayMinutes), Holiday: attendanceHours(r.HolidayMinutes)}}
 		for _, d := range r.Days {

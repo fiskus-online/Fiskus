@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
+  activeIn, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
 } from './payroll.js'
 
@@ -275,6 +275,20 @@ describe('dochádzka vo mzdách', () => {
     [{ sickHours: '0.00', paidHours: '0.00' }, ''],
     [undefined, ''],
   ])('čo z dochádzky treba zadať ručne %#', (att, out) => expect(attendanceManual(att)).toBe(out))
+
+  it.each([
+    [{ overHours: '3.50' }, { hourly: false }, { text: 'V dochádzke je 3,50 h nad fond pracovného času', value: '3,50' }],
+    [{ overHours: '3.50' }, { hourly: true }, null],
+    [{ overHours: '0.00' }, { hourly: false }, null],
+    [undefined, { hourly: false }, null],
+  ])('návrh nadčasu z dochádzky %#', (att, e, out) => expect(attendanceOvertime(att, e)).toEqual(out))
+
+  it.each([['tpp', false], ['dopc', true], ['dovp', true], ['dobps', true], [undefined, false]])('dohoda %s', (c, out) => expect(isAgreement(c)).toBe(out))
+
+  it('nadčas vo formulári mzdy', () => {
+    expect(inputToForm({ employeeId: 1, overtimeHours: '6.25' }).overtimeHours).toBe('6,25')
+    expect(inputFromForm({ ...inputToForm({ employeeId: 1 }), overtimeHours: '6,25' }).overtimeHours).toBe('6.25')
+  })
 
   it('zvýhodnenia vo formulári mzdy', () => {
     expect(inputToForm({ employeeId: 1, surcharges: '103.45' }).surcharges).toBe('103,45')

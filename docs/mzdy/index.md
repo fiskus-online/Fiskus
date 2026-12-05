@@ -66,6 +66,34 @@ s hodinovou mzdou a zvýhodnenia za prácu v noci, cez víkend a vo sviatok
 prevezmete tlačidlom **Z dochádzky** — pozri
 [Hodiny a zvýhodnenia do miezd](dochadzka.md#hodiny-a-zvyhodnenia-do-miezd).
 
+### Práca nadčas
+
+Hodiny práce nadčas zadáte do poľa **Nadčas (hod.)**. Za prácu nadčas
+patrí zamestnancovi dosiahnutá mzda a mzdové zvýhodnenie najmenej 25 %
+priemerného zárobku (§ 121 Zákonníka práce):
+
+| | Mesačná mzda | Hodinová mzda |
+|---|---|---|
+| **Mzda za nadčas** | mesačná mzda / fond pracovného času mesiaca × hodiny nadčasu | hodiny nadčasu sú súčasťou odpracovaných hodín |
+| **Zvýhodnenie** | hodiny × 25 % priemerného zárobku | hodiny × 25 % priemerného zárobku |
+
+Príklad: mzda 1 450 €, fond 168 hodín, nadčas 6,25 hodiny, priemerný
+zárobok 8,3654 €/h → mzda za nadčas 53,94 €, zvýhodnenie 13,07 €.
+
+Priemerný zárobok Fiškus berie z predchádzajúceho štvrťroka (rovnako ako
+pri dovolenke) alebo z poľa **Priemerný zárobok**, ak ho zadáte ručne.
+Obe sumy sú súčasťou hrubej mzdy, majú vlastné riadky na výplatnej páske
+a hodiny nadčasu sa rátajú do priemerného zárobku ďalšieho štvrťroka.
+
+Ak zamestnanec za nadčas čerpá náhradné voľno, vykonáva rizikové práce
+(35 %) alebo má nadčas zahrnutý v mzde, hodiny nezadávajte a sumu
+upravte v poli **Odmeny a príplatky**. Pri dohodách sa pole neponúka —
+práca nadčas sa pri nich nevykonáva.
+
+Ak vediete [dochádzku](dochadzka.md), detail zamestnanca s mesačnou mzdou
+ukáže čas nad fond pracovného času s odkazom **použiť ako nadčas**. Sám
+sa neprenáša: o tom, či ide o prácu nadčas, rozhoduje zamestnávateľ.
+
 ![Výplatná listina za mesiac s odvodmi a daňou](../obrazky/mzdy.webp)
 *Výplatná listina za mesiac s odvodmi a daňou*
 
