@@ -2,7 +2,7 @@ package payroll
 
 import "github.com/fiskus-online/fiskus/backend/internal/money"
 
-// Najnižšie mzdové zvýhodnenia podľa Zákonníka práce v percentách
+// Zákonné mzdové zvýhodnenia podľa Zákonníka práce v percentách
 // minimálnej mzdy v eurách za hodinu (Params.MinHourly):
 // nočná práca § 123 ods. 1, sobota § 122a ods. 1, nedeľa § 122b ods. 1.
 // Práca vo sviatok: zamestnancovi 100 % priemerného zárobku (§ 122 ods. 1),
@@ -33,26 +33,29 @@ type Surcharge struct {
 	HolidayRate money.Dec `json:"holidayRate"`
 }
 
-// Surcharges vypočíta najnižšie zákonné mzdové zvýhodnenia za hodiny h.
+// Surcharges vypočíta mzdové zvýhodnenia za hodiny h podľa sadzieb firmy
+// (p.Rates; bez nich zákonné). Sumy sa zaokrúhľujú na centy nahor.
 // avgHourly je priemerný hodinový zárobok zamestnanca (na sviatok).
 func Surcharges(p Params, e Employee, h SurchargeHours, avgHourly money.Dec) Surcharge {
-	pct := func(hours money.Dec, percent int64) money.Dec {
+	// zákon určuje najnižšiu sumu, preto sa zaokrúhľuje nahor v prospech zamestnanca
+	pct := func(hours money.Dec, percent int) money.Dec {
 		if hours.Sign() <= 0 {
 			return money.Zero
 		}
-		return hours.Mul(p.MinHourly).MulRatio(money.FromInt(percent), money.FromInt(100)).RoundCents()
+		return hours.Mul(p.MinHourly).MulRatio(money.FromInt(int64(percent)), money.FromInt(100)).CeilCents()
 	}
+	rates := p.Rates.Normal()
 	s := Surcharge{
-		Night:    pct(h.Night, NightPercent),
-		Saturday: pct(h.Saturday, SaturdayPercent),
-		Sunday:   pct(h.Sunday, SundayPercent),
+		Night:    pct(h.Night, rates.Night),
+		Saturday: pct(h.Saturday, rates.Saturday),
+		Sunday:   pct(h.Sunday, rates.Sunday),
 	}
 	s.HolidayRate = avgHourly
 	if e.Contract.Agreement() {
 		s.HolidayRate = p.MinHourly
 	}
 	if h.Holiday.Sign() > 0 && s.HolidayRate.Sign() > 0 {
-		s.Holiday = h.Holiday.Mul(s.HolidayRate).RoundCents()
+		s.Holiday = h.Holiday.Mul(s.HolidayRate).CeilCents()
 	}
 	s.Total = s.Night.Add(s.Saturday).Add(s.Sunday).Add(s.Holiday)
 	return s

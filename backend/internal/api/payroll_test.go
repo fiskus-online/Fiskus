@@ -55,6 +55,17 @@ func TestPayrollAPI(t *testing.T) {
 	}
 	e.do("PUT", base+"/payroll/payment-settings", `{"socialIban":"SK00"}`, 422, nil)
 	e.do("PUT", base+"/payroll/payment-settings", `{"socialIban":"SK2381800000007000000011","socialVs":"1234567890","taxOud":"1234567890"}`, 200, nil)
+	// sadzby mzdových zvýhodnení
+	var rates struct {
+		Rates  map[string]int `json:"rates"`
+		Min    map[string]int `json:"min"`
+		Custom bool           `json:"custom"`
+	}
+	e.do("PUT", base+"/payroll-rates", `{"night":20}`, 422, nil)
+	e.do("PUT", base+"/payroll-rates", `{"night":50,"overtime":35}`, 200, &rates)
+	if !rates.Custom || rates.Rates["night"] != 50 || rates.Rates["saturday"] != 50 || rates.Rates["overtime"] != 35 || rates.Min["sunday"] != 90 {
+		t.Fatalf("sadzby: %+v", rates)
+	}
 	e.do("POST", base+"/payroll/2026/3/payment-order", `{"keys":[]}`, 422, nil)
 	// mesačný výkaz poistného: chýbajú údaje (VS, deň výplaty, zostavovateľ, RČ)
 	e.do("POST", base+"/payroll/2026/4/attendance-hours", nil, 422, nil)

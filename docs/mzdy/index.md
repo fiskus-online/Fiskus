@@ -78,16 +78,21 @@ priemerného zárobku (§ 121 Zákonníka práce):
 | **Zvýhodnenie** | hodiny × 25 % priemerného zárobku | hodiny × 25 % priemerného zárobku |
 
 Príklad: mzda 1 450 €, fond 168 hodín, nadčas 6,25 hodiny, priemerný
-zárobok 8,3654 €/h → mzda za nadčas 53,94 €, zvýhodnenie 13,07 €.
+zárobok 8,3654 €/h → mzda za nadčas 53,94 €, zvýhodnenie 13,08 €
+(13,0709 € zaokrúhlené na centy nahor).
+
+Vyššiu sadzbu — 35 % pri rizikových prácach alebo dohodnutú v zmluve —
+nastavíte pre celú firmu v **Mzdy → Sadzby…** (pozri
+[Vlastné sadzby zvýhodnení](dochadzka.md#vlastne-sadzby-zvyhodneni)).
+Výplatná páska uvádza sadzbu, ktorou sa zvýhodnenie počítalo.
 
 Priemerný zárobok Fiškus berie z predchádzajúceho štvrťroka (rovnako ako
 pri dovolenke) alebo z poľa **Priemerný zárobok**, ak ho zadáte ručne.
 Obe sumy sú súčasťou hrubej mzdy, majú vlastné riadky na výplatnej páske
 a hodiny nadčasu sa rátajú do priemerného zárobku ďalšieho štvrťroka.
 
-Ak zamestnanec za nadčas čerpá náhradné voľno, vykonáva rizikové práce
-(35 %) alebo má nadčas zahrnutý v mzde, hodiny nezadávajte a sumu
-upravte v poli **Odmeny a príplatky**. Pri dohodách sa pole neponúka —
+Ak zamestnanec za nadčas čerpá náhradné voľno alebo má nadčas zahrnutý
+v mzde, hodiny nezadávajte a sumu upravte v poli **Odmeny a príplatky**. Pri dohodách sa pole neponúka —
 práca nadčas sa pri nich nevykonáva.
 
 Ak vediete [dochádzku](dochadzka.md), detail zamestnanca s mesačnou mzdou

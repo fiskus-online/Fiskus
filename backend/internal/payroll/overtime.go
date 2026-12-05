@@ -12,12 +12,12 @@ const OvertimePercent = 25
 
 // applyOvertime vypočíta mzdu a mzdové zvýhodnenie za prácu nadčas (§ 121
 // ods. 1 ZP): zamestnancovi patrí dosiahnutá mzda a zvýhodnenie najmenej 25 %
-// priemerného zárobku.
+// priemerného zárobku (sadzba firmy p.Rates.Overtime, zaokrúhlené nahor).
 //
 // Pri mesačnej mzde je dosiahnutá mzda za hodinu nadčasu mesačná mzda delená
 // fondom pracovného času mesiaca. Pri hodinovej mzde sú hodiny nadčasu
 // súčasťou odpracovaných hodín, takže pribudne iba zvýhodnenie.
-func applyOvertime(e Employee, in Input, r *Result) error {
+func applyOvertime(e Employee, in Input, p Params, r *Result) error {
 	if in.OvertimeHours.Sign() <= 0 {
 		return nil
 	}
@@ -32,9 +32,11 @@ func applyOvertime(e Employee, in Input, r *Result) error {
 		return fmt.Errorf("chýba priemerný hodinový zárobok na zvýhodnenie za nadčas — zadajte ho ručne")
 	}
 	r.AvgHourly = avg
-	r.OvertimePay = in.OvertimeHours.Mul(avg).MulRatio(money.FromInt(OvertimePercent), money.FromInt(100)).RoundCents()
+	percent := p.Rates.Normal().Overtime
+	r.OvertimePercent = percent
+	r.OvertimePay = in.OvertimeHours.Mul(avg).MulRatio(money.FromInt(int64(percent)), money.FromInt(100)).CeilCents()
 	r.Notes = append(r.Notes, fmt.Sprintf("Zvýhodnenie za nadčas %s h × %d %% z %s € (priemerný zárobok, %s) = %s €.",
-		in.OvertimeHours.Display(), OvertimePercent, Dec4(avg), note, r.OvertimePay.Display()))
+		in.OvertimeHours.Display(), percent, Dec4(avg), note, r.OvertimePay.Display()))
 	if e.Hourly {
 		return nil
 	}

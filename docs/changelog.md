@@ -13,6 +13,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Mzdy: sadzby zvýhodnení.** V Mzdy → Sadzby… nastavíte pre firmu
+  sadzbu za nočnú prácu, sobotu, nedeľu a nadčas (napríklad 50 % a 35 %
+  pri rizikových prácach alebo znížené 35 / 45 / 90 % pri pravidelnej
+  práci). Zvýhodnenia sa po novom zaokrúhľujú na centy nahor.
 - **Mzdy: lekár a prekážky v práci.** Nové pole Lekár, prekážky (hod.):
   náhrada mzdy z priemerného zárobku a krátenie mesačnej mzdy ako pri
   dovolenke, bez vplyvu na čerpanie dovolenky. Lekár a sprevádzanie

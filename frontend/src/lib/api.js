@@ -272,6 +272,7 @@ export const api = {
   deleteEmployee: (cid, id) => request('DELETE', `/api/companies/${cid}/employees/${id}`),
   payroll: (cid, year, month) => request('GET', `/api/companies/${cid}/payroll/${year}/${month}`),
   savePayroll: (cid, year, month, inputs) => request('PUT', `/api/companies/${cid}/payroll/${year}/${month}`, { inputs }),
+  savePayrollRates: (cid, rates) => request('PUT', `/api/companies/${cid}/payroll-rates`, rates),
   payrollAttendanceHours: (cid, year, month) => request('POST', `/api/companies/${cid}/payroll/${year}/${month}/attendance-hours`),
   closePayroll: (cid, year, month) => request('POST', `/api/companies/${cid}/payroll/${year}/${month}/close`),
   reopenPayroll: (cid, year, month, reason) => request('POST', `/api/companies/${cid}/payroll/${year}/${month}/reopen`, { reason }),
