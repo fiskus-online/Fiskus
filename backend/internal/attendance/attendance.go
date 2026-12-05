@@ -1,0 +1,267 @@
+// Package attendance: evidencia dochádzky (§ 99 Zákonníka práce —
+// zamestnávateľ zaznamenáva začiatok a koniec časového úseku, v ktorom
+// zamestnanec vykonával prácu). Dochádzka je sled udalostí zamestnanca:
+// príchod, odchod, začiatok a koniec prestávky. Z nich sa skladajú zmeny;
+// zmena patrí dňu, v ktorom sa začala (aj keď skončí po polnoci).
+package attendance
+
+import (
+	"fmt"
+	"sort"
+	"time"
+)
+
+// Kind je druh udalosti.
+type Kind string
+
+const (
+	In         Kind = "in"    // príchod
+	Out        Kind = "out"   // odchod
+	BreakStart Kind = "break" // začiatok prestávky
+	BreakEnd   Kind = "back"  // koniec prestávky
+)
+
+// Known: je druh podporovaný?
+func (k Kind) Known() bool { return k == In || k == Out || k == BreakStart || k == BreakEnd }
+
+// Label je názov udalosti.
+func (k Kind) Label() string {
+	switch k {
+	case In:
+		return "Príchod"
+	case Out:
+		return "Odchod"
+	case BreakStart:
+		return "Začiatok prestávky"
+	case BreakEnd:
+		return "Koniec prestávky"
+	}
+	return string(k)
+}
+
+// TimeLayout je tvar času udalosti (miestny čas, bez pásma).
+const TimeLayout = "2006-01-02T15:04"
+
+// Event je udalosť dochádzky.
+type Event struct {
+	ID         int64  `json:"id"`
+	EmployeeID int64  `json:"employeeId"`
+	At         string `json:"at"` // RRRR-MM-DDThh:mm
+	Kind       Kind   `json:"kind"`
+	Manual     bool   `json:"manual"` // zapísaná alebo upravená v programe, nie na termináli
+	Note       string `json:"note"`
+}
+
+// Time vráti čas udalosti.
+func (e Event) Time() (time.Time, error) { return time.Parse(TimeLayout, e.At) }
+
+// State je stav zamestnanca.
+type State string
+
+const (
+	Away    State = "out"   // mimo práce
+	Working State = "in"    // v práci
+	OnBreak State = "break" // na prestávke
+)
+
+// Allowed vráti udalosti, ktoré môžu v stave nasledovať.
+func (s State) Allowed() []Kind {
+	switch s {
+	case Working:
+		return []Kind{BreakStart, Out}
+	case OnBreak:
+		return []Kind{BreakEnd, Out}
+	}
+	return []Kind{In}
+}
+
+// Can: môže v stave nasledovať udalosť k?
+func (s State) Can(k Kind) bool {
+	for _, x := range s.Allowed() {
+		if x == k {
+			return true
+		}
+	}
+	return false
+}
+
+// Day je dochádzka zamestnanca za deň (zmeny, ktoré sa v ňom začali).
+type Day struct {
+	Date      string   `json:"date"`
+	First     string   `json:"first"`     // prvý príchod hh:mm
+	Last      string   `json:"last"`      // posledný odchod hh:mm (pri odchode na druhý deň s dátumom)
+	Minutes   int      `json:"minutes"`   // odpracovaný čas bez prestávok
+	Breaks    int      `json:"breaks"`    // zaznamenané prestávky
+	AutoBreak int      `json:"autoBreak"` // prestávka odpočítaná automaticky
+	Open      bool     `json:"open"`      // zmena ešte trvá
+	Problems  []string `json:"problems"`
+	Events    []Event  `json:"events"`
+}
+
+// Options riadia výpočet.
+type Options struct {
+	// AutoBreak: pri zmene dlhšej ako 6 hodín odpočítať 30 minút prestávky na
+	// odpočinok a jedenie (§ 91 ZP), ak ich zamestnanec nezaznamenal.
+	AutoBreak bool
+	// Now je aktuálny čas (TimeLayout): otvorená zmena, ktorá sa začala pred
+	// menej ako MaxShift, sa nepovažuje za chybu.
+	Now string
+}
+
+// MaxShift: dlhšia zmena je takmer isto zabudnutý odchod.
+const MaxShift = 16 * time.Hour
+
+const (
+	breakAfter = 6 * time.Hour
+	breakLen   = 30
+)
+
+// Result je výsledok výpočtu za zamestnanca.
+type Result struct {
+	Days  []Day  `json:"days"`
+	State State  `json:"state"`
+	Since string `json:"since"` // čas poslednej udalosti, ktorá stav určila
+}
+
+type shift struct {
+	date       string
+	start      time.Time
+	breakStart time.Time
+	breaks     time.Duration
+}
+
+// Compute zloží z udalostí jedného zamestnanca dni a aktuálny stav.
+func Compute(events []Event, o Options) Result {
+	ev := append([]Event(nil), events...)
+	sort.SliceStable(ev, func(i, j int) bool {
+		if ev[i].At != ev[j].At {
+			return ev[i].At < ev[j].At
+		}
+		return ev[i].ID < ev[j].ID
+	})
+	days := map[string]*Day{}
+	day := func(date string) *Day {
+		d, ok := days[date]
+		if !ok {
+			d = &Day{Date: date, Problems: []string{}, Events: []Event{}}
+			days[date] = d
+		}
+		return d
+	}
+	problem := func(date, msg string) {
+		d := day(date)
+		for _, p := range d.Problems {
+			if p == msg {
+				return
+			}
+		}
+		d.Problems = append(d.Problems, msg)
+	}
+	res := Result{State: Away}
+	var cur *shift
+	closeShift := func(end time.Time) {
+		d := day(cur.date)
+		gross := end.Sub(cur.start)
+		if gross > MaxShift {
+			problem(cur.date, "Zmena dlhšia ako 16 hodín — skontrolujte odchod")
+		}
+		br := int(cur.breaks.Minutes())
+		auto := 0
+		if o.AutoBreak && gross > breakAfter && br < breakLen {
+			auto = breakLen - br
+		}
+		min := int(gross.Minutes()) - br - auto
+		if min < 0 {
+			min = 0
+		}
+		d.Minutes += min
+		d.Breaks += br
+		d.AutoBreak += auto
+		if end.Format("2006-01-02") == cur.date {
+			d.Last = end.Format("15:04")
+		} else {
+			d.Last = end.Format("2. 1. 15:04")
+		}
+		cur = nil
+	}
+	for _, e := range ev {
+		t, err := e.Time()
+		if err != nil {
+			continue
+		}
+		date := t.Format("2006-01-02")
+		switch e.Kind {
+		case In:
+			if cur != nil {
+				problem(cur.date, "Chýba odchod")
+				cur = nil
+			}
+			cur = &shift{date: date, start: t}
+			d := day(date)
+			if d.First == "" {
+				d.First = t.Format("15:04")
+			}
+			res.State = Working
+		case Out:
+			if cur == nil {
+				problem(date, "Odchod bez príchodu")
+				day(date).Events = append(day(date).Events, e)
+				res.State, res.Since = Away, e.At
+				continue
+			}
+			if !cur.breakStart.IsZero() {
+				cur.breaks += t.Sub(cur.breakStart)
+			}
+			date = cur.date
+			closeShift(t)
+			res.State = Away
+		case BreakStart:
+			if cur == nil || !cur.breakStart.IsZero() {
+				problem(date, "Prestávka bez príchodu")
+				day(date).Events = append(day(date).Events, e)
+				continue
+			}
+			date = cur.date
+			cur.breakStart = t
+			res.State = OnBreak
+		case BreakEnd:
+			if cur == nil || cur.breakStart.IsZero() {
+				problem(date, "Koniec prestávky bez začiatku")
+				day(date).Events = append(day(date).Events, e)
+				continue
+			}
+			date = cur.date
+			cur.breaks += t.Sub(cur.breakStart)
+			cur.breakStart = time.Time{}
+			res.State = Working
+		default:
+			continue
+		}
+		day(date).Events = append(day(date).Events, e)
+		res.Since = e.At
+	}
+	if cur != nil {
+		now, err := time.Parse(TimeLayout, o.Now)
+		if err == nil && now.Sub(cur.start) <= MaxShift {
+			day(cur.date).Open = true
+		} else {
+			problem(cur.date, "Chýba odchod")
+			res.State = Away
+		}
+	}
+	res.Days = make([]Day, 0, len(days))
+	for _, d := range days {
+		res.Days = append(res.Days, *d)
+	}
+	sort.Slice(res.Days, func(i, j int) bool { return res.Days[i].Date < res.Days[j].Date })
+	return res
+}
+
+// Clock zapíše minúty ako h:mm.
+func Clock(minutes int) string {
+	sign := ""
+	if minutes < 0 {
+		sign, minutes = "−", -minutes
+	}
+	return fmt.Sprintf("%s%d:%02d", sign, minutes/60, minutes%60)
+}

@@ -13,6 +13,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Dochádzka.** Nová časť Mzdy → Dochádzka: zamestnanci si na tablete
+  zapisujú príchod, prestávku a odchod menom a PIN-om (terminál sa otvára
+  tajným odkazom, bez prístupu k účtovníctvu). V programe je prehľad, kto
+  je v práci, odpracovaný čas oproti fondu, výkaz po dňoch a ručné opravy.
 - **Krátenie dovolenky.** V detaile dovolenky zamestnanca sa dá zapnúť
   krátenie podľa § 109 Zákonníka práce: za zameškané pracovné dni (PN
   z miezd alebo ručne zadaný počet) a za neospravedlnené zmeny.

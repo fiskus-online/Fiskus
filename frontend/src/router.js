@@ -72,6 +72,8 @@ import Payroll from './views/Payroll.vue'
 import PayrollPrint from './views/PayrollPrint.vue'
 import PayrollSettlement from './views/PayrollSettlement.vue'
 import PayrollLeave from './views/PayrollLeave.vue'
+import Attendance from './views/Attendance.vue'
+import AttendanceTerminal from './views/AttendanceTerminal.vue'
 import PayrollSettlementPrint from './views/PayrollSettlementPrint.vue'
 import PayrollCertificatePrint from './views/PayrollCertificatePrint.vue'
 import LedgerNotesPrint from './views/LedgerNotesPrint.vue'
@@ -141,6 +143,7 @@ export const modules = [
     items: [
       { path: '/mzdy', label: 'Mzdy', icon: 'pi-money-bill', ready: true, perm: 'ledger.read' },
       { path: '/zamestnanci', label: 'Zamestnanci', icon: 'pi-users', ready: true, perm: 'ledger.read' },
+      { path: '/dochadzka', label: 'Dochádzka', icon: 'pi-clock', ready: true, perm: 'ledger.read' },
       { path: '/dovolenky', label: 'Dovolenky', icon: 'pi-sun', ready: true, perm: 'ledger.read' },
       { path: '/rocne-zuctovanie', label: 'Ročné zúčtovanie', icon: 'pi-calculator', ready: true, perm: 'ledger.read' },
     ],
@@ -243,6 +246,8 @@ export const router = createRouter({
     { path: '/uctovy-rozvrh', component: ChartOfAccounts, meta: { title: 'Účtový rozvrh', perm: 'ledger.read' } },
     { path: '/mzdy', component: Payroll, meta: { title: 'Mzdy', perm: 'ledger.read' } },
     { path: '/mzdy/tlac', component: PayrollPrint, meta: { title: 'Výplatné pásky', bare: true, perm: 'ledger.read' } },
+    { path: '/dochadzka', component: Attendance, meta: { title: 'Dochádzka', perm: 'ledger.read' } },
+    { path: '/terminal/:token', component: AttendanceTerminal, props: true, meta: { title: 'Dochádzka', public: true } },
     { path: '/dovolenky', component: PayrollLeave, meta: { title: 'Dovolenky', perm: 'ledger.read' } },
     { path: '/rocne-zuctovanie', component: PayrollSettlement, meta: { title: 'Ročné zúčtovanie', perm: 'ledger.read' } },
     { path: '/rocne-zuctovanie/tlac', component: PayrollSettlementPrint, meta: { title: 'Ročné zúčtovanie', bare: true, perm: 'ledger.read' } },

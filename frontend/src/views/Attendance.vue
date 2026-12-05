@@ -1,0 +1,552 @@
+<script setup>
+// Dochádzka: mesačný prehľad zamestnancov, výkaz po dňoch s ručnými opravami,
+// nastavenie terminálu pre tablet a PIN-ov. Odpracovaný čas počíta server.
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useToast } from 'primevue/usetoast'
+import Button from 'primevue/button'
+import Dialog from 'primevue/dialog'
+import IconField from 'primevue/iconfield'
+import InputIcon from 'primevue/inputicon'
+import InputText from 'primevue/inputtext'
+import Select from 'primevue/select'
+import ToggleSwitch from 'primevue/toggleswitch'
+import FormField from '../components/FormField.vue'
+import ExportButton from '../components/ExportButton.vue'
+import { api, ApiError } from '../lib/api.js'
+import { can, session } from '../lib/session.js'
+import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
+import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
+import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, monthSheet, newEvent, shortDate, stateInfo, timeOf, weekday } from '../lib/attendance.js'
+
+const route = useRoute()
+const router = useRouter()
+const toast = useToast()
+const canWrite = computed(() => can('ledger.write'))
+const now = new Date()
+const year = computed(() => Number(route.query.rok) || now.getFullYear())
+const month = computed(() => Number(route.query.mesiac) || now.getMonth() + 1)
+const view = ref(null)
+const loading = ref(false)
+const search = ref('')
+
+async function load() {
+  loading.value = true
+  try {
+    view.value = await api.attendance(session.companyId, year.value, month.value)
+  } catch (e) {
+    view.value = null
+    toast.add({ severity: 'error', summary: 'Dochádzka sa nenačítala', detail: e.fields?.[0]?.message ?? e.message, life: 6000 })
+  } finally {
+    loading.value = false
+  }
+}
+watch([year, month], load, { immediate: true })
+function go(d) {
+  const p = shiftMonth(year.value, month.value, d)
+  router.replace({ query: { rok: p.year, mesiac: p.month } })
+}
+const rows = computed(() => filterAttendance(view.value?.rows, search.value))
+const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, hasPin: {} })
+
+// ---- výkaz zamestnanca ----
+const currentId = ref(null)
+const current = computed(() => view.value?.rows.find((r) => r.employee.id === currentId.value) ?? null)
+const sheet = computed(() => (current.value ? monthSheet(current.value, year.value, month.value) : []))
+const form = ref(null)
+const errors = ref({})
+const busy = ref(false)
+function open(r) {
+  currentId.value = r.employee.id
+  form.value = null
+}
+function add(date, day) {
+  const kind = day?.open || (day?.events.length && day.events[day.events.length - 1].kind !== 'out') ? 'out' : 'in'
+  form.value = newEvent(currentId.value, date, kind)
+  errors.value = {}
+}
+function edit(e) {
+  if (!canWrite.value) return
+  form.value = eventToForm(e)
+  errors.value = {}
+}
+async function run(fn, done) {
+  busy.value = true
+  try {
+    view.value = await fn()
+    form.value = null
+    toast.add({ severity: 'success', summary: done, life: 2000 })
+  } catch (e) {
+    errors.value = e instanceof ApiError ? e.fieldMap() : {}
+    if (!Object.keys(errors.value).length) toast.add({ severity: 'error', summary: 'Neuložené', detail: e.message, life: 6000 })
+  } finally {
+    busy.value = false
+  }
+}
+const save = () => run(() => api.saveAttendanceEvent(session.companyId, year.value, month.value, form.value.id, eventFromForm(form.value)), 'Uložené')
+const remove = () => run(() => api.deleteAttendanceEvent(session.companyId, year.value, month.value, form.value.id), 'Zmazané')
+const dateOptions = computed(() => sheet.value.map((d) => ({ value: d.date, label: `${shortDate(d.date)} ${weekday(d.date)}` })))
+
+// ---- terminál a PIN-y ----
+const setup = ref(false)
+const pins = ref({})
+const pinErrors = ref({})
+// na desktope tablet otvára adresu počítača v sieti (Mobil v sieti), nie localhost
+const lan = ref(null)
+watch(setup, async (on) => {
+  if (!on || session.caps.mode !== 'desktop') return
+  try {
+    lan.value = await api.mobile()
+  } catch {
+    lan.value = null
+  }
+})
+const lanBase = computed(() => (lan.value?.enabled && lan.value.urls?.length ? lan.value.urls[0].replace(/\/+$/, '') : ''))
+const terminalURL = computed(() => (settings.value.path ? (lanBase.value || location.origin) + settings.value.path : ''))
+async function saveSettings(patch) {
+  try {
+    const s = await api.saveAttendanceSettings(session.companyId, { terminal: settings.value.terminal, autoBreak: settings.value.autoBreak, ...patch })
+    view.value = { ...view.value, settings: s }
+    if ('autoBreak' in patch) load()
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Neuložené', detail: e.message, life: 6000 })
+  }
+}
+async function setPin(emp, pin) {
+  try {
+    const s = await api.setAttendancePIN(session.companyId, emp.id, pin)
+    view.value = { ...view.value, settings: s }
+    pins.value[emp.id] = ''
+    pinErrors.value[emp.id] = ''
+    toast.add({ severity: 'success', summary: pin ? 'PIN nastavený' : 'PIN zrušený', detail: employeeName(emp), life: 2500 })
+  } catch (e) {
+    pinErrors.value[emp.id] = e.fields?.[0]?.message ?? e.message
+  }
+}
+async function copyURL() {
+  try {
+    await navigator.clipboard.writeText(terminalURL.value)
+    toast.add({ severity: 'success', summary: 'Odkaz skopírovaný', life: 2000 })
+  } catch {
+    toast.add({ severity: 'info', summary: 'Odkaz označte a skopírujte ručne', life: 4000 })
+  }
+}
+</script>
+
+<template>
+  <section class="page">
+    <header class="head">
+      <h1>Dochádzka</h1>
+      <div class="period">
+        <Button icon="pi pi-chevron-left" text size="small" aria-label="Predchádzajúci mesiac" @click="go(-1)" />
+        <strong>{{ periodLabel(year, month) }}</strong>
+        <Button icon="pi pi-chevron-right" text size="small" aria-label="Nasledujúci mesiac" @click="go(1)" />
+      </div>
+      <div class="spacer" />
+      <IconField class="search">
+        <InputIcon class="pi pi-search" />
+        <InputText v-model="search" placeholder="Hľadať zamestnanca" size="small" aria-label="Hľadať" />
+      </IconField>
+      <ExportButton :name="`Dochádzka ${periodLabel(year, month)}`" :columns="attendanceColumns" :rows="rows" />
+      <Button v-if="canWrite" label="Terminál a PIN-y" icon="pi pi-tablet" severity="secondary" size="small" outlined @click="setup = true" />
+    </header>
+
+    <p v-if="view && !settings.terminal" class="info">
+      Zamestnanci si príchod, prestávku a odchod zapisujú na tablete pri vchode menom a PIN-om. Terminál zapnete tlačidlom „Terminál a PIN-y“;
+      udalosti viete zapísať a opraviť aj ručne vo výkaze zamestnanca.
+    </p>
+
+    <p v-if="loading && !view" class="muted">Načítavam…</p>
+    <p v-else-if="view && !view.rows.length" class="muted">V mesiaci {{ periodLabel(year, month) }} nie je žiadny zamestnanec. Pridajte ho v časti Zamestnanci.</p>
+    <div v-else-if="view" class="wrap">
+      <table class="list">
+        <thead>
+          <tr>
+            <th>Zamestnanec</th>
+            <th class="hide-m">Stav</th>
+            <th class="num hide-m">Dni</th>
+            <th class="num">Odpracované</th>
+            <th class="num hide-m">Fond</th>
+            <th class="num hide-m">Rozdiel</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in rows" :key="r.employee.id" tabindex="0" @click="open(r)" @keydown.enter="open(r)">
+            <td>
+              <div class="who">
+                {{ employeeName(r.employee) }}
+                <span v-if="r.problems" class="warn" :title="`${r.problems} na kontrolu`"><i class="pi pi-exclamation-triangle" /> {{ r.problems }}</span>
+              </div>
+              <div class="sub show-m"><span class="tag" :data-tone="stateInfo(r.state, r.since).tone"><span class="tag-text">{{ stateInfo(r.state, r.since).label }}</span></span></div>
+            </td>
+            <td class="hide-m"><span class="tag" :data-tone="stateInfo(r.state, r.since).tone"><span class="tag-text">{{ stateInfo(r.state, r.since).label }}</span></span></td>
+            <td class="num hide-m">{{ r.workedDays }}</td>
+            <td class="num strong">{{ clock(r.minutes) }}</td>
+            <td class="num hide-m">{{ r.fundMinutes ? clock(r.fundMinutes) : '' }}</td>
+            <td class="num hide-m" :class="{ minus: balance(r) < 0 }">{{ balance(r) === null ? '' : clock(balance(r)) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- mesačný výkaz zamestnanca -->
+    <Dialog :visible="!!current" :header="current ? `${employeeName(current.employee)} — ${periodLabel(year, month)}` : ''" modal :style="{ width: '46rem' }"
+      :breakpoints="{ '760px': '98vw' }" @update:visible="(v) => !v && (currentId = null)">
+      <div v-if="current" class="detail">
+        <div class="totals">
+          <span>Odpracované <strong>{{ clock(current.minutes) }}</strong></span>
+          <span>Dni <strong>{{ current.workedDays }}</strong></span>
+          <span v-if="current.fundMinutes">Fond <strong>{{ clock(current.fundMinutes) }}</strong></span>
+          <span v-if="current.fundMinutes" :class="{ minus: balance(current) < 0 }">Rozdiel <strong>{{ clock(balance(current)) }}</strong></span>
+          <div class="spacer" />
+          <ExportButton :name="`Dochádzka ${employeeName(current.employee)} ${periodLabel(year, month)}`" :columns="attendanceDayColumns" :rows="sheet" />
+        </div>
+
+        <form v-if="form" class="event" @submit.prevent="save">
+          <strong>{{ form.id ? 'Úprava udalosti' : 'Nová udalosť' }}</strong>
+          <div class="event-grid">
+            <FormField label="Deň" :error="errors.at"><Select v-model="form.date" :options="dateOptions" option-label="label" option-value="value" size="small" fluid /></FormField>
+            <FormField label="Čas" hint="napr. 7:58"><InputText v-model="form.time" size="small" inputmode="numeric" placeholder="hh:mm" fluid autofocus /></FormField>
+            <FormField label="Udalosť" :error="errors.kind"><Select v-model="form.kind" :options="kindOptions" option-label="label" option-value="value" size="small" fluid /></FormField>
+            <FormField label="Poznámka" :error="errors.note"><InputText v-model="form.note" size="small" fluid /></FormField>
+          </div>
+          <div class="actions">
+            <Button v-if="form.id" type="button" label="Zmazať" icon="pi pi-trash" severity="danger" text size="small" :disabled="busy" @click="remove" />
+            <div class="spacer" />
+            <Button type="button" label="Zrušiť" severity="secondary" text size="small" @click="form = null" />
+            <Button type="submit" label="Uložiť" icon="pi pi-check" size="small" :loading="busy" />
+          </div>
+        </form>
+
+        <table class="sheet">
+          <thead>
+            <tr>
+              <th>Deň</th>
+              <th>Udalosti</th>
+              <th class="num hide-m">Prestávky</th>
+              <th class="num">Odpracované</th>
+              <th v-if="canWrite" class="act" />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="d in sheet" :key="d.date" :class="{ weekend: d.weekend, empty: !d.day }">
+              <td class="date">{{ shortDate(d.date) }} <span class="sub">{{ weekday(d.date) }}</span></td>
+              <td>
+                <template v-if="d.day">
+                  <button v-for="e in d.day.events" :key="e.id" type="button" class="chip" :data-kind="e.kind" :class="{ manual: e.manual }"
+                    :title="`${kindLabel(e.kind)}${e.manual ? ' — zapísané ručne' : ''}${e.note ? ' — ' + e.note : ''}`" :disabled="!canWrite" @click="edit(e)">
+                    <span>{{ kindLabel(e.kind) }}</span> {{ e.at.slice(0, 10) === d.date ? timeOf(e.at) : `${shortDate(e.at)} ${timeOf(e.at)}` }}<i v-if="e.manual" class="pi pi-pencil" />
+                  </button>
+                  <span v-if="d.day.open" class="tag" data-tone="paid"><span class="tag-text">zmena trvá</span></span>
+                  <div v-for="p in d.day.problems" :key="p" class="warn"><i class="pi pi-exclamation-triangle" /> {{ p }}</div>
+                </template>
+              </td>
+              <td class="num hide-m">
+                <template v-if="d.day && d.day.breaks + d.day.autoBreak">{{ clock(d.day.breaks + d.day.autoBreak) }}<span v-if="d.day.autoBreak" class="sub" title="z toho odpočítané automaticky"> A</span></template>
+              </td>
+              <td class="num strong">{{ d.day?.minutes ? clock(d.day.minutes) : '' }}</td>
+              <td v-if="canWrite" class="act"><Button icon="pi pi-plus" text rounded size="small" severity="secondary" :aria-label="`Pridať udalosť ${shortDate(d.date)}`" @click="add(d.date, d.day)" /></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="hint">Zmena patrí dňu, v ktorom sa začala. <template v-if="settings.autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</template></p>
+      </div>
+    </Dialog>
+
+    <!-- terminál a PIN-y -->
+    <Dialog v-model:visible="setup" header="Terminál a PIN-y" modal :style="{ width: '38rem' }" :breakpoints="{ '760px': '98vw' }">
+      <div class="setup">
+        <label class="switch"><ToggleSwitch :model-value="settings.terminal" @update:model-value="(v) => saveSettings({ terminal: v })" /> Terminál pre tablet</label>
+        <template v-if="settings.terminal">
+          <div class="url">
+            <InputText :model-value="terminalURL" readonly size="small" fluid aria-label="Odkaz na terminál" @focus="(e) => e.target.select()" />
+            <Button icon="pi pi-copy" severity="secondary" size="small" outlined aria-label="Kopírovať odkaz" @click="copyURL" />
+            <Button as="a" :href="settings.path" target="_blank" rel="noopener" icon="pi pi-external-link" severity="secondary" size="small" outlined aria-label="Otvoriť terminál" />
+          </div>
+          <p class="hint">
+            Odkaz otvorte v prehliadači tabletu a pridajte si ho na plochu. Kto má odkaz, vidí mená zamestnancov a ich stav — nič iné z Fiškusu.
+            <template v-if="session.caps.mode === 'desktop' && lanBase">Tablet musí byť v tej istej sieti ako tento počítač a Fiškus musí byť spustený; tablet netreba párovať.</template>
+            <strong v-else-if="session.caps.mode === 'desktop'">Aby sa tablet k počítaču pripojil, zapnite Nastavenia → Mobil v sieti; odkaz sa potom zmení na adresu počítača v sieti.</strong>
+          </p>
+          <Button label="Vytvoriť nový odkaz" icon="pi pi-refresh" severity="secondary" text size="small" title="Starý odkaz prestane platiť" @click="saveSettings({ terminal: true, newLink: true })" />
+        </template>
+        <label class="switch"><ToggleSwitch :model-value="settings.autoBreak" @update:model-value="(v) => saveSettings({ autoBreak: v })" /> Pri zmene nad 6 hodín odpočítať 30 minút prestávky, ak nie je zapísaná</label>
+
+        <h3>PIN zamestnancov</h3>
+        <p class="hint">PIN má 4 až 8 číslic. Fiškus ho neukladá čitateľne — zabudnutý PIN nastavíte nanovo.</p>
+        <div v-for="r in view?.rows ?? []" :key="r.employee.id" class="pin-row">
+          <span class="pin-name">{{ employeeName(r.employee) }} <i v-if="settings.hasPin[r.employee.id]" class="pi pi-check-circle ok" title="PIN je nastavený" /></span>
+          <InputText v-model="pins[r.employee.id]" size="small" inputmode="numeric" maxlength="8" autocomplete="off" :placeholder="settings.hasPin[r.employee.id] ? 'nový PIN' : 'PIN'" :aria-label="`PIN ${employeeName(r.employee)}`" />
+          <Button label="Nastaviť" size="small" severity="secondary" outlined :disabled="!pins[r.employee.id]" @click="setPin(r.employee, pins[r.employee.id])" />
+          <Button v-if="settings.hasPin[r.employee.id]" icon="pi pi-times" text rounded size="small" severity="secondary" :aria-label="`Zrušiť PIN ${employeeName(r.employee)}`" @click="setPin(r.employee, '')" />
+          <small v-if="pinErrors[r.employee.id]" class="err">{{ pinErrors[r.employee.id] }}</small>
+        </div>
+      </div>
+    </Dialog>
+  </section>
+</template>
+
+<style scoped>
+.page {
+  padding: 14px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.head h1 {
+  margin: 0;
+}
+.period {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.period strong {
+  min-width: 8.5rem;
+  text-align: center;
+  font-size: var(--fs-md);
+}
+.spacer {
+  flex: 1;
+}
+.info,
+.hint {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+  max-width: 80ch;
+}
+.hint {
+  font-size: var(--fs-xs);
+  color: var(--ink-faint);
+}
+.muted {
+  color: var(--ink-soft);
+}
+.wrap {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--ink);
+  overflow-x: auto;
+}
+.list,
+.sheet {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.list th,
+.sheet th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.list td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+.list tbody tr {
+  cursor: pointer;
+}
+.list tbody tr:hover,
+.list tbody tr:focus-visible {
+  background: var(--paper);
+}
+.num,
+th.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.strong {
+  font-weight: 600;
+}
+.minus {
+  color: var(--tone-overdue);
+}
+.who {
+  font-weight: 600;
+}
+.sub {
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.show-m {
+  display: none;
+}
+.warn {
+  color: var(--tone-overdue);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.totals {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+}
+.totals strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.totals .minus strong {
+  color: var(--tone-overdue);
+}
+.event {
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--tone-issued);
+  background: var(--paper);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.event-grid {
+  display: grid;
+  grid-template-columns: 1fr 0.7fr 1.2fr 1.6fr;
+  gap: 8px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sheet td {
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--rule-soft);
+  vertical-align: middle;
+}
+.sheet .date {
+  white-space: nowrap;
+  width: 4.6rem;
+}
+.sheet .weekend {
+  background: var(--paper);
+}
+.sheet .empty .date {
+  color: var(--ink-faint);
+}
+.sheet .act {
+  width: 2rem;
+  padding: 0 2px;
+  text-align: right;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 1px 4px 1px 0;
+  padding: 1px 7px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--sheet);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  cursor: pointer;
+}
+.chip {
+  white-space: nowrap;
+}
+.chip:disabled {
+  cursor: default;
+}
+.chip span {
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+}
+.chip[data-kind='in'] {
+  border-left: 3px solid var(--tone-paid);
+}
+.chip[data-kind='out'] {
+  border-left: 3px solid var(--tone-issued);
+}
+.chip[data-kind='break'],
+.chip[data-kind='back'] {
+  border-left: 3px solid var(--tone-draft);
+}
+.chip .pi {
+  font-size: 0.65rem;
+  color: var(--ink-faint);
+}
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.setup h3 {
+  margin: 8px 0 0;
+  font-size: var(--fs-md);
+}
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+}
+.url {
+  display: flex;
+  gap: 6px;
+}
+.pin-row {
+  display: grid;
+  grid-template-columns: 1fr 7rem auto 2rem;
+  align-items: center;
+  gap: 6px;
+}
+.pin-name {
+  font-size: var(--fs-sm);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ok {
+  color: var(--tone-paid);
+  font-size: 0.8rem;
+}
+.err {
+  grid-column: 1 / -1;
+  color: var(--tone-overdue);
+}
+@media (max-width: 760px) {
+  .hide-m {
+    display: none;
+  }
+  .show-m {
+    display: block;
+  }
+  .event-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sheet td,
+  .sheet th {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .pin-row {
+    grid-template-columns: 1fr 5.5rem auto 2rem;
+  }
+}
+</style>
