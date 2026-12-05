@@ -189,7 +189,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Dochádzka: dôvody neprítomnosti (lekár, služobná cesta, dovolenka, PN, OČR, voľno, neospravedlnená) na deň alebo hodiny, rozdiel oproti fondu s ospravedlnenou neprítomnosťou
 - [x] Dochádzka: čip alebo karta namiesto PIN-u (čítačka ako klávesnica — RFID, čiarový alebo QR kód), príchod jedným priložením
 - [x] Mzdové zvýhodnenia z dochádzky do miezd: noc, sobota, nedeľa (z minimálnej hodinovej mzdy) a sviatok (z priemerného zárobku), samostatné pole a riadok výplatnej pásky
-- [ ] Dochádzka: rozpis zmien po dňoch, neprítomnosti (dovolenka, PN) z dochádzky do miezd, mzda za nadčas, QR kód cez kameru tabletu (iba pri HTTPS)
+- [x] Dovolenka a služobná cesta z dochádzky do miezd (hodiny dovolenky, cesta ako odpracovaný čas), upozornenie na PN a lekára
+- [ ] Dochádzka: rozpis zmien po dňoch, PN a náhrada za lekára z dochádzky do miezd, mzda za nadčas, QR kód cez kameru tabletu (iba pri HTTPS)
 - [x] Zaúčtovanie miezd do podvojného účtovníctva: interný doklad za uzavretý mesiac (521, 527, 524 / 331, 336, 342, 379), kontrola, či doklad zodpovedá mzdám po otvorení mesiaca
 - [x] Príkazy na úhradu miezd: hromadný príkaz SEPA s výplatami, poistným Sociálnej poisťovni (VS, ŠS MM99RRRR, KS 3118), zdravotným poisťovniam a preddavkami dane (500259-OÚD, VS 1100MMRRRR)
 - [x] Zápis miezd do peňažného denníka: úhrady z banky a výplaty z pokladne sa spoznajú podľa uzavretých miezd a rozpíšu na mzdy (e3) a poistné zamestnávateľa (e4)

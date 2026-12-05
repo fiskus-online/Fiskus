@@ -18,6 +18,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   (50 %), v nedeľu (100 % minimálnej hodinovej mzdy) a vo sviatok (100 %
   priemerného zárobku). Nové pole Mzdové zvýhodnenia má vlastný riadok na
   výplatnej páske.
+- **Dovolenka a služobná cesta z dochádzky.** Tlačidlo Z dochádzky prevezme
+  aj hodiny dovolenky zapísanej v dochádzke; služobná cesta sa ráta do
+  odpracovaných hodín. Na PN a lekára v dochádzke detail mzdy upozorní.
 - **Dochádzka: čip alebo karta.** Na termináli sa dá namiesto mena
   a PIN-u priložiť čip ku čítačke pripojenej k tabletu (USB alebo
   Bluetooth čítačka, ktorá píše ako klávesnica); príchod sa zapíše hneď.
