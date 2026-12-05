@@ -13,6 +13,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Mzdy: PN z dochádzky.** Celodenné PN zapísané v dochádzke sa
+  prevezmú do miezd ako obdobia PN — víkend ani sviatok PN nepreruší
+  a prvý deň sa nájde aj v predchádzajúcom mesiaci. PN upravené vo
+  mzdách ostávajú.
 - **Mzdy: lekár a prekážky v práci.** Nové pole Lekár, prekážky (hod.):
   náhrada mzdy z priemerného zárobku a krátenie mesačnej mzdy ako pri
   dovolenke, bez vplyvu na čerpanie dovolenky. Lekár a sprevádzanie

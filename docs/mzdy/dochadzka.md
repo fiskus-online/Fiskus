@@ -160,9 +160,8 @@ Súčty podľa dôvodu sú vo výkaze zamestnanca, na vytlačenom výkaze
 a v exporte; v prehľade je stĺpec **Neprítomnosť**.
 
 Neprítomnosť v dochádzke je evidencia — mzdu sama nemení. Do miezd sa
-z nej dá prevziať dovolenka, lekár a služobná cesta (pozri
-[Hodiny a zvýhodnenia do miezd](#hodiny-a-zvyhodnenia-do-miezd)); PN
-zadáte vo [mzdách](dovolenka-pn.md).
+z nej dá prevziať dovolenka, lekár, služobná cesta a PN (pozri
+[Hodiny a zvýhodnenia do miezd](#hodiny-a-zvyhodnenia-do-miezd)).
 
 ## Pracovná doba
 
@@ -326,9 +325,35 @@ prekážky (hod.)** — patrí za ne náhrada mzdy z priemerného zárobku (pozr
 [Lekár a prekážky v práci](dovolenka-pn.md#lekar-a-prekazky-v-praci)). Pri
 dohode náhrada mzdy nepatrí, preto sa neprenášajú.
 
-**PN sa neprenáša.** Záleží pri nej na prvom dni a trvaní v kalendárnych
-dňoch — detail zamestnanca na ňu upozorní („V dochádzke je aj PN … h“)
-a zadáte ju vo mzdách ručne. OČR, náhradné, neplatené voľno a neospravedlnená
+#### PN z dochádzky
+
+Z celodenných PN v dochádzke Fiškus zloží obdobia PN a prevezme ich do
+časti **Dočasná pracovná neschopnosť** vo mzdách:
+
+- Dni PN, medzi ktorými je iba víkend alebo sviatok, sú jedna PN —
+  piatok a pondelok dajú PN od piatka do pondelka.
+- Prvý deň sa hľadá aj v predchádzajúcich mesiacoch, lebo od neho sa
+  rátajú dni náhrady príjmu (1. – 3. deň 25 %, 4. – 14. deň 55 %).
+- Posledný deň je posledný deň PN zapísaný v dochádzke, aj keď je až
+  v nasledujúcom mesiaci.
+
+Detail zamestnanca ukáže riadok **PN v dochádzke: 5. 10. 2026 –
+9. 10. 2026** s odkazom **použiť ako PN**; tlačidlo **Z dochádzky** urobí
+to isté pre všetkých naraz.
+
+!!! warning "Skontrolujte posledný deň"
+    Náhrada príjmu patrí za kalendárne dni vrátane víkendu a sviatku.
+    Ak ste v dochádzke zapísali PN iba na pracovné dni a podľa potvrdenia
+    lekára trvala napríklad do nedele, posledný deň vo mzdách opravte.
+    Opravená PN ostane aj pri ďalšom prevzatí — Fiškus pridáva len PN,
+    ktoré vo mzdách ešte nie sú, a zadané nemení ani nemaže.
+
+PN sa neprevezme zamestnancovi, ktorý nie je nemocensky poistený (DoBPŠ,
+dohoda s nepravidelným príjmom) — náhrada príjmu mu nepatrí. PN zapísanú
+iba na časť dňa Fiškus neprenáša; detail na ňu upozorní („V dochádzke je
+aj PN … h“) a zadáte ju ručne.
+
+OČR, náhradné, neplatené voľno a neospravedlnená
 neprítomnosť mzdu vo Fiškuse nemenia; ak sa má mzda krátiť, zadajte inú
 základnú mzdu.
 

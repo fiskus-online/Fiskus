@@ -513,7 +513,7 @@ func TestAttendanceAbsences(t *testing.T) {
 		t.Errorf("bez pracovného času, celý deň = %d min, chcem 480", got)
 	}
 
-	// do miezd: služobná cesta sa ráta ako odpracovaný čas, PN je iba upozornenie
+	// do miezd: služobná cesta sa ráta ako odpracovaný čas, PN ako hodiny a obdobia
 	pv, err := a.Payroll(ctx, cid, 2026, 12)
 	if err != nil {
 		t.Fatal(err)

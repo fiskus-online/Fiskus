@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
+  activeIn, addSickSpells, attendanceSick, sickSpellText, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
 } from './payroll.js'
 
@@ -273,7 +273,30 @@ describe('dochádzka vo mzdách', () => {
     [{ sickHours: '8.00', paidHours: '1.50' }, 'V dochádzke je aj PN 8,00 h — zadajte PN nižšie ručne'],
     [{ sickHours: '0.00', paidHours: '2.00' }, ''],
     [undefined, ''],
+    [{ sickHours: '16.00', sick: [{ start: '2026-10-05', end: '2026-10-06' }] }, ''],
   ])('PN z dochádzky treba zadať ručne %#', (att, out) => expect(attendanceManual(att)).toBe(out))
+
+  it.each([
+    ['obdobie', { start: '2026-10-05', end: '2026-10-09' }, '5. 10. 2026 – 9. 10. 2026'],
+    ['jeden deň', { start: '2026-10-07', end: '2026-10-07' }, '7. 10. 2026'],
+    ['trvá', { start: '2026-10-20', end: '' }, 'od 20. 10. 2026 (trvá)'],
+  ])('obdobie PN: %s', (_, s, out) => expect(sickSpellText(s)).toBe(out))
+
+  it('PN z dochádzky: riadok a doplnenie formulára', () => {
+    const spells = [{ start: '2026-10-05', end: '2026-10-09' }, { start: '2026-10-20', end: '' }]
+    expect(attendanceSick({ sick: spells })).toEqual({ text: 'PN v dochádzke: 5. 10. 2026 – 9. 10. 2026, od 20. 10. 2026 (trvá)', spells })
+    expect(attendanceSick({ sickHours: '8.00' })).toBeNull()
+    expect(attendanceSick(undefined)).toBeNull()
+    expect(hasAttendanceHours([{ employee: { id: 1, hourly: false }, input: {} }], { 1: { sick: spells } })).toBe(true)
+
+    const iso = (list) => list.map((s) => [s.start && inputFromForm({ sick: [s] }).sick[0].start, s.end && inputFromForm({ sick: [s] }).sick[0].end])
+    // prázdny formulár dostane obe PN; trvajúca ostane bez konca
+    expect(iso(addSickSpells([], spells))).toEqual([['2026-10-05', '2026-10-09'], ['2026-10-20', null]])
+    // PN s upraveným koncom ostáva, prázdny riadok zmizne, nová sa zaradí podľa dátumu
+    const form = inputToForm({ sick: [{ start: '2026-10-20', end: '2026-10-25' }] }).sick
+    form.push({ start: null, end: null })
+    expect(iso(addSickSpells(form, spells))).toEqual([['2026-10-05', '2026-10-09'], ['2026-10-20', '2026-10-25']])
+  })
 
   it.each([
     [{ paidHours: '3.50' }, { contract: 'tpp' }, { text: 'Lekár a sprevádzanie v dochádzke 3,50 h', value: '3,50' }],
