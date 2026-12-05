@@ -293,8 +293,8 @@ Ako na to:
   **Zvýhodnenia** s rozpisom
   a odkazom **použiť … €**. Odkazy doplnia polia; uloží sa až tlačidlom Prepočítať.
 
-Zvýhodnenia Fiškus počíta v najnižšej zákonnej výške z minimálnej
-hodinovej mzdy (2026: 5,259 €, 2027: 5,586 €):
+Zvýhodnenia Fiškus počíta z minimálnej hodinovej mzdy (2026: 5,259 €,
+2027: 5,586 €). Bez nastavenia platia zákonné sadzby:
 
 | Práca | Zvýhodnenie za hodinu | 2026 |
 |---|---|---|
@@ -304,14 +304,39 @@ hodinovej mzdy (2026: 5,259 €, 2027: 5,586 €):
 | vo sviatok (§ 122) | 100 % priemerného zárobku zamestnanca; pri dohode minimálna hodinová mzda | — |
 
 Zvýhodnenia sa sčítavajú: hodina v noci zo soboty na nedeľu má nočné aj
-víkendové. Každý druh sa zaokrúhli na centy za celý mesiac. Suma sa
+víkendové. Každý druh sa za celý mesiac zaokrúhli na centy nahor —
+v prospech zamestnanca, aby nedostal menej, než určuje zákon. Suma sa
 zapíše do poľa **Mzdové zvýhodnenia**, je súčasťou hrubej mzdy (platia sa
 z nej odvody a daň) a na výplatnej páske má vlastný riadok.
 
-Ak máte dohodnuté vyššie zvýhodnenia, zníženú sadzbu pri pravidelnej
-práci cez víkend, rizikovú nočnú prácu (50 %) alebo za sviatok čerpanie
-náhradného voľna, sumu v poli prepíšte ručne — platí, kým zvýhodnenia
-neprevezmete znova.
+#### Vlastné sadzby zvýhodnení
+
+Ak máte v kolektívnej alebo pracovnej zmluve iné sadzby, nastavte ich
+v **Mzdy → Sadzby…** (tlačidlo je pri otvorenom mesiaci). Platia pre celú
+firmu:
+
+| Sadzba | Zákonná | Najnižšia, ktorú Fiškus prijme | Kedy inú |
+|---|---|---|---|
+| Nočná práca | 40 % | 35 % | 35 % pri pravidelnej nočnej práci, 50 % pri rizikovej práci |
+| Sobota | 50 % | 45 % | 45 % pri pravidelnej práci v sobotu |
+| Nedeľa | 100 % | 90 % | 90 % pri pravidelnej práci v nedeľu |
+| Nadčas | 25 % priemerného zárobku | 25 % | 35 % pri rizikovej práci |
+
+Znížené sadzby zákon pripúšťa iba tam, kde povaha práce vyžaduje
+pravidelnú prácu v noci alebo cez víkend, a treba ich dohodnúť
+v kolektívnej zmluve (malý zamestnávateľ do 20 zamestnancov bez odborov
+aj v pracovnej zmluve). Či podmienky spĺňate, Fiškus neposudzuje.
+Najviac možno zadať 300 %. Prázdne pole alebo tlačidlo **Zákonné sadzby**
+vráti zákonnú hodnotu. Zvýhodnenie za sviatok sa nenastavuje.
+
+Sadzby platia pre mesiace, ktoré ešte nie sú uzavreté — uzavretý mesiac
+sa neprepočíta. Zvýhodnenie za nadčas sa po uložení prepočíta hneď;
+zvýhodnenia za noc a víkend sú už prevzatá suma, preto ich prevezmite
+znova tlačidlom **Z dochádzky**. Zmena sadzieb sa zapíše do auditu.
+
+Ak za sviatok zamestnanec čerpá náhradné voľno alebo má niektorý
+zamestnanec inú sadzbu než ostatní, sumu v poli **Mzdové zvýhodnenia**
+prepíšte ručne — platí, kým zvýhodnenia neprevezmete znova.
 
 Dovolenka sa prevezme do poľa **Dovolenka (hod.)**, z ktorého Fiškus
 počíta náhradu mzdy z priemerného zárobku a čerpanie v

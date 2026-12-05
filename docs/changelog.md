@@ -17,6 +17,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   prevezmú do miezd ako obdobia PN — víkend ani sviatok PN nepreruší
   a prvý deň sa nájde aj v predchádzajúcom mesiaci. PN upravené vo
   mzdách ostávajú.
+- **Mzdy: sadzby zvýhodnení.** V Mzdy → Sadzby… nastavíte pre firmu
+  sadzbu za nočnú prácu, sobotu, nedeľu a nadčas (napríklad 50 % a 35 %
+  pri rizikových prácach alebo znížené 35 / 45 / 90 % pri pravidelnej
+  práci). Zvýhodnenia sa po novom zaokrúhľujú na centy nahor.
 - **Mzdy: lekár a prekážky v práci.** Nové pole Lekár, prekážky (hod.):
   náhrada mzdy z priemerného zárobku a krátenie mesačnej mzdy ako pri
   dovolenke, bez vplyvu na čerpanie dovolenky. Lekár a sprevádzanie

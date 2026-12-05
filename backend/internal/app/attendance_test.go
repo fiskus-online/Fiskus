@@ -752,8 +752,8 @@ func TestPayrollSurchargesFromAttendance(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[int64]payroll.Surcharge{
-		// noc 6 × 5,259 × 40 % = 12,62; sobota 4 × 5,259 × 50 % = 10,52; sviatok 8 × 10,0385 = 80,31
-		monthly.ID: {Night: m.MustParse("12.62"), Saturday: m.MustParse("10.52"), Holiday: m.MustParse("80.31"), Total: m.MustParse("103.45")},
+		// noc 6 × 5,259 × 40 % = 12,6216 → 12,63 (nahor); sobota 4 × 5,259 × 50 % = 10,52; sviatok 8 × 10,0385 = 80,31
+		monthly.ID: {Night: m.MustParse("12.63"), Saturday: m.MustParse("10.52"), Holiday: m.MustParse("80.31"), Total: m.MustParse("103.46")},
 		// nedeľa 4 × 5,259 = 21,04; sviatok pri dohode 3 × 5,259 = 15,78
 		student.ID: {Sunday: m.MustParse("21.04"), Holiday: m.MustParse("15.78"), Total: m.MustParse("36.82")},
 		day.ID:     {},
@@ -785,8 +785,8 @@ func TestPayrollSurchargesFromAttendance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g := gross(v, monthly.ID); !g.Equal(m.MustParse("1843.45")) {
-		t.Errorf("hrubá mzda so zvýhodneniami %s, chcem 1843.45", g)
+	if g := gross(v, monthly.ID); !g.Equal(m.MustParse("1843.46")) {
+		t.Errorf("hrubá mzda so zvýhodneniami %s, chcem 1843.46", g)
 	}
 	// študent: 7 h × 7 € + 36,82
 	if g := gross(v, student.ID); !g.Equal(m.MustParse("85.82")) {
@@ -796,7 +796,7 @@ func TestPayrollSurchargesFromAttendance(t *testing.T) {
 		t.Errorf("bez zvýhodnení sa mzda nemení: %s", g)
 	}
 	for _, r := range v.Rows {
-		if r.Employee.ID == monthly.ID && (!r.Input.Surcharges.Equal(m.MustParse("103.45")) || !r.Result.Surcharges.Equal(m.MustParse("103.45")) || !r.Input.Hours.IsZero()) {
+		if r.Employee.ID == monthly.ID && (!r.Input.Surcharges.Equal(m.MustParse("103.46")) || !r.Result.Surcharges.Equal(m.MustParse("103.46")) || !r.Input.Hours.IsZero()) {
 			t.Errorf("vstup: zvýhodnenia %s, hodiny %s", r.Input.Surcharges, r.Input.Hours)
 		}
 	}

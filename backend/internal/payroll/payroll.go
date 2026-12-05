@@ -94,6 +94,9 @@ type Params struct {
 	HealthZTPER money.Dec
 	MinWage     money.Dec // minimálna mesačná mzda
 	MinHourly   money.Dec // minimálna hodinová mzda
+	// Rates sú sadzby mzdových zvýhodnení firmy; nulové = zákonné
+	// (dopĺňa aplikácia z nastavenia firmy).
+	Rates       Rates
 	SickPayDays int       // náhradu príjmu pri PN platí zamestnávateľ do tohto dňa
 	DVZMax      money.Dec // maximálny DVZ: 2 × priemerná mzda spred dvoch rokov × 12 / 365, nadol na 4 miesta
 	TaxParams   dpfo.Params
@@ -241,42 +244,45 @@ type Fund struct {
 
 // Result je mzda zamestnanca za mesiac.
 type Result struct {
-	EmployeeID     int64     `json:"employeeId"`
-	BaseWage       money.Dec `json:"baseWage"`     // základná mzda
-	Gross          money.Dec `json:"gross"`        // hrubá mzda (vymeriavací základ)
-	SickPay        money.Dec `json:"sickPay"`      // náhrada príjmu pri PN
-	Leave          money.Dec `json:"leave"`        // náhrada mzdy spolu
-	LeavePay       money.Dec `json:"leavePay"`     // z toho z priemerného zárobku
-	ObstaclePay    money.Dec `json:"obstaclePay"`  // z toho za prekážky v práci (lekár, sprevádzanie)
-	AvgHourly      money.Dec `json:"avgHourly"`    // použitý priemerný hodinový zárobok
-	Surcharges     money.Dec `json:"surcharges"`   // mzdové zvýhodnenia (noc, sobota, nedeľa, sviatok) v hrubej mzde
-	OvertimeWage   money.Dec `json:"overtimeWage"` // mzda za hodiny nadčasu (mesačná mzda)
-	OvertimePay    money.Dec `json:"overtimePay"`  // zvýhodnenie za nadčas, 25 % priemerného zárobku
-	SickDays       int       `json:"sickDays"`     // dni PN s náhradou od zamestnávateľa
-	DVZ            money.Dec `json:"dvz"`          // použitý denný vymeriavací základ
-	Income         money.Dec `json:"income"`       // zdaniteľný príjem (aj náhrada pri PN)
-	SocialBase     money.Dec `json:"socialBase"`   // vymeriavací základ po výnimke a maxime
-	Social         []Fund    `json:"social"`
-	SocialEmployee money.Dec `json:"socialEmployee"`
-	SocialEmployer money.Dec `json:"socialEmployer"`
-	HealthBase     money.Dec `json:"healthBase"`
-	HealthEmployee money.Dec `json:"healthEmployee"`
-	HealthEmployer money.Dec `json:"healthEmployer"`
-	Contrib        money.Dec `json:"contrib"`   // poistné zamestnanca spolu (sociálne + zdravotné)
-	ContribER      money.Dec `json:"contribER"` // poistné zamestnávateľa spolu
-	TaxBase        money.Dec `json:"taxBase"`
-	NCZD           money.Dec `json:"nczd"`
-	Tax            money.Dec `json:"tax"`         // preddavok pred bonusom
-	TaxBonus       money.Dec `json:"taxBonus"`    // daňový bonus na deti
-	TaxPaid        money.Dec `json:"taxPaid"`     // preddavok na úhradu (po bonuse, nie záporný)
-	BonusPaid      money.Dec `json:"bonusPaid"`   // bonus nad preddavok — vyplatí zamestnávateľ
-	SettleTax      money.Dec `json:"settleTax"`   // ročné zúčtovanie: + nedoplatok zrazený, − preplatok vrátený
-	SettleBonus    money.Dec `json:"settleBonus"` // ročné zúčtovanie: + bonus doplatený, − bonus vybratý
-	Net            money.Dec `json:"net"`         // čistá mzda
-	Deduction      money.Dec `json:"deduction"`
-	ToPay          money.Dec `json:"toPay"` // na výplatu
-	Cost           money.Dec `json:"cost"`  // cena práce
-	Notes          []string  `json:"notes"`
+	EmployeeID   int64     `json:"employeeId"`
+	BaseWage     money.Dec `json:"baseWage"`     // základná mzda
+	Gross        money.Dec `json:"gross"`        // hrubá mzda (vymeriavací základ)
+	SickPay      money.Dec `json:"sickPay"`      // náhrada príjmu pri PN
+	Leave        money.Dec `json:"leave"`        // náhrada mzdy spolu
+	LeavePay     money.Dec `json:"leavePay"`     // z toho z priemerného zárobku
+	ObstaclePay  money.Dec `json:"obstaclePay"`  // z toho za prekážky v práci (lekár, sprevádzanie)
+	AvgHourly    money.Dec `json:"avgHourly"`    // použitý priemerný hodinový zárobok
+	Surcharges   money.Dec `json:"surcharges"`   // mzdové zvýhodnenia (noc, sobota, nedeľa, sviatok) v hrubej mzde
+	OvertimeWage money.Dec `json:"overtimeWage"` // mzda za hodiny nadčasu (mesačná mzda)
+	OvertimePay  money.Dec `json:"overtimePay"`  // zvýhodnenie za nadčas, najmenej 25 % priemerného zárobku
+	// OvertimePercent je sadzba, ktorou sa zvýhodnenie za nadčas počítalo
+	// (ostáva v uzavretom mesiaci aj po zmene sadzieb firmy).
+	OvertimePercent int       `json:"overtimePercent,omitempty"`
+	SickDays        int       `json:"sickDays"`   // dni PN s náhradou od zamestnávateľa
+	DVZ             money.Dec `json:"dvz"`        // použitý denný vymeriavací základ
+	Income          money.Dec `json:"income"`     // zdaniteľný príjem (aj náhrada pri PN)
+	SocialBase      money.Dec `json:"socialBase"` // vymeriavací základ po výnimke a maxime
+	Social          []Fund    `json:"social"`
+	SocialEmployee  money.Dec `json:"socialEmployee"`
+	SocialEmployer  money.Dec `json:"socialEmployer"`
+	HealthBase      money.Dec `json:"healthBase"`
+	HealthEmployee  money.Dec `json:"healthEmployee"`
+	HealthEmployer  money.Dec `json:"healthEmployer"`
+	Contrib         money.Dec `json:"contrib"`   // poistné zamestnanca spolu (sociálne + zdravotné)
+	ContribER       money.Dec `json:"contribER"` // poistné zamestnávateľa spolu
+	TaxBase         money.Dec `json:"taxBase"`
+	NCZD            money.Dec `json:"nczd"`
+	Tax             money.Dec `json:"tax"`         // preddavok pred bonusom
+	TaxBonus        money.Dec `json:"taxBonus"`    // daňový bonus na deti
+	TaxPaid         money.Dec `json:"taxPaid"`     // preddavok na úhradu (po bonuse, nie záporný)
+	BonusPaid       money.Dec `json:"bonusPaid"`   // bonus nad preddavok — vyplatí zamestnávateľ
+	SettleTax       money.Dec `json:"settleTax"`   // ročné zúčtovanie: + nedoplatok zrazený, − preplatok vrátený
+	SettleBonus     money.Dec `json:"settleBonus"` // ročné zúčtovanie: + bonus doplatený, − bonus vybratý
+	Net             money.Dec `json:"net"`         // čistá mzda
+	Deduction       money.Dec `json:"deduction"`
+	ToPay           money.Dec `json:"toPay"` // na výplatu
+	Cost            money.Dec `json:"cost"`  // cena práce
+	Notes           []string  `json:"notes"`
 }
 
 // applies: platí fond pre zamestnanca? (§ 4 a § 5 zákona o sociálnom poistení)
@@ -314,7 +320,7 @@ func Compute(e Employee, in Input, p Params, month int) (Result, error) {
 	}
 	r.Leave = leave
 	r.Surcharges = in.Surcharges
-	if err := applyOvertime(e, in, &r); err != nil {
+	if err := applyOvertime(e, in, p, &r); err != nil {
 		return r, err
 	}
 	r.Gross = r.BaseWage.Add(in.Extra).Add(in.Surcharges).Add(r.OvertimeWage).Add(r.OvertimePay).Add(leave)

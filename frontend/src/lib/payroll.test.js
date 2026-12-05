@@ -7,6 +7,7 @@ import {
   postingPairs, payTotal, payDefault, paySettingsForm,
   activeIn, addSickSpells, attendanceSick, sickSpellText, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
+  overtimePercent, rateFields, rateHint, ratesFromForm, ratesSummary, ratesToForm,
 } from './payroll.js'
 
 const list = [
@@ -329,5 +330,34 @@ describe('dochádzka vo mzdách', () => {
   it('zvýhodnenia vo formulári mzdy', () => {
     expect(inputToForm({ employeeId: 1, surcharges: '103.45' }).surcharges).toBe('103,45')
     expect(inputFromForm({ ...inputToForm({ employeeId: 1 }), surcharges: '103,45' }).surcharges).toBe('103.45')
+  })
+})
+
+describe('sadzby zvýhodnení', () => {
+  const legal = { night: 40, saturday: 50, sunday: 100, overtime: 25 }
+  const min = { night: 35, saturday: 45, sunday: 90, overtime: 25 }
+  it.each([
+    ['zákonné sadzby', { rates: legal }, { night: '40', saturday: '50', sunday: '100', overtime: '25' }],
+    ['bez údajov', undefined, { night: '', saturday: '', sunday: '', overtime: '' }],
+  ])('formulár: %s', (_, rv, want) => expect(ratesToForm(rv)).toEqual(want))
+  it.each([
+    ['čísla', { night: '50', saturday: ' 45 ', sunday: '100 %', overtime: '35' }, { night: 50, saturday: 45, sunday: 100, overtime: 35 }],
+    ['prázdne je zákonná sadzba', { night: '', overtime: '35' }, { night: 0, saturday: 0, sunday: 0, overtime: 35 }],
+    ['nečíslo nechá odmietnuť server', { night: 'veľa', saturday: '4,5' }, { night: -1, saturday: -1, sunday: 0, overtime: 0 }],
+  ])('požiadavka: %s', (_, f, want) => expect(ratesFromForm(f)).toEqual(want))
+  it('nápoveda ukáže zákonnú a najnižšiu sadzbu', () => {
+    const rv = { default: legal, min }
+    expect(rateHint(rv, 'night')).toBe('zákon 40 %, pri pravidelnej práci najmenej 35 %')
+    expect(rateHint(rv, 'overtime')).toBe('zákon najmenej 25 %')
+    expect(rateHint({}, 'night')).toBe('')
+  })
+  it.each([
+    ['zákonné', { rates: legal, default: legal, custom: false }, ''],
+    ['vlastné', { rates: { ...legal, night: 50, overtime: 35 }, default: legal, custom: true }, 'noc 50 %, nadčas 35 %'],
+  ])('zhrnutie: %s', (_, rv, want) => expect(ratesSummary(rv)).toBe(want))
+  it('sadzba nadčasu na páske', () => {
+    expect(overtimePercent({ overtimePercent: 35 })).toBe(35)
+    expect(overtimePercent({})).toBe(25)
+    expect(rateFields.map(([k]) => k)).toEqual(['night', 'saturday', 'sunday', 'overtime'])
   })
 })
