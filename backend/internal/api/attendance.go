@@ -167,6 +167,39 @@ func (s *Server) putAttendanceWorkTime(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, v)
 }
 
+// putAttendanceShifts: PUT …/attendance-shifts — zoznam zmien firmy
+func (s *Server) putAttendanceShifts(w http.ResponseWriter, r *http.Request) {
+	cid, ok := s.company(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Shifts []app.Shift `json:"shifts"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.App.SaveAttendanceShifts(r.Context(), cid, in.Shifts)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
+// putAttendancePlan: PUT …/attendance/{year}/{month}/plan — rozpis zmien zamestnanca
+func (s *Server) putAttendancePlan(w http.ResponseWriter, r *http.Request) {
+	cid, year, month, ok := s.payrollPeriod(w, r)
+	if !ok {
+		return
+	}
+	var in app.PlanInput
+	if !decode(w, r, &in) {
+		return
+	}
+	s.attendanceResult(w)(s.App.SaveAttendancePlan(r.Context(), cid, year, month, in))
+}
+
 // putAttendanceCard: PUT …/attendance-cards/{employee} — čip alebo karta zamestnanca
 func (s *Server) putAttendanceCard(w http.ResponseWriter, r *http.Request) {
 	cid, ok := s.company(w, r)

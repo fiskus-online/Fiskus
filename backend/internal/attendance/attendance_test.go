@@ -272,3 +272,35 @@ func TestMinuteOfDay(t *testing.T) {
 		}
 	}
 }
+
+func TestComputeWorkOfDay(t *testing.T) {
+	// firemná doba 7:00 – 15:30; 2. 12. je naplánovaná poobedná 14:00 – 22:00 s prestávkou o 18:00,
+	// 3. 12. nočná 22:00 – 6:00
+	plan := map[string][3]string{"2026-12-02": {"14:00", "22:00", "18:00"}, "2026-12-03": {"22:00", "06:00", ""}}
+	o := Options{AutoBreak: true, WorkFrom: "07:00", WorkTo: "15:30", BreakAt: "11:30", WorkOf: func(d string) (string, string, string, bool) {
+		w, ok := plan[d]
+		return w[0], w[1], w[2], ok
+	}}
+	tests := []struct {
+		name         string
+		events       []Event
+		minutes, out int
+	}{
+		{name: "deň bez rozpisu: firemná doba",
+			events: []Event{ev("2026-12-01T06:30", In), ev("2026-12-01T15:30", Out)}, minutes: 510, out: 30},
+		{name: "poobedná podľa rozpisu",
+			events: []Event{ev("2026-12-02T13:50", In), ev("2026-12-02T22:20", Out)}, minutes: 480, out: 30},
+		{name: "poobedná odpracovaná ráno je celá mimo doby",
+			events: []Event{ev("2026-12-02T06:00", In), ev("2026-12-02T10:00", Out)}, minutes: 240, out: 240},
+		{name: "nočná cez polnoc patrí dňu začiatku",
+			events: []Event{ev("2026-12-03T21:45", In), ev("2026-12-04T06:15", Out)}, minutes: 480, out: 30},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := Compute(tt.events, o).Days[0]
+			if d.Minutes != tt.minutes || d.Outside != tt.out {
+				t.Errorf("min %d mimo %d, chcem %d %d", d.Minutes, d.Outside, tt.minutes, tt.out)
+			}
+		})
+	}
+}

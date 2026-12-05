@@ -123,6 +123,32 @@ func TestAttendanceAPI(t *testing.T) {
 	e.do("DELETE", base+"/attendance/2026/10/events/999", nil, 422, nil)
 	e.do("GET", base+"/attendance/2026/13", nil, 400, nil)
 
+	// zmeny a rozpis
+	var ss struct {
+		Shifts []struct {
+			ID   int    `json:"id"`
+			Name string `json:"name"`
+			From string `json:"workFrom"`
+		} `json:"shifts"`
+	}
+	e.do("PUT", base+"/attendance-shifts", `{"shifts":[{"name":"","workFrom":"06:00","workTo":"14:00"}]}`, 422, nil)
+	e.do("PUT", base+"/attendance-shifts", `{"shifts":[{"name":"Ranná","workFrom":"06:00","workTo":"14:00","breakAt":"10:00"}]}`, 200, &ss)
+	if len(ss.Shifts) != 1 || ss.Shifts[0].ID == 0 || ss.Shifts[0].From != "06:00" {
+		t.Fatalf("zmeny: %+v", ss)
+	}
+	var pv struct {
+		Rows []struct {
+			Plan map[string]int `json:"plan"`
+		} `json:"rows"`
+	}
+	e.do("PUT", base+"/attendance/2026/10/plan", fmt.Sprintf(`{"employeeId":%d,"days":{"2026-10-28":%d,"2026-10-29":%d}}`, emp.ID, ss.Shifts[0].ID, ss.Shifts[0].ID), 200, &pv)
+	if len(pv.Rows[0].Plan) != 2 {
+		t.Errorf("rozpis: %+v", pv.Rows[0].Plan)
+	}
+	e.do("PUT", base+"/attendance/2026/10/plan", fmt.Sprintf(`{"employeeId":%d,"days":{"2026-11-01":%d}}`, emp.ID, ss.Shifts[0].ID), 422, nil)
+	e.do("PUT", base+"/attendance/2026/10/plan", fmt.Sprintf(`{"employeeId":%d,"days":{"2026-10-28":999}}`, emp.ID), 422, nil)
+	e.do("PUT", base+"/attendance/2026/13/plan", `{}`, 400, nil)
+
 	// čip na terminál
 	e.do("PUT", fmt.Sprintf("%s/attendance-cards/%d", base, emp.ID), `{"code":"123"}`, 422, nil)
 	e.do("PUT", base+"/attendance-cards/x", `{"code":"0012345678"}`, 400, nil)

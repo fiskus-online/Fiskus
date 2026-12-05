@@ -128,6 +128,19 @@ type Options struct {
 	// BreakAt (hh:mm) je čas prestávky: automaticky odpočítaná prestávka sa
 	// ráta od neho, ak padne do zmeny; inak od polovice zmeny.
 	BreakAt string
+	// WorkOf vráti pracovnú dobu a čas prestávky pre zmenu, ktorá sa začala
+	// v deň date (rozpis zmien); ok = false znamená použiť WorkFrom, WorkTo a BreakAt.
+	WorkOf func(date string) (from, to, breakAt string, ok bool)
+}
+
+// forDay vráti nastavenie s pracovnou dobou platnou pre zmenu zo dňa date.
+func (o Options) forDay(date string) Options {
+	if o.WorkOf != nil {
+		if from, to, brk, ok := o.WorkOf(date); ok {
+			o.WorkFrom, o.WorkTo, o.BreakAt = from, to, brk
+		}
+	}
+	return o
 }
 
 // MinuteOfDay prevedie „hh:mm“ na minúty od polnoci.
@@ -316,9 +329,9 @@ func Compute(events []Event, o Options) Result {
 		// prestávky, inak od polovice zmeny
 		segs := cur.segs
 		if auto > 0 {
-			segs = cutSegs(segs, o.breakStart(cur.start, end), auto)
+			segs = cutSegs(segs, o.forDay(cur.date).breakStart(cur.start, end), auto)
 		}
-		night, sat, sun, hol, out := extra(segs, o.Holiday, o.window())
+		night, sat, sun, hol, out := extra(segs, o.Holiday, o.forDay(cur.date).window())
 		d.Outside += minInt(out, min)
 		d.Night += minInt(night, min)
 		d.Saturday += minInt(sat, min)

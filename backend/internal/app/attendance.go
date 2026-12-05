@@ -37,6 +37,8 @@ type attendanceMonth struct {
 	Events []attendance.Event `json:"events"`
 	// Absences sú neprítomnosti (lekár, služobná cesta…); číslujú sa spolu s udalosťami.
 	Absences []attendance.Absence `json:"absences,omitempty"`
+	// Plan je rozpis zmien: zamestnanec → deň (RRRR-MM-DD) → zmena.
+	Plan map[string]map[string]int `json:"plan,omitempty"`
 }
 
 type attendanceConfig struct {
@@ -47,6 +49,9 @@ type attendanceConfig struct {
 	WorkTo    string            `json:"workTo,omitempty"`   // pracovná doba do
 	BreakAt   string            `json:"breakAt,omitempty"`  // čas prestávky
 	Pins      map[string]string `json:"pins"`               // zamestnanec → odtlačok PIN-u
+	// Shifts sú pomenované zmeny firmy na rozpis; NextShift je posledné pridelené id.
+	Shifts    []Shift `json:"shifts,omitempty"`
+	NextShift int     `json:"nextShift,omitempty"`
 	// Cards sú čipy alebo karty zamestnancov (zamestnanec → odtlačok kódu).
 	Cards map[string]string `json:"cards,omitempty"`
 	// Work je vlastná pracovná doba zamestnanca (zamestnanec → doba); kto ju
@@ -131,9 +136,11 @@ type AttendanceSettings struct {
 	WorkTo    string `json:"workTo"`
 	BreakAt   string `json:"breakAt"` // čas prestávky; prázdne = polovica zmeny
 	// Work je vlastná pracovná doba zamestnancov, ktorí sa neriadia firemnou.
-	Work    map[int64]WorkTime `json:"work"`
-	HasPIN  map[int64]bool     `json:"hasPin"`
-	HasCard map[int64]bool     `json:"hasCard"` // zamestnanec má čip alebo kartu
+	Work map[int64]WorkTime `json:"work"`
+	// Shifts sú zmeny firmy na rozpis po dňoch.
+	Shifts  []Shift        `json:"shifts"`
+	HasPIN  map[int64]bool `json:"hasPin"`
+	HasCard map[int64]bool `json:"hasCard"` // zamestnanec má čip alebo kartu
 }
 
 // AttendanceRow je dochádzka zamestnanca za mesiac.
@@ -153,12 +160,14 @@ type AttendanceRow struct {
 	OutsideMinutes  int `json:"outsideMinutes"` // mimo nastavenej pracovnej doby
 	// Neprítomnosti: ospravedlnené spolu (rátajú sa k odpracovanému času pri
 	// porovnaní s fondom), neospravedlnené a rozpis podľa dôvodu.
-	AbsenceMinutes   int              `json:"absenceMinutes"`
-	UnexcusedMinutes int              `json:"unexcusedMinutes"`
-	AbsenceByKind    map[string]int   `json:"absenceByKind"`
-	Problems         int              `json:"problems"`
-	State            attendance.State `json:"state"`
-	Since            string           `json:"since"`
+	AbsenceMinutes   int            `json:"absenceMinutes"`
+	UnexcusedMinutes int            `json:"unexcusedMinutes"`
+	AbsenceByKind    map[string]int `json:"absenceByKind"`
+	// Plan je rozpis zmien zamestnanca: deň → zmena (AttendanceSettings.Shifts).
+	Plan     map[string]int   `json:"plan"`
+	Problems int              `json:"problems"`
+	State    attendance.State `json:"state"`
+	Since    string           `json:"since"`
 }
 
 // AttendanceView je dochádzka firmy za mesiac.
@@ -180,7 +189,7 @@ func (a *App) attendanceCfg(ctx context.Context, cid int64) (attendanceConfig, e
 
 func (c attendanceConfig) view() AttendanceSettings {
 	s := AttendanceSettings{Terminal: c.Token != "", AutoBreak: c.AutoBreak, WorkFrom: c.WorkFrom, WorkTo: c.WorkTo, BreakAt: c.BreakAt,
-		HasPIN: map[int64]bool{}, HasCard: map[int64]bool{}, Work: map[int64]WorkTime{}}
+		HasPIN: map[int64]bool{}, HasCard: map[int64]bool{}, Work: map[int64]WorkTime{}, Shifts: append([]Shift{}, c.Shifts...)}
 	for k := range c.Cards {
 		if id, err := strconv.ParseInt(k, 10, 64); err == nil {
 			s.HasCard[id] = true
@@ -221,22 +230,26 @@ func (a *App) attendanceEvents(ctx context.Context, cid int64, ym string) (atten
 
 func ymOf(year, month int) string { return fmt.Sprintf("%04d-%02d", year, month) }
 
-func prevYM(ym string) string {
+func prevYM(ym string) string { return shiftYM(ym, -1) }
+func nextYM(ym string) string { return shiftYM(ym, 1) }
+
+func shiftYM(ym string, months int) string {
 	t, err := time.Parse("2006-01", ym)
 	if err != nil {
 		return ym
 	}
-	return t.AddDate(0, -1, 0).Format("2006-01")
+	return t.AddDate(0, months, 0).Format("2006-01")
 }
 
 // attendanceNow je aktuálny miestny čas v tvare udalosti.
 func (a *App) attendanceNow() string { return a.now().Format(attendance.TimeLayout) }
 
 // attendanceResult vypočíta dochádzku zamestnanca v mesiaci ym; udalosti
-// predchádzajúceho mesiaca sú kvôli zmene cez prelom mesiaca.
-func attendanceResult(emp int64, prev, cur attendanceMonth, ym string, o attendance.Options) attendance.Result {
+// susedných mesiacov sú kvôli zmene cez prelom mesiaca (začala sa v minulom
+// mesiaci, alebo sa skončila až v nasledujúcom).
+func attendanceResult(emp int64, months []attendanceMonth, ym string, o attendance.Options) attendance.Result {
 	var ev []attendance.Event
-	for _, m := range []attendanceMonth{prev, cur} {
+	for _, m := range months {
 		for _, e := range m.Events {
 			if e.EmployeeID == emp {
 				ev = append(ev, e)
@@ -283,6 +296,10 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 	if err != nil {
 		return v, err
 	}
+	next, err := a.attendanceEvents(ctx, cid, nextYM(ym))
+	if err != nil {
+		return v, err
+	}
 	days := calendar.NewDays(a.legalParams().Holidays)
 	o := attendance.Options{AutoBreak: cfg.AutoBreak, Now: a.attendanceNow(), Holiday: func(d string) bool {
 		day, err := invoice.ParseDate(d)
@@ -294,8 +311,26 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 		}
 		w := cfg.workOf(e.ID)
 		o.WorkFrom, o.WorkTo, o.BreakAt = w.From, w.To, w.BreakAt
-		r := attendanceResult(e.ID, prev, cur, ym, o)
-		row := AttendanceRow{Employee: e, Days: withAbsences(r.Days, cur.Absences, e), State: r.State, Since: r.Since, AbsenceByKind: map[string]int{}}
+		// rozpis zmien má prednosť pred pracovnou dobou; zmena z konca
+		// predchádzajúceho mesiaca sa riadi jeho rozpisom
+		plan, planPrev := cfg.planOf(cur, e.ID), cfg.planOf(prev, e.ID)
+		o.WorkOf = func(date string) (string, string, string, bool) {
+			id, ok := plan[date]
+			if !ok {
+				id, ok = planPrev[date]
+			}
+			s, found := cfg.shift(id)
+			if !ok || !found {
+				return "", "", "", false
+			}
+			brk := s.BreakAt
+			if brk == "" {
+				brk = w.BreakAt
+			}
+			return s.From, s.To, brk, true
+		}
+		r := attendanceResult(e.ID, []attendanceMonth{prev, cur, next}, ym, o)
+		row := AttendanceRow{Employee: e, Days: withAbsences(r.Days, cur.Absences, e), State: r.State, Since: r.Since, AbsenceByKind: map[string]int{}, Plan: plan}
 		for _, d := range row.Days {
 			for _, ab := range d.Absences {
 				row.AbsenceByKind[string(ab.Kind)] += ab.Length

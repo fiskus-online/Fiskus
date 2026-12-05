@@ -902,3 +902,157 @@ func TestPayrollLeaveFromAttendance(t *testing.T) {
 		t.Error("prevzatie bez čohokoľvek na prevzatie prešlo")
 	}
 }
+
+func TestAttendanceShiftsAndPlan(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	emp, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Rita", LastName: "Striedavá", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	gone, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Ján", LastName: "Bývalý", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", End: "2026-06-30", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	p := func(s string) *string { return &s }
+	if _, err := a.SaveAttendanceSettings(ctx, cid, AttendanceSettingsInput{AutoBreak: true, WorkFrom: p("07:00"), WorkTo: p("15:30"), BreakAt: p("11:30")}); err != nil {
+		t.Fatal(err)
+	}
+	wt := func(from, to, brk string) WorkTime { return WorkTime{From: from, To: to, BreakAt: brk} }
+	bad := []struct {
+		name   string
+		shifts []Shift
+		field  string
+	}{
+		{"bez názvu", []Shift{{WorkTime: wt("06:00", "14:00", "")}}, "shifts.0.name"},
+		{"dlhý názov", []Shift{{Name: strings.Repeat("x", 31), WorkTime: wt("06:00", "14:00", "")}}, "shifts.0.name"},
+		{"rovnaký názov", []Shift{{Name: "Ranná", WorkTime: wt("06:00", "14:00", "")}, {Name: " ranná ", WorkTime: wt("07:00", "15:00", "")}}, "shifts.1.name"},
+		{"bez času", []Shift{{Name: "Ranná"}}, "shifts.0.workFrom"},
+		{"iba začiatok", []Shift{{Name: "Ranná", WorkTime: wt("06:00", "", "")}}, "shifts.0.workTo"},
+		{"zlý čas", []Shift{{Name: "Ranná", WorkTime: wt("6", "14:00", "")}}, "shifts.0.workFrom"},
+		{"zlá prestávka", []Shift{{Name: "Ranná", WorkTime: wt("06:00", "14:00", "desať")}}, "shifts.0.breakAt"},
+	}
+	for _, tt := range bad {
+		_, err := a.SaveAttendanceShifts(ctx, cid, tt.shifts)
+		var ve *invoice.ValidationError
+		if !errors.As(err, &ve) || ve.Fields[0].Field != tt.field {
+			t.Errorf("%s: %v", tt.name, err)
+		}
+	}
+	many := make([]Shift, MaxShifts+1)
+	for i := range many {
+		many[i] = Shift{Name: fmt.Sprintf("Zmena %d", i), WorkTime: wt("06:00", "14:00", "")}
+	}
+	if _, err := a.SaveAttendanceShifts(ctx, cid, many); err == nil {
+		t.Error("priveľa zmien prešlo")
+	}
+
+	st, err := a.SaveAttendanceShifts(ctx, cid, []Shift{
+		{Name: " Ranná ", WorkTime: wt("06:00", "14:00", "10:00")},
+		{Name: "Poobedná", WorkTime: wt("14:00", "22:00", "")},
+		{Name: "Nočná", WorkTime: wt("22:00", "06:00", "")},
+	})
+	if err != nil || len(st.Shifts) != 3 || st.Shifts[0].Name != "Ranná" || st.Shifts[0].ID == 0 || st.Shifts[1].ID == st.Shifts[0].ID {
+		t.Fatal(st, err)
+	}
+	morning, afternoon, night := st.Shifts[0].ID, st.Shifts[1].ID, st.Shifts[2].ID
+
+	badPlan := []struct {
+		name string
+		in   PlanInput
+	}{
+		{"neexistujúci zamestnanec", PlanInput{EmployeeID: 999, Days: map[string]int{"2026-12-01": morning}}},
+		{"bývalý zamestnanec", PlanInput{EmployeeID: gone.ID, Days: map[string]int{"2026-12-01": morning}}},
+		{"bez dní", PlanInput{EmployeeID: emp.ID}},
+		{"iný mesiac", PlanInput{EmployeeID: emp.ID, Days: map[string]int{"2026-11-30": morning}}},
+		{"neplatný deň", PlanInput{EmployeeID: emp.ID, Days: map[string]int{"2026-12-32": morning}}},
+		{"neexistujúca zmena", PlanInput{EmployeeID: emp.ID, Days: map[string]int{"2026-12-01": 999}}},
+	}
+	for _, tt := range badPlan {
+		if _, err := a.SaveAttendancePlan(ctx, cid, 2026, 12, tt.in); err == nil {
+			t.Errorf("%s: prešlo", tt.name)
+		}
+	}
+
+	// 1. 12. bez rozpisu (firemná 7:00 – 15:30), 2. 12. poobedná, 3. 12. nočná
+	punch := func(in, out string) {
+		t.Helper()
+		for at, k := range map[string]attendance.Kind{in: attendance.In, out: attendance.Out} {
+			if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: emp.ID, At: at, Kind: k}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	punch("2026-12-01T14:00", "2026-12-01T22:00")
+	punch("2026-12-02T14:00", "2026-12-02T22:00")
+	punch("2026-12-03T22:00", "2026-12-04T06:00")
+	v, err := a.SaveAttendancePlan(ctx, cid, 2026, 12, PlanInput{EmployeeID: emp.ID, Days: map[string]int{"2026-12-02": afternoon, "2026-12-03": night, "2026-12-04": morning}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := v.Rows[0]
+	if len(r.Plan) != 3 || r.Plan["2026-12-02"] != afternoon {
+		t.Errorf("rozpis: %v", r.Plan)
+	}
+	// 1. 12.: 14:00 – 22:00 pri dobe 7:00 – 15:30, automatická prestávka od polovice zmeny (18:00) → mimo doby 6:00
+	// 2. 12. a 3. 12. sú celé v naplánovanej zmene
+	for i, want := range []int{360, 0, 0} {
+		if got := r.Days[i].Outside; got != want {
+			t.Errorf("%s mimo doby %d, chcem %d", r.Days[i].Date, got, want)
+		}
+	}
+
+	// zrušenie rozpisu dňa: platí znova firemná doba (14:00 – 22:00 → 6:00 mimo)
+	if v, err = a.SaveAttendancePlan(ctx, cid, 2026, 12, PlanInput{EmployeeID: emp.ID, Days: map[string]int{"2026-12-02": 0}}); err != nil {
+		t.Fatal(err)
+	}
+	if r = v.Rows[0]; len(r.Plan) != 2 || r.Days[1].Outside != 360 {
+		t.Errorf("po zrušení dňa: rozpis %v, mimo doby %d", r.Plan, r.Days[1].Outside)
+	}
+
+	// úprava zmeny zachová id a platí aj spätne; zmazaná zmena z rozpisu vypadne
+	st, err = a.SaveAttendanceShifts(ctx, cid, []Shift{
+		{ID: night, Name: "Nočná", WorkTime: wt("23:00", "06:00", "")},
+		{Name: "Sobotná", WorkTime: wt("08:00", "12:00", "")},
+	})
+	if err != nil || len(st.Shifts) != 2 || st.Shifts[0].ID != night || st.Shifts[1].ID == morning || st.Shifts[1].ID == afternoon {
+		t.Fatal(st, err)
+	}
+	v, _ = a.Attendance(ctx, cid, 2026, 12)
+	if r = v.Rows[0]; len(r.Plan) != 1 || r.Plan["2026-12-03"] != night || r.Days[2].Outside != 60 {
+		t.Errorf("po úprave zmien: rozpis %v, nočná mimo doby %d (chcem 60)", r.Plan, r.Days[2].Outside)
+	}
+}
+
+func TestAttendancePlanAcrossMonths(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	emp, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Noro", LastName: "Nočný", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	p := func(s string) *string { return &s }
+	if _, err := a.SaveAttendanceSettings(ctx, cid, AttendanceSettingsInput{WorkFrom: p("07:00"), WorkTo: p("15:30")}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := a.SaveAttendanceShifts(ctx, cid, []Shift{{Name: "Nočná", WorkTime: WorkTime{From: "22:00", To: "06:00"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// nočná z 30. 11. na 1. 12. patrí novembru a riadi sa novembrovým rozpisom
+	if _, err := a.SaveAttendancePlan(ctx, cid, 2026, 11, PlanInput{EmployeeID: emp.ID, Days: map[string]int{"2026-11-30": st.Shifts[0].ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 11, attendance.Event{EmployeeID: emp.ID, At: "2026-11-30T22:00", Kind: attendance.In}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: emp.ID, At: "2026-12-01T06:00", Kind: attendance.Out}); err != nil {
+		t.Fatal(err)
+	}
+	v, err := a.Attendance(ctx, cid, 2026, 11)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := v.Rows[0].Days[0]; d.Date != "2026-11-30" || d.Minutes != 480 || d.Outside != 0 {
+		t.Errorf("nočná cez prelom mesiaca: %s %d min, mimo doby %d", d.Date, d.Minutes, d.Outside)
+	}
+	if v, _ = a.Attendance(ctx, cid, 2026, 12); len(v.Rows[0].Days) != 0 || len(v.Rows[0].Plan) != 0 {
+		t.Errorf("december má mať prázdny výkaz a rozpis: %+v", v.Rows[0])
+	}
+}
