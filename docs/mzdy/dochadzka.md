@@ -120,7 +120,7 @@ Súčty podľa dôvodu sú vo výkaze zamestnanca, na vytlačenom výkaze
 a v exporte; v prehľade je stĺpec **Neprítomnosť**.
 
 Neprítomnosť v dochádzke je evidencia — mzdu sama nemení. Dovolenku a PN
-na výpočet náhrad zadáte vo [mzdách](index.md#dovolenka-a-pn); do miezd sa
+na výpočet náhrad zadáte vo [mzdách](dovolenka-pn.md); do miezd sa
 z dochádzky prenáša iba odpracovaný čas.
 
 ## Pracovná doba
