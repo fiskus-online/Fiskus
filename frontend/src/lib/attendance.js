@@ -96,7 +96,7 @@ export function monthSheet(row, year, month) {
 /** Poznámka k dňu vo vytlačenom výkaze: neprítomnosti, upozornenia, otvorená zmena, ručné zápisy a poznámky udalostí. */
 export function dayNote(day) {
   if (!day) return ''
-  const out = [...(day.absences ?? []).map(absenceText), ...(day.problems ?? [])]
+  const out = [...(day.absences ?? []).map(absenceText), ...planNotes(day), ...(day.problems ?? [])]
   if (day.open) out.push('zmena trvá')
   const events = day.events ?? []
   if (events.some((e) => e.manual)) out.push('zapísané ručne')
@@ -248,4 +248,28 @@ export function shiftsFromForm(rows = []) {
   return rows
     .filter((r) => [r.name, r.workFrom, r.workTo, r.breakAt].some((v) => String(v ?? '').trim()))
     .map((r) => ({ id: r.id || 0, name: String(r.name ?? '').trim(), ...workTimeInput(r) }))
+}
+
+// ---- kontrola rozpisu ----
+
+/** Odchýlky dňa od rozpisu zmien: „meškanie 0:12“, „skorší odchod 0:20“, „neprišiel na zmenu“. */
+export function planNotes(day) {
+  if (!day) return []
+  const out = []
+  if (day.missed) out.push('neprišiel na zmenu')
+  if (day.late > 0) out.push(`meškanie ${clock(day.late)}`)
+  if (day.early > 0) out.push(`skorší odchod ${clock(day.early)}`)
+  return out
+}
+
+const times = (n) => `${n}×`
+
+/** Odchýlky od rozpisu za mesiac: „neprišiel 2×, meškanie 1× (0:25), skorší odchod 1× (1:00)“; bez odchýlok ''. */
+export function planSummary(row) {
+  if (!row) return ''
+  const out = []
+  if (row.missedDays > 0) out.push(`neprišiel ${times(row.missedDays)}`)
+  if (row.lateDays > 0) out.push(`meškanie ${times(row.lateDays)} (${clock(row.lateMinutes)})`)
+  if (row.earlyDays > 0) out.push(`skorší odchod ${times(row.earlyDays)} (${clock(row.earlyMinutes)})`)
+  return out.join(', ')
 }

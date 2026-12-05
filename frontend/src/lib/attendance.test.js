@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceText, absenceToForm, balance, clock, durationMinutes, newAbsence, rowAbsences, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
+import { planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceText, absenceToForm, balance, clock, durationMinutes, newAbsence, rowAbsences, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
 
 describe('dochádzka', () => {
   it.each([
@@ -215,6 +215,28 @@ describe('dochádzka', () => {
         { id: 3, name: 'Ranná', workFrom: '06:00', workTo: '14:00', breakAt: '10:00' },
         { id: 0, name: 'Nová', workFrom: '08:30', workTo: '', breakAt: '' },
       ])
+    })
+  })
+
+  describe('kontrola rozpisu', () => {
+    it.each([
+      [{ late: 12, early: 0 }, ['meškanie 0:12']],
+      [{ late: 25, early: 60 }, ['meškanie 0:25', 'skorší odchod 1:00']],
+      [{ missed: true, late: 0, early: 0 }, ['neprišiel na zmenu']],
+      [{ late: 0, early: 0 }, []],
+      [null, []],
+    ])('odchýlky dňa %#', (day, out) => expect(planNotes(day)).toEqual(out))
+
+    it.each([
+      [{ missedDays: 2, lateDays: 1, lateMinutes: 25, earlyDays: 1, earlyMinutes: 60 }, 'neprišiel 2×, meškanie 1× (0:25), skorší odchod 1× (1:00)'],
+      [{ missedDays: 0, lateDays: 3, lateMinutes: 95, earlyDays: 0, earlyMinutes: 0 }, 'meškanie 3× (1:35)'],
+      [{ missedDays: 0, lateDays: 0, earlyDays: 0 }, ''],
+      [undefined, ''],
+    ])('odchýlky za mesiac %#', (row, out) => expect(planSummary(row)).toBe(out))
+
+    it('odchýlka je v poznámke dňa na tlači', () => {
+      expect(dayNote({ late: 12, early: 0, events: [], problems: [] })).toBe('meškanie 0:12')
+      expect(dayNote({ missed: true, events: [], absences: [], problems: [] })).toBe('neprišiel na zmenu')
     })
   })
 })

@@ -164,10 +164,17 @@ type AttendanceRow struct {
 	UnexcusedMinutes int            `json:"unexcusedMinutes"`
 	AbsenceByKind    map[string]int `json:"absenceByKind"`
 	// Plan je rozpis zmien zamestnanca: deň → zmena (AttendanceSettings.Shifts).
-	Plan     map[string]int   `json:"plan"`
-	Problems int              `json:"problems"`
-	State    attendance.State `json:"state"`
-	Since    string           `json:"since"`
+	Plan map[string]int `json:"plan"`
+	// Kontrola rozpisu: meškania a skoršie odchody (minúty spolu a počet dní)
+	// a zmeny, na ktoré zamestnanec neprišiel.
+	LateMinutes  int              `json:"lateMinutes"`
+	LateDays     int              `json:"lateDays"`
+	EarlyMinutes int              `json:"earlyMinutes"`
+	EarlyDays    int              `json:"earlyDays"`
+	MissedDays   int              `json:"missedDays"`
+	Problems     int              `json:"problems"`
+	State        attendance.State `json:"state"`
+	Since        string           `json:"since"`
 }
 
 // AttendanceView je dochádzka firmy za mesiac.
@@ -330,7 +337,7 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 			return s.From, s.To, brk, true
 		}
 		r := attendanceResult(e.ID, []attendanceMonth{prev, cur, next}, ym, o)
-		row := AttendanceRow{Employee: e, Days: withAbsences(r.Days, cur.Absences, e), State: r.State, Since: r.Since, AbsenceByKind: map[string]int{}, Plan: plan}
+		row := AttendanceRow{Employee: e, Days: checkPlan(withAbsences(r.Days, cur.Absences, e), plan, o.Now[:10]), State: r.State, Since: r.Since, AbsenceByKind: map[string]int{}, Plan: plan}
 		for _, d := range row.Days {
 			for _, ab := range d.Absences {
 				row.AbsenceByKind[string(ab.Kind)] += ab.Length
@@ -350,6 +357,17 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 			row.SundayMinutes += d.Sunday
 			row.HolidayMinutes += d.Holiday
 			row.OutsideMinutes += d.Outside
+			if d.Late > 0 {
+				row.LateMinutes += d.Late
+				row.LateDays++
+			}
+			if d.Early > 0 {
+				row.EarlyMinutes += d.Early
+				row.EarlyDays++
+			}
+			if d.Missed {
+				row.MissedDays++
+			}
 		}
 		if !e.Hourly && e.Hours.Sign() > 0 {
 			row.FundMinutes = int(fundHours(e, year, month, days, true).Raw() * 60 / 10000)

@@ -933,6 +933,9 @@ export const attendanceColumns = [
   t('Vo sviatok (h:mm)', (r) => (r.holidayMinutes ? clock(r.holidayMinutes) : ''), 10),
   t('Nad fond (h:mm)', (r) => (r.overMinutes ? clock(r.overMinutes) : ''), 10),
   t('Mimo pracovnej doby (h:mm)', (r) => (r.outsideMinutes ? clock(r.outsideMinutes) : ''), 12),
+  t('Neprišiel na zmenu (dni)', (r) => r.missedDays || '', 10),
+  t('Meškanie (h:mm)', (r) => (r.lateMinutes ? clock(r.lateMinutes) : ''), 10),
+  t('Skorší odchod (h:mm)', (r) => (r.earlyMinutes ? clock(r.earlyMinutes) : ''), 10),
   t('Na kontrolu', (r) => (r.problems ? String(r.problems) : ''), 10),
 ]
 
@@ -951,7 +954,9 @@ export const attendanceDayColumns = [
   t('Zmena', (r) => r.shift ?? '', 14),
   t('Neprítomnosť', (r) => (r.day?.absences ?? []).map(absenceText).join('; '), 26),
   t('Neprítomnosť (h:mm)', (r) => (r.day?.absenceMinutes ? clock(r.day.absenceMinutes) : ''), 12),
-  t('Poznámka', (r) => [...(r.day?.problems ?? []), ...[...(r.day?.events ?? []), ...(r.day?.absences ?? [])].map((e) => e.note).filter(Boolean)].join('; '), 30),
+  t('Meškanie (h:mm)', (r) => (r.day?.late ? clock(r.day.late) : ''), 10),
+  t('Skorší odchod (h:mm)', (r) => (r.day?.early ? clock(r.day.early) : ''), 10),
+  t('Poznámka', (r) => [...(r.day?.missed ? ['neprišiel na zmenu'] : []), ...(r.day?.problems ?? []), ...[...(r.day?.events ?? []), ...(r.day?.absences ?? [])].map((e) => e.note).filter(Boolean)].join('; '), 30),
 ]
 
 export const leaveColumns = [

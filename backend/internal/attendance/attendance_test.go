@@ -304,3 +304,60 @@ func TestComputeWorkOfDay(t *testing.T) {
 		})
 	}
 }
+
+func TestComputePlanCheck(t *testing.T) {
+	// 1. 12. ranná 06:00 – 14:00, 2. 12. nočná 22:00 – 06:00, 3. 12. bez rozpisu
+	plan := map[string][2]string{"2026-12-01": {"06:00", "14:00"}, "2026-12-02": {"22:00", "06:00"}}
+	o := Options{WorkFrom: "07:00", WorkTo: "15:30", Now: "2026-12-10T12:00", WorkOf: func(d string) (string, string, string, bool) {
+		w, ok := plan[d]
+		return w[0], w[1], "", ok
+	}}
+	tests := []struct {
+		name        string
+		events      []Event
+		late, early int
+	}{
+		{name: "presne podľa rozpisu",
+			events: []Event{ev("2026-12-01T06:00", In), ev("2026-12-01T14:00", Out)}},
+		{name: "skorší príchod a neskorší odchod nie je chyba",
+			events: []Event{ev("2026-12-01T05:40", In), ev("2026-12-01T14:25", Out)}},
+		{name: "meškanie",
+			events: []Event{ev("2026-12-01T06:12", In), ev("2026-12-01T14:00", Out)}, late: 12},
+		{name: "skorší odchod",
+			events: []Event{ev("2026-12-01T06:00", In), ev("2026-12-01T13:20", Out)}, early: 40},
+		{name: "meškanie aj skorší odchod",
+			events: []Event{ev("2026-12-01T07:00", In), ev("2026-12-01T12:00", Out)}, late: 60, early: 120},
+		{name: "rozhoduje prvý príchod a posledný odchod",
+			events: []Event{ev("2026-12-01T06:05", In), ev("2026-12-01T09:00", Out), ev("2026-12-01T10:00", In), ev("2026-12-01T14:00", Out)}, late: 5},
+		{name: "druhý odchod je skorší",
+			events: []Event{ev("2026-12-01T06:00", In), ev("2026-12-01T09:00", Out), ev("2026-12-01T10:00", In), ev("2026-12-01T13:30", Out)}, early: 30},
+		{name: "prestávka sa do meškania neráta",
+			events: []Event{ev("2026-12-01T06:00", In), ev("2026-12-01T10:00", BreakStart), ev("2026-12-01T10:30", BreakEnd), ev("2026-12-01T14:00", Out)}},
+		{name: "nočná cez polnoc: meškanie a skorší odchod ráno",
+			events: []Event{ev("2026-12-02T22:20", In), ev("2026-12-03T05:30", Out)}, late: 20, early: 30},
+		{name: "nočná presne",
+			events: []Event{ev("2026-12-02T21:55", In), ev("2026-12-03T06:00", Out)}},
+		{name: "deň bez rozpisu sa nekontroluje",
+			events: []Event{ev("2026-12-03T09:00", In), ev("2026-12-03T11:00", Out)}},
+		{name: "otvorená zmena má meškanie, odchod ešte nie",
+			events: []Event{ev("2026-12-01T06:30", In)}, late: 30},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			oo := o
+			if len(tt.events) == 1 {
+				oo.Now = "2026-12-01T09:00"
+			}
+			d := Compute(tt.events, oo).Days[0]
+			if d.Late != tt.late || d.Early != tt.early {
+				t.Errorf("meškanie %d, skorší odchod %d; chcem %d a %d", d.Late, d.Early, tt.late, tt.early)
+			}
+		})
+	}
+	t.Run("bez rozpisu", func(t *testing.T) {
+		d := Compute([]Event{ev("2026-12-01T09:00", In), ev("2026-12-01T10:00", Out)}, Options{WorkFrom: "07:00", WorkTo: "15:30"}).Days[0]
+		if d.Late != 0 || d.Early != 0 {
+			t.Errorf("pracovná doba bez rozpisu sa nekontroluje: %d %d", d.Late, d.Early)
+		}
+	})
+}

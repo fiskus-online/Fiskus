@@ -1108,5 +1108,93 @@ func TestPayrollOvertime(t *testing.T) {
 		if row.Employee.ID == part.ID && !row.Input.OvertimeHours.IsZero() {
 			t.Errorf("nadčas sa prevzal sám: %s", row.Input.OvertimeHours)
 		}
+
+func TestAttendancePlanCheck(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.Local)
+	a.Now = func() time.Time { return now }
+	emp, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Rita", LastName: "Striedavá", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	st, err := a.SaveAttendanceShifts(ctx, cid, []Shift{{Name: "Ranná", WorkTime: WorkTime{From: "06:00", To: "14:00"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	morning := st.Shifts[0].ID
+	plan := map[string]int{}
+	for _, d := range []string{"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"} {
+		plan[d] = morning
+	}
+	if _, err := a.SaveAttendancePlan(ctx, cid, 2026, 12, PlanInput{EmployeeID: emp.ID, Days: plan}); err != nil {
+		t.Fatal(err)
+	}
+	punch := func(in, out string) {
+		t.Helper()
+		for at, k := range map[string]attendance.Kind{in: attendance.In, out: attendance.Out} {
+			if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: emp.ID, At: at, Kind: k}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	punch("2026-12-01T06:00", "2026-12-01T14:00") // presne
+	punch("2026-12-02T06:25", "2026-12-02T13:00") // meškanie 25, skorší odchod 60
+	punch("2026-12-03T08:00", "2026-12-03T14:00") // meškanie 120, ale ráno bola u lekára
+	if _, err := a.SaveAttendanceAbsence(ctx, cid, 2026, 12, attendance.Absence{EmployeeID: emp.ID, Date: "2026-12-03", Kind: attendance.Doctor, Minutes: 120}); err != nil {
+		t.Fatal(err)
+	}
+	// 4. 12. neprišla; 7. 12. dovolenka; 8. 12. neprišla; 9. 12. je dnes; 10. 12. je v budúcnosti
+	if _, err := a.SaveAttendanceAbsence(ctx, cid, 2026, 12, attendance.Absence{EmployeeID: emp.ID, Date: "2026-12-07", Kind: attendance.Leave}); err != nil {
+		t.Fatal(err)
+	}
+	v, err := a.Attendance(ctx, cid, 2026, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := v.Rows[0]
+	type want struct {
+		late, early int
+		missed      bool
+	}
+	days := map[string]want{
+		"2026-12-01": {}, "2026-12-02": {late: 25, early: 60}, "2026-12-03": {},
+		"2026-12-04": {missed: true}, "2026-12-07": {}, "2026-12-08": {missed: true},
+	}
+	if len(r.Days) != len(days) {
+		t.Fatalf("dní %d, chcem %d: %+v", len(r.Days), len(days), r.Days)
+	}
+	for _, d := range r.Days {
+		w, ok := days[d.Date]
+		if !ok || d.Late != w.late || d.Early != w.early || d.Missed != w.missed {
+			t.Errorf("%s: meškanie %d, skorší odchod %d, zmeškaná %v; chcem %+v", d.Date, d.Late, d.Early, d.Missed, w)
+		}
+		if d.Events == nil || d.Problems == nil || d.Absences == nil {
+			t.Errorf("%s: zoznamy nesmú byť nil", d.Date)
+		}
+	}
+	if r.LateMinutes != 25 || r.LateDays != 1 || r.EarlyMinutes != 60 || r.EarlyDays != 1 || r.MissedDays != 2 || r.Problems != 0 {
+		t.Errorf("súčty: meškanie %d (%d×), skorší odchod %d (%d×), zmeškané %d, na kontrolu %d",
+			r.LateMinutes, r.LateDays, r.EarlyMinutes, r.EarlyDays, r.MissedDays, r.Problems)
+	}
+	// zmeškaná zmena nie je odpracovaný deň ani dôvod vynechať zamestnanca pri mzdách
+	if r.WorkedDays != 3 {
+		t.Errorf("odpracované dni %d, chcem 3", r.WorkedDays)
+	}
+	pv, _ := a.Payroll(ctx, cid, 2026, 12)
+	if at := pv.Attendance[emp.ID]; at.Problems != 0 {
+		t.Errorf("zmeškaná zmena blokuje mzdy: %+v", at)
+	}
+
+	// na druhý deň je zmeškaná aj včerajšia zmena; po zápise neprítomnosti zmizne
+	now = now.AddDate(0, 0, 1)
+	v, _ = a.Attendance(ctx, cid, 2026, 12)
+	if got := v.Rows[0].MissedDays; got != 3 {
+		t.Errorf("o deň neskôr zmeškané %d, chcem 3", got)
+	}
+	if v, err = a.SaveAttendanceAbsence(ctx, cid, 2026, 12, attendance.Absence{EmployeeID: emp.ID, Date: "2026-12-04", Kind: attendance.Sick}); err != nil || v.Rows[0].MissedDays != 2 {
+		t.Errorf("po zápise PN: %v, zmeškané %d", err, v.Rows[0].MissedDays)
+	}
+	// zrušenie rozpisu dňa zruší aj zmeškanú zmenu
+	if v, err = a.SaveAttendancePlan(ctx, cid, 2026, 12, PlanInput{EmployeeID: emp.ID, Days: map[string]int{"2026-12-08": 0}}); err != nil || v.Rows[0].MissedDays != 1 {
+		t.Errorf("po zrušení rozpisu: %v, zmeškané %d", err, v.Rows[0].MissedDays)
 	}
 }
