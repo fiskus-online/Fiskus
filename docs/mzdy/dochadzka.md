@@ -146,9 +146,10 @@ Keď zamestnanec nie je v práci, zapíšete vo výkaze dôvod tlačidlom
 Súčty podľa dôvodu sú vo výkaze zamestnanca, na vytlačenom výkaze
 a v exporte; v prehľade je stĺpec **Neprítomnosť**.
 
-Neprítomnosť v dochádzke je evidencia — mzdu sama nemení. Dovolenku a PN
-na výpočet náhrad zadáte vo [mzdách](dovolenka-pn.md); do miezd sa
-z dochádzky prenáša iba odpracovaný čas.
+Neprítomnosť v dochádzke je evidencia — mzdu sama nemení. Do miezd sa
+z nej dá prevziať dovolenka a služobná cesta (pozri
+[Hodiny a zvýhodnenia do miezd](#hodiny-a-zvyhodnenia-do-miezd)); PN
+zadáte vo [mzdách](dovolenka-pn.md).
 
 ## Pracovná doba
 
@@ -202,18 +203,21 @@ tlače zvoľte „Uložiť ako PDF“, ak chcete výkaz archivovať alebo posla�
 
 Z dochádzky sa do výplatnej listiny dajú prevziať:
 
-- **odpracované hodiny** zamestnancov s hodinovou mzdou,
+- **odpracované hodiny** zamestnancov s hodinovou mzdou — vrátane
+  služobných ciest, ktoré sa rátajú ako odpracovaný čas,
+- **hodiny dovolenky** zapísanej v dochádzke — pri každom zamestnancovi,
 - **mzdové zvýhodnenia** za prácu v noci, v sobotu, v nedeľu a vo sviatok
   — pri každom zamestnancovi, aj s mesačnou mzdou.
 
 Ako na to:
 
-- V časti **Mzdy** tlačidlo **Z dochádzky** prevezme hodiny aj zvýhodnenia
-  naraz všetkým, ktorí majú v mesiaci dochádzku. Tlačidlo je viditeľné,
+- V časti **Mzdy** tlačidlo **Z dochádzky** prevezme hodiny, dovolenku aj
+  zvýhodnenia naraz všetkým, ktorí majú v mesiaci dochádzku. Tlačidlo je viditeľné,
   len keď je čo prevziať a mesiac nie je uzavretý.
 - V detaile zamestnanca je riadok **Z dochádzky … h** s odkazom **použiť
-  ako odpracované hodiny** a riadok **Zvýhodnenia** s rozpisom a odkazom
-  **použiť … €**. Odkazy doplnia polia; uloží sa až tlačidlom Prepočítať.
+  ako odpracované hodiny**, riadok **Dovolenka v dochádzke … h** s odkazom
+  **použiť ako hodiny dovolenky** a riadok **Zvýhodnenia** s rozpisom
+  a odkazom **použiť … €**. Odkazy doplnia polia; uloží sa až tlačidlom Prepočítať.
 
 Zvýhodnenia Fiškus počíta v najnižšej zákonnej výške z minimálnej
 hodinovej mzdy (2026: 5,259 €, 2027: 5,586 €):
@@ -235,6 +239,20 @@ práci cez víkend, rizikovú nočnú prácu (50 %) alebo za sviatok čerpanie
 náhradného voľna, sumu v poli prepíšte ručne — platí, kým zvýhodnenia
 neprevezmete znova.
 
+Dovolenka sa prevezme do poľa **Dovolenka (hod.)**, z ktorého Fiškus
+počíta náhradu mzdy z priemerného zárobku a čerpanie v
+[evidencii dovoleniek](dovolenka-pn.md). Ak dochádzka dovolenku nemá,
+hodiny zadané vo mzdách ostávajú. Rovnako ostávajú odpracované hodiny
+zadané vo mzdách, keď zamestnanec v dochádzke nemá žiadnu zmenu ani
+služobnú cestu.
+
+**PN a lekár sa neprenášajú.** Pri PN záleží na jej prvom dni a trvaní
+v kalendárnych dňoch, pri lekárovi na dohodnutej náhrade — detail
+zamestnanca na ne upozorní („V dochádzke je aj PN … h“) a zadáte ich
+vo mzdách ručne. OČR, náhradné, neplatené voľno a neospravedlnená
+neprítomnosť mzdu vo Fiškuse nemenia; ak sa má mzda krátiť, zadajte inú
+základnú mzdu.
+
 Preberá sa odpracovaný čas po odpočítaní prestávok, zaokrúhlený na
 stotiny hodiny (9 h 45 min = 9,75 h). Zamestnanca, ktorý má v dochádzke
 upozornenie (chýba odchod, zmena nad 16 hodín) alebo mu zmena ešte trvá,
@@ -242,5 +260,5 @@ Fiškus vynechá a vypíše ho — najprv opravte výkaz, potom prevezmite
 znova. Prevzatie môžete opakovať, hodiny a zvýhodnenia sa vždy prepíšu
 aktuálnym stavom dochádzky; ostatné polia sa nemenia.
 
-Pri mesačnej mzde sa hodiny z dochádzky do miezd neprenášajú — mzda sa
-nekráti podľa dochádzky; dovolenku a PN zadávate vo mzdách.
+Pri mesačnej mzde sa odpracované hodiny z dochádzky do miezd neprenášajú
+— mzda sa nekráti podľa dochádzky.

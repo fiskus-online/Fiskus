@@ -513,16 +513,19 @@ func TestAttendanceAbsences(t *testing.T) {
 		t.Errorf("bez pracovného času, celý deň = %d min, chcem 480", got)
 	}
 
-	// neprítomnosť sa do miezd ako odpracované hodiny neprenáša
+	// do miezd: služobná cesta sa ráta ako odpracovaný čas, PN je iba upozornenie
 	pv, err := a.Payroll(ctx, cid, 2026, 12)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := pv.Attendance[hourly.ID]; ok {
-		t.Error("zamestnanec iba s neprítomnosťou má dochádzku pre mzdy")
+	if got := pv.Attendance[hourly.ID]; !got.Hours.IsZero() || !got.SickHours.Equal(m.MustParse("8")) {
+		t.Errorf("zamestnanec iba s PN: hodiny %s, PN %s", got.Hours, got.SickHours)
 	}
-	if got := pv.Attendance[full.ID]; !got.Hours.Equal(m.MustParse("6")) {
-		t.Errorf("hodiny pre mzdy %s, chcem 6", got.Hours)
+	if got := pv.Attendance[full.ID]; !got.Hours.Equal(m.MustParse("14")) || !got.TripHours.Equal(m.MustParse("8")) || !got.PaidHours.Equal(m.MustParse("2")) {
+		t.Errorf("hodiny pre mzdy %s (cesta %s, lekár %s), chcem 14, 8 a 2", got.Hours, got.TripHours, got.PaidHours)
+	}
+	if got := pv.Attendance[part.ID]; !got.LeaveHours.Equal(m.MustParse("4")) {
+		t.Errorf("dovolenka pre mzdy %s, chcem 4", got.LeaveHours)
 	}
 
 	// úprava a zmazanie
@@ -824,5 +827,78 @@ func TestPayrollSurchargesFromAttendance(t *testing.T) {
 	punch(monthly.ID, "2026-12-02T08:00", "2026-12-02T16:00")
 	if v, err = a.PayrollHoursFromAttendance(ctx, cid, 2026, 12); err != nil || !gross(v, monthly.ID).Equal(m.MustParse("1740")) {
 		t.Errorf("po zmazaní nočnej: %v, hrubá %s", err, gross(v, monthly.ID))
+	}
+}
+
+func TestPayrollLeaveFromAttendance(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	monthly, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Eva", LastName: "Mesačná", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1740"), Hours: m.MustParse("40")})
+	hourly, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Hana", LastName: "Hodinová", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Hourly: true, Wage: m.MustParse("8"), Hours: m.MustParse("40")})
+	manual, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Ivo", LastName: "Ručný", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	absent := func(emp int64, date string, k attendance.AbsenceKind, min int) {
+		t.Helper()
+		if _, err := a.SaveAttendanceAbsence(ctx, cid, 2026, 12, attendance.Absence{EmployeeID: emp, Date: date, Kind: k, Minutes: min}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	punch := func(emp int64, in, out string) {
+		t.Helper()
+		for at, k := range map[string]attendance.Kind{in: attendance.In, out: attendance.Out} {
+			if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: emp, At: at, Kind: k}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// Eva: dva dni dovolenky (16 h) a pol dňa (4 h)
+	absent(monthly.ID, "2026-12-01", attendance.Leave, 0)
+	absent(monthly.ID, "2026-12-02", attendance.Leave, 0)
+	absent(monthly.ID, "2026-12-03", attendance.Leave, 240)
+	// Hana: zmena 8 h, služobná cesta 6 h, dovolenka celý deň
+	punch(hourly.ID, "2026-12-01T08:00", "2026-12-01T16:00")
+	absent(hourly.ID, "2026-12-02", attendance.Trip, 360)
+	absent(hourly.ID, "2026-12-03", attendance.Leave, 0)
+	// Ivo: dovolenka zadaná iba vo mzdách, v dochádzke len zmena v sobotu
+	punch(manual.ID, "2026-12-05T08:00", "2026-12-05T12:00")
+	if _, err := a.SavePayroll(ctx, cid, 2026, 12, []payroll.Input{{EmployeeID: manual.ID, LeaveHours: m.MustParse("8")}}); err != nil {
+		t.Fatal(err)
+	}
+
+	v, err := a.PayrollHoursFromAttendance(ctx, cid, 2026, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int64][2]string{ // odpracované hodiny, hodiny dovolenky
+		monthly.ID: {"0", "20"},
+		hourly.ID:  {"14", "8"},
+		manual.ID:  {"0", "8"}, // dochádzka dovolenku nemá — ostáva zadaná vo mzdách
+	}
+	for _, r := range v.Rows {
+		w := want[r.Employee.ID]
+		if !r.Input.Hours.Equal(m.MustParse(w[0])) || !r.Input.LeaveHours.Equal(m.MustParse(w[1])) {
+			t.Errorf("%s: hodiny %s, dovolenka %s; chcem %s a %s", r.Employee.Name(), r.Input.Hours, r.Input.LeaveHours, w[0], w[1])
+		}
+		if r.Employee.ID == monthly.ID && r.Result.LeavePay.Sign() <= 0 {
+			t.Errorf("náhrada za dovolenku sa nevypočítala: %s", r.Result.LeavePay)
+		}
+	}
+
+	// iba neprítomnosti, ktoré mzdu nemenia: nie je čo prevziať
+	b, c2 := newApp(t, edition.Desktop)
+	b.Now = a.Now
+	emp, _ := b.SaveEmployee(ctx, c2.ID, payroll.Employee{FirstName: "Oto", LastName: "Voľný", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	if _, err := b.SaveAttendanceAbsence(ctx, c2.ID, 2026, 12, attendance.Absence{EmployeeID: emp.ID, Date: "2026-12-01", Kind: attendance.Unpaid}); err != nil {
+		t.Fatal(err)
+	}
+	if pv, _ := b.Payroll(ctx, c2.ID, 2026, 12); len(pv.Attendance) != 0 {
+		t.Errorf("neplatené voľno nie je dochádzka pre mzdy: %+v", pv.Attendance)
+	}
+	if _, err := b.PayrollHoursFromAttendance(ctx, c2.ID, 2026, 12); err == nil {
+		t.Error("prevzatie bez čohokoľvek na prevzatie prešlo")
 	}
 }

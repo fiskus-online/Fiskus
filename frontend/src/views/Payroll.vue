@@ -20,7 +20,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatMoney } from '../lib/format.js'
 import { payrollColumns } from '../lib/columns.js'
-import { attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
+import { attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -242,7 +242,7 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
       <Button v-if="rows.length" label="Výplatné pásky" icon="pi pi-print" severity="secondary" size="small" outlined
         @click="router.push({ path: '/mzdy/tlac', query: { rok: year, mesiac: month } })" />
       <Button v-if="showAttHours" label="Z dochádzky" icon="pi pi-clock" severity="secondary" size="small" outlined :loading="attBusy"
-        title="Prevezme z dochádzky odpracované hodiny (hodinová mzda) a zvýhodnenia za prácu v noci, cez víkend a vo sviatok" @click="takeAttendance" />
+        title="Prevezme z dochádzky odpracované hodiny (hodinová mzda), dovolenku a zvýhodnenia za prácu v noci, cez víkend a vo sviatok" @click="takeAttendance" />
       <template v-if="canWrite && view">
         <Button v-if="view.closed" label="Otvoriť…" icon="pi pi-lock-open" text size="small" @click="reopening = true" />
         <Button v-else-if="rows.length" label="Uzavrieť mesiac" icon="pi pi-lock" size="small" @click="closeMonth" />
@@ -304,13 +304,21 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
       <template v-if="row">
         <p class="sub">{{ contractShort(row.employee.contract) }} · {{ insurerLabel(row.employee.insurer) }}<template v-if="row.employee.nczd"> · NČZD</template></p>
         <p v-if="!view.closed && attendanceNote(view.attendance?.[row.employee.id])" class="att">
-          <i class="pi pi-clock" /> {{ attendanceNote(view.attendance[row.employee.id]).text }}
+          <i class="pi pi-clock" /> <span>{{ attendanceNote(view.attendance[row.employee.id]).text }}</span>
           <button v-if="editable && row.employee.hourly && form && attendanceNote(view.attendance[row.employee.id]).usable" type="button" class="linkish"
             @click="form.hours = String(view.attendance[row.employee.id].hours).replace('.', ',')">použiť ako odpracované hodiny</button>
           <RouterLink :to="{ path: '/dochadzka', query: { rok: year, mesiac: month } }">otvoriť dochádzku</RouterLink>
         </p>
+        <p v-if="!view.closed && attendanceLeave(view.attendance?.[row.employee.id])" class="att">
+          <i class="pi pi-sun" /> <span>{{ attendanceLeave(view.attendance[row.employee.id]).text }}</span>
+          <button v-if="editable && form && attendanceNote(view.attendance[row.employee.id]).usable" type="button" class="linkish"
+            @click="form.leaveHours = attendanceLeave(view.attendance[row.employee.id]).value">použiť ako hodiny dovolenky</button>
+        </p>
+        <p v-if="!view.closed && attendanceManual(view.attendance?.[row.employee.id])" class="att">
+          <i class="pi pi-info-circle" /> <span>{{ attendanceManual(view.attendance[row.employee.id]) }}</span>
+        </p>
         <p v-if="!view.closed && surchargeText(view.attendance?.[row.employee.id])" class="att">
-          <i class="pi pi-moon" /> Zvýhodnenia: {{ surchargeText(view.attendance[row.employee.id]) }}
+          <i class="pi pi-moon" /> <span>Zvýhodnenia: {{ surchargeText(view.attendance[row.employee.id]) }}</span>
           <button v-if="editable && form && attendanceNote(view.attendance[row.employee.id]).usable" type="button" class="linkish"
             @click="form.surcharges = formatAmount(surchargeLines(view.attendance[row.employee.id]).total)">použiť {{ formatAmount(surchargeLines(view.attendance[row.employee.id]).total) }} €</button>
         </p>
@@ -539,6 +547,13 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
+}
+.att > span {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.att > .pi {
+  flex: none;
 }
 .linkish {
   padding: 0;

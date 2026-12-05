@@ -927,9 +927,18 @@ func (a *App) terminalWrite(ctx context.Context, cid int64, cfg attendanceConfig
 
 // PayrollAttendance je dochádzka zamestnanca za mzdový mesiac.
 type PayrollAttendance struct {
-	Hours    money.Dec `json:"hours"`    // odpracované hodiny (uzavreté zmeny), na 2 miesta
-	Problems int       `json:"problems"` // dni na kontrolu
-	Open     bool      `json:"open"`     // zmena práve trvá (nie je započítaná)
+	// Hours sú odpracované hodiny (uzavreté zmeny) vrátane služobných ciest, na 2 miesta
+	Hours money.Dec `json:"hours"`
+	// TripHours: z toho služobné cesty (rátajú sa ako odpracovaný čas)
+	TripHours money.Dec `json:"tripHours"`
+	// LeaveHours je dovolenka zapísaná v dochádzke (prevezme sa do hodín dovolenky)
+	LeaveHours money.Dec `json:"leaveHours"`
+	// SickHours a PaidHours: PN a prekážky v práci s náhradou mzdy (lekár,
+	// sprevádzanie) — iba upozornenie, do miezd sa zadávajú ručne
+	SickHours money.Dec `json:"sickHours"`
+	PaidHours money.Dec `json:"paidHours"`
+	Problems  int       `json:"problems"` // dni na kontrolu
+	Open      bool      `json:"open"`     // zmena práve trvá (nie je započítaná)
 	// Extra sú hodiny práce v noci, v sobotu, v nedeľu a vo sviatok a Surcharge
 	// najnižšie zákonné mzdové zvýhodnenia za ne (dopĺňa Payroll).
 	Extra     payroll.SurchargeHours `json:"extra"`
@@ -949,11 +958,22 @@ func (a *App) payrollAttendance(ctx context.Context, cid int64, year, month int)
 		return out, err
 	}
 	for _, r := range av.Rows {
-		// deň iba s neprítomnosťou nie je dochádzka — hodiny sa z neho neprenášajú
-		worked := false
-		pa := PayrollAttendance{Hours: attendanceHours(r.Minutes), Problems: r.Problems, Extra: payroll.SurchargeHours{
-			Night: attendanceHours(r.NightMinutes), Saturday: attendanceHours(r.SaturdayMinutes),
-			Sunday: attendanceHours(r.SundayMinutes), Holiday: attendanceHours(r.HolidayMinutes)}}
+		// pre mzdy je dochádzka: odpracovaný čas, služobná cesta, dovolenka, PN
+		// a prekážky s náhradou mzdy; iné neprítomnosti mzdu nemenia
+		by := func(kinds ...attendance.AbsenceKind) int {
+			n := 0
+			for _, k := range kinds {
+				n += r.AbsenceByKind[string(k)]
+			}
+			return n
+		}
+		trip := by(attendance.Trip)
+		worked := trip+by(attendance.Leave, attendance.Sick, attendance.Doctor, attendance.Escort) > 0
+		pa := PayrollAttendance{Hours: attendanceHours(r.Minutes + trip), TripHours: attendanceHours(trip),
+			LeaveHours: attendanceHours(by(attendance.Leave)), SickHours: attendanceHours(by(attendance.Sick)),
+			PaidHours: attendanceHours(by(attendance.Doctor, attendance.Escort)), Problems: r.Problems, Extra: payroll.SurchargeHours{
+				Night: attendanceHours(r.NightMinutes), Saturday: attendanceHours(r.SaturdayMinutes),
+				Sunday: attendanceHours(r.SundayMinutes), Holiday: attendanceHours(r.HolidayMinutes)}}
 		for _, d := range r.Days {
 			pa.Open = pa.Open || d.Open
 			worked = worked || len(d.Events) > 0
@@ -967,8 +987,8 @@ func (a *App) payrollAttendance(ctx context.Context, cid int64, year, month int)
 }
 
 // PayrollHoursFromAttendance prevezme z dochádzky do vstupov miezd odpracované
-// hodiny zamestnancov s hodinovou mzdou a mzdové zvýhodnenia za prácu v noci,
-// v sobotu, v nedeľu a vo sviatok. Zamestnanca s dňami na kontrolu alebo
+// hodiny zamestnancov s hodinovou mzdou (vrátane služobných ciest), hodiny
+// dovolenky a mzdové zvýhodnenia za prácu v noci, v sobotu, v nedeľu a vo sviatok. Zamestnanca s dňami na kontrolu alebo
 // s práve trvajúcou zmenou vynechá — údaje by neboli úplné.
 func (a *App) PayrollHoursFromAttendance(ctx context.Context, cid int64, year, month int) (PayrollView, error) {
 	v, err := a.Payroll(ctx, cid, year, month)
@@ -989,24 +1009,29 @@ func (a *App) PayrollHoursFromAttendance(ctx context.Context, cid int64, year, m
 		// prevziať je čo: hodiny pri hodinovej mzde, zvýhodnenia z dochádzky,
 		// alebo vynulovať zvýhodnenia prevzaté skôr
 		at, ok := v.Attendance[r.Employee.ID]
-		if ok && (r.Employee.Hourly || !at.Surcharge.Total.IsZero() || !in.Surcharges.IsZero()) {
+		if ok && ((r.Employee.Hourly && (at.Hours.Sign() > 0 || at.Problems > 0 || at.Open)) || !at.Surcharge.Total.IsZero() || !in.Surcharges.IsZero() || at.LeaveHours.Sign() > 0) {
 			switch {
 			case at.Problems > 0:
 				skipped = append(skipped, r.Employee.Name()+" (dochádzka na kontrolu)")
 			case at.Open:
 				skipped = append(skipped, r.Employee.Name()+" (zmena ešte trvá)")
 			default:
-				if r.Employee.Hourly {
+				// bez odpracovaného času v dochádzke ostávajú hodiny zadané vo mzdách
+				if r.Employee.Hourly && at.Hours.Sign() > 0 {
 					in.Hours = at.Hours
 				}
 				in.Surcharges = at.Surcharge.Total
+				// dovolenku zapísanú v dochádzke prevezme; bez nej nechá, čo je vo mzdách
+				if at.LeaveHours.Sign() > 0 {
+					in.LeaveHours = at.LeaveHours
+				}
 				n++
 			}
 		}
 		inputs = append(inputs, in)
 	}
 	if n == 0 {
-		msg := "V tomto mesiaci nie je z dochádzky čo prevziať — hodiny sa preberajú pri hodinovej mzde, zvýhodnenia za prácu v noci, cez víkend a vo sviatok"
+		msg := "V tomto mesiaci nie je z dochádzky čo prevziať — hodiny sa preberajú pri hodinovej mzde, dovolenka, ak je v dochádzke zapísaná, a zvýhodnenia za prácu v noci, cez víkend a vo sviatok"
 		if len(skipped) > 0 {
 			msg = "Z dochádzky sa nedalo prevziať: " + strings.Join(skipped, ", ")
 		}

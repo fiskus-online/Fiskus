@@ -171,17 +171,17 @@ export function filterSettlements(list = [], { search = '', requested = false } 
 /** Dochádzka zamestnanca vo mzdách (view.attendance zo servera) → text a či sa dá prevziať. */
 export function attendanceNote(att) {
   if (!att) return null
-  const hours = `${String(att.hours).replace('.', ',')} h`
+  const hours = `${String(att.hours).replace('.', ',')} h${Number(att.tripHours) > 0 ? ` (z toho služobná cesta ${String(att.tripHours).replace('.', ',')} h)` : ''}`
   if (att.problems) return { text: `Z dochádzky ${hours} — ${att.problems === 1 ? '1 deň treba' : `${att.problems} dni treba`} skontrolovať`, usable: false }
   if (att.open) return { text: `Z dochádzky ${hours} — zmena ešte trvá`, usable: false }
   return { text: `Z dochádzky ${hours}`, usable: true }
 }
 
-/** Dá sa z dochádzky niečo prevziať? Hodiny pri hodinovej mzde, zvýhodnenia pri každom. */
+/** Dá sa z dochádzky niečo prevziať? Hodiny pri hodinovej mzde, zvýhodnenia a dovolenka pri každom. */
 export function hasAttendanceHours(rows = [], attendance = {}) {
   return rows.some((r) => {
     const at = attendance?.[r.employee.id]
-    return !!at && (r.employee.hourly || Number(at.surcharge?.total) > 0 || Number(r.input?.surcharges) > 0)
+    return !!at && (r.employee.hourly || Number(at.surcharge?.total) > 0 || Number(r.input?.surcharges) > 0 || Number(at.leaveHours) > 0)
   })
 }
 
@@ -365,4 +365,20 @@ export function settleLines(result = {}) {
 export function settleMonthOptions(year) {
   const y = year + 1
   return [{ label: 'ručne (mimo miezd)', value: '' }, ...[1, 2, 3, 4].map((m) => ({ label: `mzda za ${monthNames[m - 1]} ${y}`, value: `${y}-0${m}` }))]
+}
+
+const hoursText = (v) => `${String(v).replace('.', ',')} h`
+
+/** Dovolenka zapísaná v dochádzke: text a hodnota do poľa hodín dovolenky; bez dovolenky null. */
+export function attendanceLeave(att) {
+  if (!(Number(att?.leaveHours) > 0)) return null
+  return { text: `Dovolenka v dochádzke ${hoursText(att.leaveHours)}`, value: String(att.leaveHours).replace('.', ',') }
+}
+
+/** PN a prekážky s náhradou mzdy z dochádzky, ktoré treba vo mzdách zadať ručne; inak ''. */
+export function attendanceManual(att) {
+  const parts = []
+  if (Number(att?.sickHours) > 0) parts.push(`PN ${hoursText(att.sickHours)}`)
+  if (Number(att?.paidHours) > 0) parts.push(`lekár a sprevádzanie ${hoursText(att.paidHours)}`)
+  return parts.length ? `V dochádzke je aj ${parts.join(' a ')} — zadajte ${Number(att?.sickHours) > 0 ? 'PN' : 'náhradu mzdy'}${parts.length > 1 ? ' a náhradu mzdy' : ''} nižšie ručne` : ''
 }

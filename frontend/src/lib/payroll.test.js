@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
+  activeIn, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
 } from './payroll.js'
 
@@ -259,6 +259,22 @@ describe('dochádzka vo mzdách', () => {
     expect(surchargeLines(null)).toEqual({ lines: [], total: '0' })
     expect(surchargeText({ hours: '8.00' })).toBe('')
   })
+
+  it('dovolenka a služobná cesta z dochádzky', () => {
+    expect(attendanceLeave({ leaveHours: '20.00' })).toEqual({ text: 'Dovolenka v dochádzke 20,00 h', value: '20,00' })
+    expect(attendanceLeave({ leaveHours: '0.00' })).toBeNull()
+    expect(attendanceLeave(undefined)).toBeNull()
+    expect(attendanceNote({ hours: '14.00', tripHours: '6.00' }).text).toBe('Z dochádzky 14,00 h (z toho služobná cesta 6,00 h)')
+    expect(hasAttendanceHours([{ employee: { id: 1, hourly: false }, input: {} }], { 1: { leaveHours: '8.00' } })).toBe(true)
+  })
+
+  it.each([
+    [{ sickHours: '16.00', paidHours: '0.00' }, 'V dochádzke je aj PN 16,00 h — zadajte PN nižšie ručne'],
+    [{ sickHours: '0.00', paidHours: '2.00' }, 'V dochádzke je aj lekár a sprevádzanie 2,00 h — zadajte náhradu mzdy nižšie ručne'],
+    [{ sickHours: '8.00', paidHours: '1.50' }, 'V dochádzke je aj PN 8,00 h a lekár a sprevádzanie 1,50 h — zadajte PN a náhradu mzdy nižšie ručne'],
+    [{ sickHours: '0.00', paidHours: '0.00' }, ''],
+    [undefined, ''],
+  ])('čo z dochádzky treba zadať ručne %#', (att, out) => expect(attendanceManual(att)).toBe(out))
 
   it('zvýhodnenia vo formulári mzdy', () => {
     expect(inputToForm({ employeeId: 1, surcharges: '103.45' }).surcharges).toBe('103,45')
