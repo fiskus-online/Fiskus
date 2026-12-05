@@ -13,6 +13,8 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Návod.** Nové stránky Predaj → Adresár a Predaj → E-maily (nastavenie
+  SMTP, texty správ so zástupnými znakmi, história odoslaných správ).
 - **Krátenie dovolenky.** V detaile dovolenky zamestnanca sa dá zapnúť
   krátenie podľa § 109 Zákonníka práce: za zameškané pracovné dni (PN
   z miezd alebo ručne zadaný počet) a za neospravedlnené zmeny.
