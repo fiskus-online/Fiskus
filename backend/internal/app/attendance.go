@@ -45,10 +45,11 @@ type attendanceConfig struct {
 	Token     string            `json:"token"` // prázdny = terminál vypnutý
 	Salt      string            `json:"salt"`
 	AutoBreak bool              `json:"autoBreak"`
-	WorkFrom  string            `json:"workFrom,omitempty"` // pracovná doba od (hh:mm)
-	WorkTo    string            `json:"workTo,omitempty"`   // pracovná doba do
-	BreakAt   string            `json:"breakAt,omitempty"`  // čas prestávky
-	Pins      map[string]string `json:"pins"`               // zamestnanec → odtlačok PIN-u
+	WorkFrom  string            `json:"workFrom,omitempty"`  // pracovná doba od (hh:mm)
+	WorkTo    string            `json:"workTo,omitempty"`    // pracovná doba do
+	BreakAt   string            `json:"breakAt,omitempty"`   // čas prestávky
+	Tolerance int               `json:"tolerance,omitempty"` // tolerancia meškania oproti rozpisu (minúty)
+	Pins      map[string]string `json:"pins"`                // zamestnanec → odtlačok PIN-u
 	// Shifts sú pomenované zmeny firmy na rozpis; NextShift je posledné pridelené id.
 	Shifts    []Shift `json:"shifts,omitempty"`
 	NextShift int     `json:"nextShift,omitempty"`
@@ -135,6 +136,8 @@ type AttendanceSettings struct {
 	WorkFrom  string `json:"workFrom"`  // pracovná doba od – do (hh:mm); prázdne = nenastavená
 	WorkTo    string `json:"workTo"`
 	BreakAt   string `json:"breakAt"` // čas prestávky; prázdne = polovica zmeny
+	// Tolerance: meškanie a skorší odchod oproti rozpisu do toľkoto minút sa nehlási.
+	Tolerance int `json:"tolerance"`
 	// Work je vlastná pracovná doba zamestnancov, ktorí sa neriadia firemnou.
 	Work map[int64]WorkTime `json:"work"`
 	// Shifts sú zmeny firmy na rozpis po dňoch.
@@ -195,7 +198,7 @@ func (a *App) attendanceCfg(ctx context.Context, cid int64) (attendanceConfig, e
 }
 
 func (c attendanceConfig) view() AttendanceSettings {
-	s := AttendanceSettings{Terminal: c.Token != "", AutoBreak: c.AutoBreak, WorkFrom: c.WorkFrom, WorkTo: c.WorkTo, BreakAt: c.BreakAt,
+	s := AttendanceSettings{Terminal: c.Token != "", AutoBreak: c.AutoBreak, WorkFrom: c.WorkFrom, WorkTo: c.WorkTo, BreakAt: c.BreakAt, Tolerance: c.Tolerance,
 		HasPIN: map[int64]bool{}, HasCard: map[int64]bool{}, Work: map[int64]WorkTime{}, Shifts: append([]Shift{}, c.Shifts...)}
 	for k := range c.Cards {
 		if id, err := strconv.ParseInt(k, 10, 64); err == nil {
@@ -308,7 +311,7 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 		return v, err
 	}
 	days := calendar.NewDays(a.legalParams().Holidays)
-	o := attendance.Options{AutoBreak: cfg.AutoBreak, Now: a.attendanceNow(), Holiday: func(d string) bool {
+	o := attendance.Options{AutoBreak: cfg.AutoBreak, Now: a.attendanceNow(), Tolerance: cfg.Tolerance, Holiday: func(d string) bool {
 		day, err := invoice.ParseDate(d)
 		return err == nil && days.Holiday(day) != ""
 	}}
@@ -508,7 +511,12 @@ type AttendanceSettingsInput struct {
 	WorkFrom *string `json:"workFrom"`
 	WorkTo   *string `json:"workTo"`
 	BreakAt  *string `json:"breakAt"`
+	// Tolerance je tolerancia meškania oproti rozpisu v minútach (0 až 60); nil = nemeniť.
+	Tolerance *int `json:"tolerance"`
 }
+
+// MaxTolerance je najdlhšia tolerancia meškania (minúty).
+const MaxTolerance = 60
 
 // workTime skontroluje pracovnú dobu a čas prestávky a zapíše ich do nastavenia.
 func (in AttendanceSettingsInput) workTime(c *attendanceConfig) error {
@@ -543,6 +551,12 @@ func (a *App) SaveAttendanceSettings(ctx context.Context, cid int64, in Attendan
 	c.AutoBreak = in.AutoBreak
 	if err := in.workTime(&c); err != nil {
 		return AttendanceSettings{}, err
+	}
+	if in.Tolerance != nil {
+		if *in.Tolerance < 0 || *in.Tolerance > MaxTolerance {
+			return AttendanceSettings{}, vErr("tolerance", fmt.Sprintf("Tolerancia je 0 až %d minút", MaxTolerance))
+		}
+		c.Tolerance = *in.Tolerance
 	}
 	if c.Token != "" && (!in.Terminal || in.NewLink) {
 		if err := a.Store.SetSetting(ctx, terminalKey(c.Token), ""); err != nil {

@@ -19,6 +19,7 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 - **Dochádzka: kontrola rozpisu.** Pri dňoch s naplánovanou zmenou sa
   vypíše meškanie, skorší odchod a zmena, na ktorú zamestnanec neprišiel;
   súčet za mesiac je v prehľade, vo výkaze, na tlači a v exporte.
+  Tolerancia meškania sa nastaví v minútach.
 - **Dochádzka: zmeny a rozpis.** V nastavení dochádzky sa pomenujú zmeny
   (ranná, poobedná, nočná) a vo výkaze zamestnanca sa priradia dňom —
   jednotlivo alebo naraz na pracovné dni mesiaca. Deň s rozpisom sa riadi
