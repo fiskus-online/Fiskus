@@ -75,9 +75,16 @@ type AttendanceRow struct {
 	Minutes     int              `json:"minutes"`     // odpracované spolu
 	WorkedDays  int              `json:"workedDays"`  // dni s odpracovaným časom
 	FundMinutes int              `json:"fundMinutes"` // fond pracovného času (0 = neurčený)
-	Problems    int              `json:"problems"`
-	State       attendance.State `json:"state"`
-	Since       string           `json:"since"`
+	// Podklad na mzdové zvýhodnenia: práca v noci, v sobotu, v nedeľu, vo
+	// sviatok a čas nad fond (o nadčase rozhoduje zamestnávateľ).
+	NightMinutes    int              `json:"nightMinutes"`
+	SaturdayMinutes int              `json:"saturdayMinutes"`
+	SundayMinutes   int              `json:"sundayMinutes"`
+	HolidayMinutes  int              `json:"holidayMinutes"`
+	OverMinutes     int              `json:"overMinutes"`
+	Problems        int              `json:"problems"`
+	State           attendance.State `json:"state"`
+	Since           string           `json:"since"`
 }
 
 // AttendanceView je dochádzka firmy za mesiac.
@@ -186,7 +193,10 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 		return v, err
 	}
 	days := calendar.NewDays(a.legalParams().Holidays)
-	o := attendance.Options{AutoBreak: cfg.AutoBreak, Now: a.attendanceNow()}
+	o := attendance.Options{AutoBreak: cfg.AutoBreak, Now: a.attendanceNow(), Holiday: func(d string) bool {
+		day, err := invoice.ParseDate(d)
+		return err == nil && days.Holiday(day) != ""
+	}}
 	for _, e := range b.List {
 		if !e.ActiveIn(ym) {
 			continue
@@ -199,9 +209,16 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 				row.WorkedDays++
 			}
 			row.Problems += len(d.Problems)
+			row.NightMinutes += d.Night
+			row.SaturdayMinutes += d.Saturday
+			row.SundayMinutes += d.Sunday
+			row.HolidayMinutes += d.Holiday
 		}
 		if !e.Hourly && e.Hours.Sign() > 0 {
 			row.FundMinutes = int(fundHours(e, year, month, days, true).Raw() * 60 / 10000)
+			if row.Minutes > row.FundMinutes {
+				row.OverMinutes = row.Minutes - row.FundMinutes
+			}
 		}
 		v.Rows = append(v.Rows, row)
 	}

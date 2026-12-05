@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Dochádzka: noc, víkend a sviatok.** Z odpracovaného času sa zvlášť
+  počíta práca v noci (22:00 – 6:00), v sobotu, v nedeľu a vo sviatok —
+  v prehľade, vo výkaze, na tlači aj v exporte.
 - **Tlač výkazu dochádzky.** Mesačný výkaz zamestnanca na hárku A4
   s príchodmi, odchodmi, prestávkami, súčtom oproti fondu a podpismi —
   pre jedného zamestnanca alebo pre všetkých naraz.

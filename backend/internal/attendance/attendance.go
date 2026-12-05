@@ -87,15 +87,23 @@ func (s State) Can(k Kind) bool {
 
 // Day je dochádzka zamestnanca za deň (zmeny, ktoré sa v ňom začali).
 type Day struct {
-	Date      string   `json:"date"`
-	First     string   `json:"first"`     // prvý príchod hh:mm
-	Last      string   `json:"last"`      // posledný odchod hh:mm (pri odchode na druhý deň s dátumom)
-	Minutes   int      `json:"minutes"`   // odpracovaný čas bez prestávok
-	Breaks    int      `json:"breaks"`    // zaznamenané prestávky
-	AutoBreak int      `json:"autoBreak"` // prestávka odpočítaná automaticky
-	Open      bool     `json:"open"`      // zmena ešte trvá
-	Problems  []string `json:"problems"`
-	Events    []Event  `json:"events"`
+	Date      string `json:"date"`
+	First     string `json:"first"`     // prvý príchod hh:mm
+	Last      string `json:"last"`      // posledný odchod hh:mm (pri odchode na druhý deň s dátumom)
+	Minutes   int    `json:"minutes"`   // odpracovaný čas bez prestávok
+	Breaks    int    `json:"breaks"`    // zaznamenané prestávky
+	AutoBreak int    `json:"autoBreak"` // prestávka odpočítaná automaticky
+	Open      bool   `json:"open"`      // zmena ešte trvá
+	// Z odpracovaného času: práca v noci (22:00 – 6:00, § 98 ZP), v sobotu,
+	// v nedeľu a vo sviatok — podklad na mzdové zvýhodnenia (§ 122 až § 123 ZP).
+	// Počíta sa podľa skutočného času, aj keď zmena patrí dňu, v ktorom sa začala;
+	// automaticky odpočítaná prestávka sa ráta od polovice zmeny.
+	Night    int      `json:"night"`
+	Saturday int      `json:"saturday"`
+	Sunday   int      `json:"sunday"`
+	Holiday  int      `json:"holiday"`
+	Problems []string `json:"problems"`
+	Events   []Event  `json:"events"`
 }
 
 // Options riadia výpočet.
@@ -106,6 +114,8 @@ type Options struct {
 	// Now je aktuálny čas (TimeLayout): otvorená zmena, ktorá sa začala pred
 	// menej ako MaxShift, sa nepovažuje za chybu.
 	Now string
+	// Holiday povie, či je deň (RRRR-MM-DD) sviatok; nil = sviatky sa nepočítajú.
+	Holiday func(date string) bool
 }
 
 // MaxShift: dlhšia zmena je takmer isto zabudnutý odchod.
@@ -128,6 +138,71 @@ type shift struct {
 	start      time.Time
 	breakStart time.Time
 	breaks     time.Duration
+	segStart   time.Time      // začiatok práve odpracúvaného úseku
+	segs       [][2]time.Time // odpracované úseky bez zaznamenaných prestávok
+}
+
+// nightFrom a nightTo ohraničujú nočnú prácu (§ 98 ods. 1 ZP).
+const (
+	nightFrom = 22
+	nightTo   = 6
+)
+
+// cutSegs vynechá z úsekov daný počet minút počnúc časom from (ak za ním
+// nie je dosť odpracovaného času, zvyšok ostane — strop je odpracovaný čas).
+func cutSegs(segs [][2]time.Time, from time.Time, minutes int) [][2]time.Time {
+	left := time.Duration(minutes) * time.Minute
+	out := make([][2]time.Time, 0, len(segs)+1)
+	for _, sg := range segs {
+		if left <= 0 || !sg[1].After(from) {
+			out = append(out, sg)
+			continue
+		}
+		start := sg[0]
+		if start.Before(from) {
+			out = append(out, [2]time.Time{start, from})
+			start = from
+		}
+		cut := sg[1].Sub(start)
+		if cut > left {
+			cut = left
+		}
+		left -= cut
+		if rest := start.Add(cut); rest.Before(sg[1]) {
+			out = append(out, [2]time.Time{rest, sg[1]})
+		}
+	}
+	return out
+}
+
+// extra spočíta minúty úsekov v noci, v sobotu, v nedeľu a vo sviatok.
+func extra(segs [][2]time.Time, holiday func(string) bool) (night, sat, sun, hol int) {
+	known := map[string]bool{}
+	for _, sg := range segs {
+		for t := sg[0]; t.Before(sg[1]); t = t.Add(time.Minute) {
+			if h := t.Hour(); h >= nightFrom || h < nightTo {
+				night++
+			}
+			switch t.Weekday() {
+			case time.Saturday:
+				sat++
+			case time.Sunday:
+				sun++
+			}
+			if holiday != nil {
+				d := t.Format("2006-01-02")
+				is, ok := known[d]
+				if !ok {
+					is = holiday(d)
+					known[d] = is
+				}
+				if is {
+					hol++
+				}
+			}
+		}
+	}
+	return
 }
 
 // Compute zloží z udalostí jedného zamestnanca dni a aktuálny stav.
@@ -175,6 +250,16 @@ func Compute(events []Event, o Options) Result {
 			min = 0
 		}
 		d.Minutes += min
+		// automatická prestávka nemá zapísaný čas: ráta sa od polovice zmeny
+		segs := cur.segs
+		if auto > 0 {
+			segs = cutSegs(segs, cur.start.Add(gross/2), auto)
+		}
+		night, sat, sun, hol := extra(segs, o.Holiday)
+		d.Night += minInt(night, min)
+		d.Saturday += minInt(sat, min)
+		d.Sunday += minInt(sun, min)
+		d.Holiday += minInt(hol, min)
 		d.Breaks += br
 		d.AutoBreak += auto
 		if end.Format("2006-01-02") == cur.date {
@@ -196,7 +281,7 @@ func Compute(events []Event, o Options) Result {
 				problem(cur.date, "Chýba odchod")
 				cur = nil
 			}
-			cur = &shift{date: date, start: t}
+			cur = &shift{date: date, start: t, segStart: t}
 			d := day(date)
 			if d.First == "" {
 				d.First = t.Format("15:04")
@@ -211,6 +296,8 @@ func Compute(events []Event, o Options) Result {
 			}
 			if !cur.breakStart.IsZero() {
 				cur.breaks += t.Sub(cur.breakStart)
+			} else {
+				cur.segs = append(cur.segs, [2]time.Time{cur.segStart, t})
 			}
 			date = cur.date
 			closeShift(t)
@@ -223,6 +310,7 @@ func Compute(events []Event, o Options) Result {
 			}
 			date = cur.date
 			cur.breakStart = t
+			cur.segs = append(cur.segs, [2]time.Time{cur.segStart, t})
 			res.State = OnBreak
 		case BreakEnd:
 			if cur == nil || cur.breakStart.IsZero() {
@@ -233,6 +321,7 @@ func Compute(events []Event, o Options) Result {
 			date = cur.date
 			cur.breaks += t.Sub(cur.breakStart)
 			cur.breakStart = time.Time{}
+			cur.segStart = t
 			res.State = Working
 		default:
 			continue
@@ -264,4 +353,11 @@ func Clock(minutes int) string {
 		sign, minutes = "−", -minutes
 	}
 	return fmt.Sprintf("%s%d:%02d", sign, minutes/60, minutes%60)
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }

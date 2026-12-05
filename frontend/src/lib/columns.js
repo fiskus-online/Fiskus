@@ -925,6 +925,11 @@ export const attendanceColumns = [
   t('Odpracované (h:mm)', (r) => clock(r.minutes), 12),
   t('Fond (h:mm)', (r) => (r.fundMinutes ? clock(r.fundMinutes) : ''), 12),
   t('Rozdiel (h:mm)', (r) => (r.fundMinutes ? clock(r.minutes - r.fundMinutes) : ''), 12),
+  t('V noci (h:mm)', (r) => (r.nightMinutes ? clock(r.nightMinutes) : ''), 10),
+  t('V sobotu (h:mm)', (r) => (r.saturdayMinutes ? clock(r.saturdayMinutes) : ''), 10),
+  t('V nedeľu (h:mm)', (r) => (r.sundayMinutes ? clock(r.sundayMinutes) : ''), 10),
+  t('Vo sviatok (h:mm)', (r) => (r.holidayMinutes ? clock(r.holidayMinutes) : ''), 10),
+  t('Nad fond (h:mm)', (r) => (r.overMinutes ? clock(r.overMinutes) : ''), 10),
   t('Na kontrolu', (r) => (r.problems ? String(r.problems) : ''), 10),
 ]
 
@@ -935,6 +940,10 @@ export const attendanceDayColumns = [
   t('Odchod', (r) => r.day?.last ?? '', 12),
   t('Prestávky (h:mm)', (r) => (r.day ? clock(r.day.breaks + r.day.autoBreak) : ''), 10),
   t('Odpracované (h:mm)', (r) => (r.day ? clock(r.day.minutes) : ''), 12),
+  t('V noci (h:mm)', (r) => (r.day?.night ? clock(r.day.night) : ''), 10),
+  t('V sobotu (h:mm)', (r) => (r.day?.saturday ? clock(r.day.saturday) : ''), 10),
+  t('V nedeľu (h:mm)', (r) => (r.day?.sunday ? clock(r.day.sunday) : ''), 10),
+  t('Vo sviatok (h:mm)', (r) => (r.day?.holiday ? clock(r.day.holiday) : ''), 10),
   t('Poznámka', (r) => [...(r.day?.problems ?? []), ...(r.day?.events ?? []).map((e) => e.note).filter(Boolean)].join('; '), 30),
 ]
 
