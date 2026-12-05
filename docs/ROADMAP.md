@@ -182,7 +182,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Krátenie dovolenky (§ 109 ZP): zameškané pracovné dni (PN z miezd alebo ručne), neospravedlnené zmeny, minimum jeden týždeň
 - [x] Dochádzka: terminál na tablete (tajný odkaz, meno a PIN, príchod, prestávka, odchod), mesačný prehľad a výkaz po dňoch, ručné opravy s auditom, automatická prestávka, hľadanie a export
 - [x] Dochádzka: prenos odpracovaných hodín do miezd (hodinová mzda), s vynechaním nevyriešenej dochádzky
-- [ ] Dochádzka: tlač výkazu, nadčasy a nočná práca, dôvody neprítomnosti, čip alebo QR namiesto PIN-u
+- [x] Dochádzka: tlač mesačného výkazu (A4 na zamestnanca, podpisy), jeden zamestnanec alebo všetci
+- [ ] Dochádzka: nadčasy a nočná práca, dôvody neprítomnosti, čip alebo QR namiesto PIN-u
 - [x] Zaúčtovanie miezd do podvojného účtovníctva: interný doklad za uzavretý mesiac (521, 527, 524 / 331, 336, 342, 379), kontrola, či doklad zodpovedá mzdám po otvorení mesiaca
 - [x] Príkazy na úhradu miezd: hromadný príkaz SEPA s výplatami, poistným Sociálnej poisťovni (VS, ŠS MM99RRRR, KS 3118), zdravotným poisťovniam a preddavkami dane (500259-OÚD, VS 1100MMRRRR)
 - [x] Zápis miezd do peňažného denníka: úhrady z banky a výplaty z pokladne sa spoznajú podľa uzavretých miezd a rozpíšu na mzdy (e3) a poistné zamestnávateľa (e4)

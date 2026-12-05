@@ -92,3 +92,19 @@ export function monthSheet(row, year, month) {
     day: byDate[date] ?? null,
   }))
 }
+
+/** Poznámka k dňu vo vytlačenom výkaze: upozornenia, otvorená zmena, ručné zápisy a poznámky udalostí. */
+export function dayNote(day) {
+  if (!day) return ''
+  const out = [...(day.problems ?? [])]
+  if (day.open) out.push('zmena trvá')
+  const events = day.events ?? []
+  if (events.some((e) => e.manual)) out.push('zapísané ručne')
+  for (const e of events) if (e.note && !out.includes(e.note)) out.push(e.note)
+  return out.join('; ')
+}
+
+/** Zamestnanci na tlač výkazu: jeden podľa id, inak všetci s dochádzkou v mesiaci. */
+export function printRows(rows = [], id = 0) {
+  return rows.filter((r) => (id ? r.employee.id === Number(id) : (r.days ?? []).length > 0))
+}
