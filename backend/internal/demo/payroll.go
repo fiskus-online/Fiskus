@@ -83,6 +83,10 @@ func seedAttendance(ctx context.Context, a *app.App, c store.Company, ids []int6
 			return err
 		}
 	}
+	// brigádnik chodí popoludní — má vlastnú pracovnú dobu
+	if _, err := a.SetAttendanceWorkTime(ctx, c.ID, ids[2], app.WorkTime{From: "13:00", To: "18:00"}); err != nil {
+		return err
+	}
 	today := a.Today()
 	now := time.Now()
 	punch := func(d invoice.Date, emp int64, hhmm string, k attendance.Kind) error {

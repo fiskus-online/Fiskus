@@ -290,6 +290,7 @@ export const api = {
   deleteAttendanceEvent: (cid, year, month, id) => request('DELETE', `/api/companies/${cid}/attendance/${year}/${month}/events/${id}`),
   saveAttendanceSettings: (cid, body) => request('PUT', `/api/companies/${cid}/attendance-settings`, body),
   setAttendancePIN: (cid, emp, pin) => request('PUT', `/api/companies/${cid}/attendance-pins/${emp}`, { pin }),
+  setAttendanceWorkTime: (cid, emp, body) => request('PUT', `/api/companies/${cid}/attendance-worktime/${emp}`, body),
   terminal: (token) => request('GET', `/api/public/attendance/${encodeURIComponent(token)}`),
   terminalPunch: (token, body) => request('POST', `/api/public/attendance/${encodeURIComponent(token)}/punch`, body),
   leaves: (cid, year) => request('GET', `/api/companies/${cid}/payroll-leave/${year}`),

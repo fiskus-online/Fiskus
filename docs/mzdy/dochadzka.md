@@ -107,9 +107,23 @@ alebo `7:30`.
 - Pracovná doba cez polnoc sa zadá s neskorším začiatkom, napr.
   22:00 – 6:00.
 
-Pracovná doba platí pre celú firmu a pre každý deň rovnako; na
-odpracovaný čas ani na fond pracovného času nemá vplyv. Prázdne polia ju
-zrušia. Zmena nastavenia prepočíta aj staršie mesiace, pretože výkaz sa
+Pracovná doba platí pre každý deň rovnako; na odpracovaný čas ani na
+fond pracovného času nemá vplyv. Prázdne polia ju zrušia.
+
+### Pracovná doba zamestnanca
+
+Kto pracuje inak ako firma — popoludňajšia zmena, kratší úväzok, nočný
+strážnik — môže mať **vlastnú pracovnú dobu**. V tom istom nastavení
+vyplňte pri jeho mene od, do (a prípadne čas prestávky) a uložte.
+
+- Zamestnanec s vlastnou dobou sa riadi ňou, ostatní pracovnou dobou
+  firmy (pri mene je napísaná).
+- Ak vyplníte iba čas prestávky, doba ostáva firemná a mení sa len
+  prestávka; ak iba dobu, prestávka ostáva firemná.
+- Krížik vlastnú dobu zruší.
+
+Na výkaze zamestnanca aj na vytlačenom výkaze je uvedená pracovná doba,
+podľa ktorej sa čas mimo doby počítal. Zmena nastavenia prepočíta aj staršie mesiace, pretože výkaz sa
 vždy počíta zo zapísaných udalostí.
 
 ## Tlač výkazu

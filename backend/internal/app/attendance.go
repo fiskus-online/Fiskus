@@ -45,6 +45,60 @@ type attendanceConfig struct {
 	WorkTo    string            `json:"workTo,omitempty"`   // pracovná doba do
 	BreakAt   string            `json:"breakAt,omitempty"`  // čas prestávky
 	Pins      map[string]string `json:"pins"`               // zamestnanec → odtlačok PIN-u
+	// Work je vlastná pracovná doba zamestnanca (zamestnanec → doba); kto ju
+	// nemá, riadi sa pracovnou dobou firmy.
+	Work map[string]WorkTime `json:"work,omitempty"`
+}
+
+// WorkTime je pracovná doba od – do a čas prestávky (hh:mm).
+type WorkTime struct {
+	From    string `json:"workFrom"`
+	To      string `json:"workTo"`
+	BreakAt string `json:"breakAt"`
+}
+
+// check skontroluje pracovnú dobu; prázdna je v poriadku.
+func (w WorkTime) check() []invoice.FieldError {
+	var f []invoice.FieldError
+	bad := func(s string) bool {
+		_, ok := attendance.MinuteOfDay(s)
+		return s != "" && !ok
+	}
+	switch {
+	case bad(w.From):
+		f = append(f, invoice.FieldError{Field: "workFrom", Message: "Zadajte čas ako hh:mm"})
+	case bad(w.To):
+		f = append(f, invoice.FieldError{Field: "workTo", Message: "Zadajte čas ako hh:mm"})
+	case w.From == "" && w.To != "":
+		f = append(f, invoice.FieldError{Field: "workFrom", Message: "Zadajte aj začiatok pracovnej doby"})
+	case w.From != "" && w.To == "":
+		f = append(f, invoice.FieldError{Field: "workTo", Message: "Zadajte aj koniec pracovnej doby"})
+	case w.From != "" && w.From == w.To:
+		f = append(f, invoice.FieldError{Field: "workTo", Message: "Koniec pracovnej doby je rovnaký ako začiatok"})
+	}
+	if bad(w.BreakAt) {
+		f = append(f, invoice.FieldError{Field: "breakAt", Message: "Zadajte čas ako hh:mm"})
+	}
+	return f
+}
+
+func (w WorkTime) empty() bool { return w.From == "" && w.To == "" && w.BreakAt == "" }
+
+// workOf vráti pracovnú dobu zamestnanca: vlastnú, inak firemnú. Vlastný čas
+// prestávky bez vlastnej doby sa použije s firemnou dobou a naopak.
+func (c attendanceConfig) workOf(emp int64) WorkTime {
+	w := WorkTime{From: c.WorkFrom, To: c.WorkTo, BreakAt: c.BreakAt}
+	own, ok := c.Work[strconv.FormatInt(emp, 10)]
+	if !ok {
+		return w
+	}
+	if own.From != "" {
+		w.From, w.To = own.From, own.To
+	}
+	if own.BreakAt != "" {
+		w.BreakAt = own.BreakAt
+	}
+	return w
 }
 
 func attendanceKey(cid int64, ym string) string {
@@ -65,13 +119,15 @@ var terminalActor = auth.Actor{Name: "Dochádzkový terminál", Channel: auth.Ch
 
 // AttendanceSettings je nastavenie dochádzky pre správcu.
 type AttendanceSettings struct {
-	Terminal  bool           `json:"terminal"`  // terminál zapnutý
-	Path      string         `json:"path"`      // /terminal/<token>
-	AutoBreak bool           `json:"autoBreak"` // automatická prestávka 30 min pri zmene nad 6 h
-	WorkFrom  string         `json:"workFrom"`  // pracovná doba od – do (hh:mm); prázdne = nenastavená
-	WorkTo    string         `json:"workTo"`
-	BreakAt   string         `json:"breakAt"` // čas prestávky; prázdne = polovica zmeny
-	HasPIN    map[int64]bool `json:"hasPin"`
+	Terminal  bool   `json:"terminal"`  // terminál zapnutý
+	Path      string `json:"path"`      // /terminal/<token>
+	AutoBreak bool   `json:"autoBreak"` // automatická prestávka 30 min pri zmene nad 6 h
+	WorkFrom  string `json:"workFrom"`  // pracovná doba od – do (hh:mm); prázdne = nenastavená
+	WorkTo    string `json:"workTo"`
+	BreakAt   string `json:"breakAt"` // čas prestávky; prázdne = polovica zmeny
+	// Work je vlastná pracovná doba zamestnancov, ktorí sa neriadia firemnou.
+	Work   map[int64]WorkTime `json:"work"`
+	HasPIN map[int64]bool     `json:"hasPin"`
 }
 
 // AttendanceRow je dochádzka zamestnanca za mesiac.
@@ -113,7 +169,12 @@ func (a *App) attendanceCfg(ctx context.Context, cid int64) (attendanceConfig, e
 
 func (c attendanceConfig) view() AttendanceSettings {
 	s := AttendanceSettings{Terminal: c.Token != "", AutoBreak: c.AutoBreak, WorkFrom: c.WorkFrom, WorkTo: c.WorkTo, BreakAt: c.BreakAt,
-		HasPIN: map[int64]bool{}}
+		HasPIN: map[int64]bool{}, Work: map[int64]WorkTime{}}
+	for k, w := range c.Work {
+		if id, err := strconv.ParseInt(k, 10, 64); err == nil {
+			s.Work[id] = w
+		}
+	}
 	if c.Token != "" {
 		s.Path = "/terminal/" + c.Token
 	}
@@ -201,7 +262,7 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 		return v, err
 	}
 	days := calendar.NewDays(a.legalParams().Holidays)
-	o := attendance.Options{AutoBreak: cfg.AutoBreak, Now: a.attendanceNow(), WorkFrom: cfg.WorkFrom, WorkTo: cfg.WorkTo, BreakAt: cfg.BreakAt, Holiday: func(d string) bool {
+	o := attendance.Options{AutoBreak: cfg.AutoBreak, Now: a.attendanceNow(), Holiday: func(d string) bool {
 		day, err := invoice.ParseDate(d)
 		return err == nil && days.Holiday(day) != ""
 	}}
@@ -209,6 +270,8 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 		if !e.ActiveIn(ym) {
 			continue
 		}
+		w := cfg.workOf(e.ID)
+		o.WorkFrom, o.WorkTo, o.BreakAt = w.From, w.To, w.BreakAt
 		r := attendanceResult(e.ID, prev, cur, ym, o)
 		row := AttendanceRow{Employee: e, Days: r.Days, State: r.State, Since: r.Since}
 		for _, d := range r.Days {
@@ -375,27 +438,7 @@ func (in AttendanceSettingsInput) workTime(c *attendanceConfig) error {
 	set(&from, in.WorkFrom)
 	set(&to, in.WorkTo)
 	set(&brk, in.BreakAt)
-	var f []invoice.FieldError
-	bad := func(s string) bool {
-		_, ok := attendance.MinuteOfDay(s)
-		return s != "" && !ok
-	}
-	switch {
-	case bad(from):
-		f = append(f, invoice.FieldError{Field: "workFrom", Message: "Zadajte čas ako hh:mm"})
-	case bad(to):
-		f = append(f, invoice.FieldError{Field: "workTo", Message: "Zadajte čas ako hh:mm"})
-	case from == "" && to != "":
-		f = append(f, invoice.FieldError{Field: "workFrom", Message: "Zadajte aj začiatok pracovnej doby"})
-	case from != "" && to == "":
-		f = append(f, invoice.FieldError{Field: "workTo", Message: "Zadajte aj koniec pracovnej doby"})
-	case from != "" && from == to:
-		f = append(f, invoice.FieldError{Field: "workTo", Message: "Koniec pracovnej doby je rovnaký ako začiatok"})
-	}
-	if bad(brk) {
-		f = append(f, invoice.FieldError{Field: "breakAt", Message: "Zadajte čas ako hh:mm"})
-	}
-	if len(f) > 0 {
+	if f := (WorkTime{From: from, To: to, BreakAt: brk}).check(); len(f) > 0 {
 		return &invoice.ValidationError{Fields: f}
 	}
 	c.WorkFrom, c.WorkTo, c.BreakAt = from, to, brk
@@ -490,6 +533,48 @@ func (a *App) SetAttendancePIN(ctx context.Context, cid, emp int64, pin string) 
 		return AttendanceSettings{}, err
 	}
 	a.record(ctx, cid, audit.CatPayroll, "update", "attendance_pin", emp, summary+b.List[i].Name(), nil, nil)
+	return c.view(), nil
+}
+
+// SetAttendanceWorkTime nastaví vlastnú pracovnú dobu zamestnanca; prázdna
+// ju zruší a zamestnanec sa riadi pracovnou dobou firmy.
+func (a *App) SetAttendanceWorkTime(ctx context.Context, cid, emp int64, w WorkTime) (AttendanceSettings, error) {
+	if err := a.requireBusiness(ctx, cid, auth.PermLedgerWrite); err != nil {
+		return AttendanceSettings{}, err
+	}
+	b, err := a.employeeBook(ctx, cid)
+	if err != nil {
+		return AttendanceSettings{}, err
+	}
+	i := indexEmployee(b.List, emp)
+	if i < 0 {
+		return AttendanceSettings{}, vErr("employee", "Zamestnanec neexistuje")
+	}
+	w = WorkTime{From: strings.TrimSpace(w.From), To: strings.TrimSpace(w.To), BreakAt: strings.TrimSpace(w.BreakAt)}
+	if f := w.check(); len(f) > 0 {
+		return AttendanceSettings{}, &invoice.ValidationError{Fields: f}
+	}
+	attendanceMu.Lock()
+	defer attendanceMu.Unlock()
+	c, err := a.attendanceCfg(ctx, cid)
+	if err != nil {
+		return AttendanceSettings{}, err
+	}
+	key := strconv.FormatInt(emp, 10)
+	summary := "Pracovná doba zamestnanca nastavená: "
+	if w.empty() {
+		delete(c.Work, key)
+		summary = "Pracovná doba zamestnanca zrušená: "
+	} else {
+		if c.Work == nil {
+			c.Work = map[string]WorkTime{}
+		}
+		c.Work[key] = w
+	}
+	if err := a.saveAttendanceCfg(ctx, cid, &c); err != nil {
+		return AttendanceSettings{}, err
+	}
+	a.record(ctx, cid, audit.CatPayroll, "update", "attendance_worktime", emp, summary+b.List[i].Name(), nil, w)
 	return c.view(), nil
 }
 

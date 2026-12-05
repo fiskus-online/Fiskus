@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balance, clock, dayNote, extrasText, printRows, rowExtras, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
+import { balance, clock, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
 
 describe('dochádzka', () => {
   it.each([
@@ -117,4 +117,18 @@ describe('dochádzka', () => {
     [{ workFrom: '', workTo: ' ', breakAt: null }, { workFrom: '', workTo: '', breakAt: '' }],
     [{ workFrom: 'ráno', workTo: '15:30', breakAt: '' }, { workFrom: 'ráno', workTo: '15:30', breakAt: '' }],
   ])('formulár pracovnej doby %#', (f, out) => expect(workTimeInput(f)).toEqual(out))
+
+  it.each([
+    ['firemná', { workFrom: '07:00', workTo: '15:30', breakAt: '11:30', work: {} }, { workFrom: '07:00', workTo: '15:30', breakAt: '11:30', own: false }],
+    ['vlastná doba, firemná prestávka', { workFrom: '07:00', workTo: '15:30', breakAt: '11:30', work: { 5: { workFrom: '13:00', workTo: '20:00', breakAt: '' } } },
+      { workFrom: '13:00', workTo: '20:00', breakAt: '11:30', own: true }],
+    ['iba vlastná prestávka', { workFrom: '07:00', workTo: '15:30', breakAt: '', work: { 5: { workFrom: '', workTo: '', breakAt: '10:00' } } },
+      { workFrom: '07:00', workTo: '15:30', breakAt: '10:00', own: true }],
+    ['nič nastavené', undefined, { workFrom: '', workTo: '', breakAt: '', own: false }],
+  ])('pracovná doba zamestnanca: %s', (_, s, out) => expect(workTimeOf(s, 5)).toEqual(out))
+
+  it('formulár vlastnej doby je prázdny, kým ju zamestnanec nemá', () => {
+    expect(ownWorkForm({ workFrom: '07:00', work: {} }, 5)).toEqual({ workFrom: '', workTo: '', breakAt: '' })
+    expect(ownWorkForm({ work: { 5: { workFrom: '13:00', workTo: '20:00', breakAt: '17:00' } } }, 5)).toEqual({ workFrom: '13:00', workTo: '20:00', breakAt: '17:00' })
+  })
 })

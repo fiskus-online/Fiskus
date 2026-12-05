@@ -344,3 +344,82 @@ func TestAttendanceWorkTime(t *testing.T) {
 		t.Errorf("po zrušení mimo doby %d", v.Rows[0].OutsideMinutes)
 	}
 }
+
+func TestAttendanceEmployeeWorkTime(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	day, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Dana", LastName: "Denná", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	eve, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Peter", LastName: "Popoludňajší", Contract: payroll.DoBPS, Insurer: "25",
+		Start: "2026-01-01", Hourly: true, Wage: m.MustParse("7"), Hours: m.MustParse("20")})
+	p := func(s string) *string { return &s }
+	if _, err := a.SaveAttendanceSettings(ctx, cid, AttendanceSettingsInput{AutoBreak: true, WorkFrom: p("07:00"), WorkTo: p("15:30"), BreakAt: p("11:30")}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []attendance.Event{
+		{EmployeeID: day.ID, At: "2026-12-01T07:00", Kind: attendance.In}, {EmployeeID: day.ID, At: "2026-12-01T16:00", Kind: attendance.Out},
+		{EmployeeID: eve.ID, At: "2026-12-01T13:00", Kind: attendance.In}, {EmployeeID: eve.ID, At: "2026-12-01T20:30", Kind: attendance.Out},
+	} {
+		if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	outside := func() map[int64]int {
+		t.Helper()
+		v, err := a.Attendance(ctx, cid, 2026, 12)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[int64]int{}
+		for _, r := range v.Rows {
+			out[r.Employee.ID] = r.OutsideMinutes
+		}
+		return out
+	}
+	// firemná doba 7:00 – 15:30: popoludňajší má mimo doby 15:30 – 20:30
+	// (automatická prestávka je od polovice zmeny 16:45 – 17:15, teda mimo doby)
+	if o := outside(); o[day.ID] != 30 || o[eve.ID] != 270 {
+		t.Errorf("firemná doba: %v", o)
+	}
+	steps := []struct {
+		name  string
+		w     WorkTime
+		field string
+		day   int
+		eve   int
+	}{
+		{name: "neúplná doba", w: WorkTime{From: "13:00"}, field: "workTo"},
+		{name: "zlý čas prestávky", w: WorkTime{From: "13:00", To: "20:00", BreakAt: "5"}, field: "breakAt"},
+		// 13:00 – 20:00, prestávka 17:00: mimo doby iba 20:00 – 20:30
+		{name: "vlastná doba", w: WorkTime{From: " 13:00 ", To: "20:00", BreakAt: "17:00"}, day: 30, eve: 30},
+		// iba vlastný čas prestávky, doba firemná: prestávka 19:00 – 19:30 je mimo doby
+		{name: "iba prestávka", w: WorkTime{BreakAt: "19:00"}, day: 30, eve: 270},
+		{name: "zrušenie", w: WorkTime{}, day: 30, eve: 270},
+	}
+	for _, st := range steps {
+		s, err := a.SetAttendanceWorkTime(ctx, cid, eve.ID, st.w)
+		if st.field != "" {
+			var ve *invoice.ValidationError
+			if !errors.As(err, &ve) || ve.Fields[0].Field != st.field {
+				t.Errorf("%s: %v", st.name, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%s: %v", st.name, err)
+		}
+		if _, has := s.Work[eve.ID]; has == st.w.empty() {
+			t.Errorf("%s: nastavenie %+v", st.name, s.Work)
+		}
+		if o := outside(); o[day.ID] != st.day || o[eve.ID] != st.eve {
+			t.Errorf("%s: mimo doby %v", st.name, o)
+		}
+	}
+	if s, _ := a.SetAttendanceWorkTime(ctx, cid, eve.ID, WorkTime{From: "13:00", To: "20:00"}); s.Work[eve.ID].From != "13:00" {
+		t.Errorf("vlastná doba bez prestávky: %+v", s.Work)
+	}
+	if _, err := a.SetAttendanceWorkTime(ctx, cid, 999, WorkTime{}); err == nil {
+		t.Error("neexistujúci zamestnanec prešiel")
+	}
+}
