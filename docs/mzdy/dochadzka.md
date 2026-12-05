@@ -65,6 +65,20 @@ Fiškus upozorní na:
 - **Odchod bez príchodu**, **prestávku bez príchodu**,
 - **zmenu dlhšiu ako 16 hodín**.
 
+## Tlač výkazu
+
+Mesačný výkaz dochádzky vytlačíte alebo uložíte do PDF:
+
+- **Tlač výkazov** v hlavičke Dochádzky pripraví výkaz každého zamestnanca,
+  ktorý má v mesiaci dochádzku — každý na samostatnom hárku A4,
+- **Tlač** vo výkaze zamestnanca vytlačí iba jeho.
+
+Na hárku je firma, zamestnanec a mesiac, pri každom dni príchod, odchod,
+prestávky a odpracovaný čas, v poznámke upozornenia, ručné zápisy
+a poznámky k udalostiam. Dole je odpracovaný čas spolu, fond pracovného
+času, rozdiel a miesto na podpis zamestnanca a zamestnávateľa. V okne
+tlače zvoľte „Uložiť ako PDF“, ak chcete výkaz archivovať alebo poslať.
+
 ## Hodiny do miezd
 
 Zamestnancom s hodinovou mzdou sa odpracované hodiny dajú prevziať

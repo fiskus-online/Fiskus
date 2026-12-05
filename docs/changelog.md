@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Tlač výkazu dochádzky.** Mesačný výkaz zamestnanca na hárku A4
+  s príchodmi, odchodmi, prestávkami, súčtom oproti fondu a podpismi —
+  pre jedného zamestnanca alebo pre všetkých naraz.
 - **Hodiny z dochádzky do miezd.** Tlačidlo Hodiny z dochádzky vo mzdách
   prevezme odpracované hodiny zamestnancom s hodinovou mzdou; zamestnanca
   s nevyriešenou dochádzkou vynechá a vypíše.

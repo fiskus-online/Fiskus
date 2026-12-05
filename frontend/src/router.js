@@ -76,6 +76,7 @@ import Attendance from './views/Attendance.vue'
 import AttendanceTerminal from './views/AttendanceTerminal.vue'
 import PayrollSettlementPrint from './views/PayrollSettlementPrint.vue'
 import PayrollCertificatePrint from './views/PayrollCertificatePrint.vue'
+import AttendancePrint from './views/AttendancePrint.vue'
 import LedgerNotesPrint from './views/LedgerNotesPrint.vue'
 
 // Moduly z etapového plánu — zatiaľ prázdne stránky s popisom.
@@ -247,6 +248,7 @@ export const router = createRouter({
     { path: '/mzdy', component: Payroll, meta: { title: 'Mzdy', perm: 'ledger.read' } },
     { path: '/mzdy/tlac', component: PayrollPrint, meta: { title: 'Výplatné pásky', bare: true, perm: 'ledger.read' } },
     { path: '/dochadzka', component: Attendance, meta: { title: 'Dochádzka', perm: 'ledger.read' } },
+    { path: '/dochadzka/vykaz', component: AttendancePrint, meta: { title: 'Výkaz dochádzky', bare: true, perm: 'ledger.read' } },
     { path: '/terminal/:token', component: AttendanceTerminal, props: true, meta: { title: 'Dochádzka', public: true } },
     { path: '/dovolenky', component: PayrollLeave, meta: { title: 'Dovolenky', perm: 'ledger.read' } },
     { path: '/rocne-zuctovanie', component: PayrollSettlement, meta: { title: 'Ročné zúčtovanie', perm: 'ledger.read' } },

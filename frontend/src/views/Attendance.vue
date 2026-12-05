@@ -17,7 +17,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
 import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
-import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, monthSheet, newEvent, shortDate, stateInfo, timeOf, weekday } from '../lib/attendance.js'
+import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, monthSheet, newEvent, printRows, shortDate, stateInfo, timeOf, weekday } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,6 +47,10 @@ function go(d) {
   router.replace({ query: { rok: p.year, mesiac: p.month } })
 }
 const rows = computed(() => filterAttendance(view.value?.rows, search.value))
+const hasDays = computed(() => printRows(view.value?.rows).length > 0)
+function printSheets(id) {
+  router.push({ path: '/dochadzka/vykaz', query: { rok: year.value, mesiac: month.value, ...(id ? { id } : {}) } })
+}
 const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, hasPin: {} })
 
 // ---- výkaz zamestnanca ----
@@ -148,6 +152,7 @@ async function copyURL() {
         <InputText v-model="search" placeholder="Hľadať zamestnanca" size="small" aria-label="Hľadať" />
       </IconField>
       <ExportButton :name="`Dochádzka ${periodLabel(year, month)}`" :columns="attendanceColumns" :rows="rows" />
+      <Button label="Tlač výkazov" icon="pi pi-print" severity="secondary" size="small" outlined :disabled="!hasDays" @click="printSheets()" />
       <Button v-if="canWrite" label="Terminál a PIN-y" icon="pi pi-tablet" severity="secondary" size="small" outlined @click="setup = true" />
     </header>
 
@@ -199,6 +204,7 @@ async function copyURL() {
           <span v-if="current.fundMinutes">Fond <strong>{{ clock(current.fundMinutes) }}</strong></span>
           <span v-if="current.fundMinutes" :class="{ minus: balance(current) < 0 }">Rozdiel <strong>{{ clock(balance(current)) }}</strong></span>
           <div class="spacer" />
+          <Button label="Tlač" icon="pi pi-print" severity="secondary" size="small" outlined @click="printSheets(current.employee.id)" />
           <ExportButton :name="`Dochádzka ${employeeName(current.employee)} ${periodLabel(year, month)}`" :columns="attendanceDayColumns" :rows="sheet" />
         </div>
 

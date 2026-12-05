@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
+import { balance, clock, dayNote, printRows, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
 
 describe('dochádzka', () => {
   it.each([
@@ -68,5 +68,22 @@ describe('dochádzka', () => {
       { employee: { firstName: 'Peter', lastName: 'Nový', position: 'technik' } },
     ]
     expect(filterAttendance(rows, q)).toHaveLength(n)
+  })
+
+  it.each([
+    [null, ''],
+    [{ events: [{ kind: 'in' }] }, ''],
+    [{ problems: ['Chýba odchod'], open: true, events: [] }, 'Chýba odchod; zmena trvá'],
+    [{ events: [{ manual: true, note: 'lekár' }, { note: 'lekár' }, { note: 'porada' }] }, 'zapísané ručne; lekár; porada'],
+  ])('poznámka k dňu %#', (day, out) => expect(dayNote(day)).toBe(out))
+
+  it('na tlač idú zamestnanci s dochádzkou alebo vybraný', () => {
+    const rows = [
+      { employee: { id: 1 }, days: [{ date: '2026-02-03' }] },
+      { employee: { id: 2 }, days: [] },
+    ]
+    expect(printRows(rows).map((r) => r.employee.id)).toEqual([1])
+    expect(printRows(rows, '2').map((r) => r.employee.id)).toEqual([2])
+    expect(printRows(undefined)).toEqual([])
   })
 })
