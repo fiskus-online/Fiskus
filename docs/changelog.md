@@ -13,6 +13,8 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Návod.** Nové stránky Predaj → Adresár a Predaj → E-maily (nastavenie
+  SMTP, texty správ so zástupnými znakmi, história odoslaných správ).
 - **Tlač výkazu dochádzky.** Mesačný výkaz zamestnanca na hárku A4
   s príchodmi, odchodmi, prestávkami, súčtom oproti fondu a podpismi —
   pre jedného zamestnanca alebo pre všetkých naraz.

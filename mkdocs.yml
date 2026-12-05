@@ -54,6 +54,8 @@ nav:
       - predaj/dodacie-listy.md
       - predaj/upomienky.md
       - predaj/cennik.md
+      - predaj/adresar.md
+      - predaj/emaily.md
   - Nákup:
       - nakup/index.md
       - nakup/objednavky.md

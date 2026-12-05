@@ -56,6 +56,10 @@ a porovná s novším z oboch: so záznamom podania alebo s načítaným súboro
 *Súhrnný výkaz — dodania do iných štátov EÚ*
 
 
+Priznanie k dani z príjmov fyzickej osoby (typ B) je opísané v časti
+[Jednoduché účtovníctvo](../uctovnictvo/jednoduche.md); mzdové výkazy
+a ročné zúčtovanie v časti [Mzdy](../mzdy/index.md).
+
 :::warning[Podanie je na vás]
 Fiškus pripraví XML, ktoré nahráte na portál finančnej správy. Priamo
 nepodáva — podanie vyžaduje vaše prihlásenie na portáli.
