@@ -17,7 +17,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
 import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
-import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday } from '../lib/attendance.js'
+import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,7 +51,7 @@ const hasDays = computed(() => printRows(view.value?.rows).length > 0)
 function printSheets(id) {
   router.push({ path: '/dochadzka/vykaz', query: { rok: year.value, mesiac: month.value, ...(id ? { id } : {}) } })
 }
-const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, hasPin: {} })
+const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, workFrom: '', workTo: '', breakAt: '', hasPin: {} })
 
 // ---- výkaz zamestnanca ----
 const currentId = ref(null)
@@ -97,7 +97,31 @@ const pins = ref({})
 const pinErrors = ref({})
 // na desktope tablet otvára adresu počítača v sieti (Mobil v sieti), nie localhost
 const lan = ref(null)
+// pracovná doba: od – do a čas prestávky
+const work = ref({ workFrom: '', workTo: '', breakAt: '' })
+const workErrors = ref({})
+const workBusy = ref(false)
+async function saveWork() {
+  workBusy.value = true
+  try {
+    const s = await api.saveAttendanceSettings(session.companyId, { terminal: settings.value.terminal, autoBreak: settings.value.autoBreak, ...workTimeInput(work.value) })
+    view.value = { ...view.value, settings: s }
+    work.value = { workFrom: s.workFrom, workTo: s.workTo, breakAt: s.breakAt }
+    workErrors.value = {}
+    toast.add({ severity: 'success', summary: s.workFrom ? `Pracovná doba ${workTimeLabel(s)}` : 'Pracovná doba zrušená', life: 2500 })
+    load()
+  } catch (e) {
+    workErrors.value = e instanceof ApiError ? e.fieldMap() : {}
+    if (!Object.keys(workErrors.value).length) toast.add({ severity: 'error', summary: 'Neuložené', detail: e.message, life: 6000 })
+  } finally {
+    workBusy.value = false
+  }
+}
 watch(setup, async (on) => {
+  if (on) {
+    work.value = { workFrom: settings.value.workFrom, workTo: settings.value.workTo, breakAt: settings.value.breakAt }
+    workErrors.value = {}
+  }
   if (!on || session.caps.mode !== 'desktop') return
   try {
     lan.value = await api.mobile()
@@ -153,11 +177,11 @@ async function copyURL() {
       </IconField>
       <ExportButton :name="`Dochádzka ${periodLabel(year, month)}`" :columns="attendanceColumns" :rows="rows" />
       <Button label="Tlač výkazov" icon="pi pi-print" severity="secondary" size="small" outlined :disabled="!hasDays" @click="printSheets()" />
-      <Button v-if="canWrite" label="Terminál a PIN-y" icon="pi pi-tablet" severity="secondary" size="small" outlined @click="setup = true" />
+      <Button v-if="canWrite" label="Nastavenie" icon="pi pi-cog" severity="secondary" size="small" outlined @click="setup = true" />
     </header>
 
     <p v-if="view && !settings.terminal" class="info">
-      Zamestnanci si príchod, prestávku a odchod zapisujú na tablete pri vchode menom a PIN-om. Terminál zapnete tlačidlom „Terminál a PIN-y“;
+      Zamestnanci si príchod, prestávku a odchod zapisujú na tablete pri vchode menom a PIN-om. Terminál zapnete tlačidlom „Nastavenie“;
       udalosti viete zapísať a opraviť aj ručne vo výkaze zamestnanca.
     </p>
 
@@ -173,7 +197,7 @@ async function copyURL() {
             <th class="num">Odpracované</th>
             <th class="num hide-m">Fond</th>
             <th class="num hide-m">Rozdiel</th>
-            <th class="hide-m">Noc, víkend, sviatok</th>
+            <th class="hide-m">Z toho</th>
           </tr>
         </thead>
         <tbody>
@@ -259,12 +283,12 @@ async function copyURL() {
             </tr>
           </tbody>
         </table>
-        <p class="hint">Zmena patrí dňu, v ktorom sa začala; práca v noci (22:00 – 6:00), v sobotu, v nedeľu a vo sviatok sa ráta podľa skutočného času. <template v-if="settings.autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</template></p>
+        <p class="hint">Zmena patrí dňu, v ktorom sa začala; práca v noci (22:00 – 6:00), v sobotu, v nedeľu a vo sviatok sa ráta podľa skutočného času. <template v-if="workTimeLabel(settings)">Pracovná doba {{ workTimeLabel(settings) }}. </template><template v-if="settings.autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</template></p>
       </div>
     </Dialog>
 
     <!-- terminál a PIN-y -->
-    <Dialog v-model:visible="setup" header="Terminál a PIN-y" modal :style="{ width: '38rem' }" :breakpoints="{ '760px': '98vw' }">
+    <Dialog v-model:visible="setup" header="Nastavenie dochádzky" modal :style="{ width: '38rem' }" :breakpoints="{ '760px': '98vw' }">
       <div class="setup">
         <label class="switch"><ToggleSwitch :model-value="settings.terminal" @update:model-value="(v) => saveSettings({ terminal: v })" /> Terminál pre tablet</label>
         <template v-if="settings.terminal">
@@ -282,6 +306,18 @@ async function copyURL() {
         </template>
         <label class="switch"><ToggleSwitch :model-value="settings.autoBreak" @update:model-value="(v) => saveSettings({ autoBreak: v })" /> Pri zmene nad 6 hodín odpočítať 30 minút prestávky, ak nie je zapísaná</label>
 
+        <h3>Pracovná doba</h3>
+        <p class="hint">
+          Práca mimo pracovnej doby sa vo výkaze počíta zvlášť — podklad na nadčasy. Automaticky odpočítaná prestávka sa ráta od času prestávky.
+          Prázdne polia pracovnú dobu zrušia.
+        </p>
+        <form class="work" @submit.prevent="saveWork">
+          <FormField label="Od" :error="workErrors.workFrom"><InputText v-model="work.workFrom" size="small" inputmode="numeric" placeholder="07:00" fluid /></FormField>
+          <FormField label="Do" :error="workErrors.workTo"><InputText v-model="work.workTo" size="small" inputmode="numeric" placeholder="15:30" fluid /></FormField>
+          <FormField label="Prestávka o" :error="workErrors.breakAt"><InputText v-model="work.breakAt" size="small" inputmode="numeric" placeholder="11:30" fluid /></FormField>
+          <Button type="submit" label="Uložiť" icon="pi pi-check" size="small" severity="secondary" outlined :loading="workBusy" />
+        </form>
+
         <h3>PIN zamestnancov</h3>
         <p class="hint">PIN má 4 až 8 číslic. Fiškus ho neukladá čitateľne — zabudnutý PIN nastavíte nanovo.</p>
         <div v-for="r in view?.rows ?? []" :key="r.employee.id" class="pin-row">
@@ -297,6 +333,25 @@ async function copyURL() {
 </template>
 
 <style scoped>
+.work {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 7rem)) auto;
+  gap: 8px;
+  align-items: start;
+}
+.work > button {
+  margin-top: 1.35rem;
+  justify-self: start;
+}
+@media (max-width: 600px) {
+  .work {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .work > button {
+    margin-top: 0;
+    grid-column: 1 / -1;
+  }
+}
 .page {
   padding: 14px 16px 24px;
   display: flex;

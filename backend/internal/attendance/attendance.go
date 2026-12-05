@@ -97,11 +97,13 @@ type Day struct {
 	// Z odpracovaného času: práca v noci (22:00 – 6:00, § 98 ZP), v sobotu,
 	// v nedeľu a vo sviatok — podklad na mzdové zvýhodnenia (§ 122 až § 123 ZP).
 	// Počíta sa podľa skutočného času, aj keď zmena patrí dňu, v ktorom sa začala;
-	// automaticky odpočítaná prestávka sa ráta od polovice zmeny.
-	Night    int      `json:"night"`
-	Saturday int      `json:"saturday"`
-	Sunday   int      `json:"sunday"`
-	Holiday  int      `json:"holiday"`
+	// automaticky odpočítaná prestávka sa ráta od času prestávky, inak od polovice zmeny.
+	Night    int `json:"night"`
+	Saturday int `json:"saturday"`
+	Sunday   int `json:"sunday"`
+	Holiday  int `json:"holiday"`
+	// Outside je práca mimo nastavenej pracovnej doby (Options.WorkFrom – WorkTo).
+	Outside  int      `json:"outside"`
 	Problems []string `json:"problems"`
 	Events   []Event  `json:"events"`
 }
@@ -116,6 +118,59 @@ type Options struct {
 	Now string
 	// Holiday povie, či je deň (RRRR-MM-DD) sviatok; nil = sviatky sa nepočítajú.
 	Holiday func(date string) bool
+	// WorkFrom a WorkTo (hh:mm) ohraničujú pracovnú dobu; práca mimo nej sa
+	// počíta zvlášť (Day.Outside). Doba cez polnoc má WorkFrom > WorkTo.
+	// Prázdne alebo rovnaké = pracovná doba nie je nastavená.
+	WorkFrom, WorkTo string
+	// BreakAt (hh:mm) je čas prestávky: automaticky odpočítaná prestávka sa
+	// ráta od neho, ak padne do zmeny; inak od polovice zmeny.
+	BreakAt string
+}
+
+// MinuteOfDay prevedie „hh:mm“ na minúty od polnoci.
+func MinuteOfDay(s string) (int, bool) {
+	t, err := time.Parse("15:04", s)
+	if err != nil || len(s) != 5 {
+		return 0, false
+	}
+	return t.Hour()*60 + t.Minute(), true
+}
+
+// window je pracovná doba v minútach od polnoci.
+type window struct {
+	from, to int
+	set      bool
+}
+
+func (o Options) window() window {
+	f, ok1 := MinuteOfDay(o.WorkFrom)
+	t, ok2 := MinuteOfDay(o.WorkTo)
+	return window{from: f, to: t, set: ok1 && ok2 && f != t}
+}
+
+func (w window) outside(t time.Time) bool {
+	if !w.set {
+		return false
+	}
+	m := t.Hour()*60 + t.Minute()
+	if w.from < w.to {
+		return m < w.from || m >= w.to
+	}
+	return m >= w.to && m < w.from
+}
+
+// breakStart vráti čas, od ktorého sa ráta automatická prestávka.
+func (o Options) breakStart(start, end time.Time) time.Time {
+	if m, ok := MinuteOfDay(o.BreakAt); ok {
+		at := time.Date(start.Year(), start.Month(), start.Day(), m/60, m%60, 0, 0, start.Location())
+		if at.Before(start) {
+			at = at.Add(24 * time.Hour)
+		}
+		if at.Before(end) {
+			return at
+		}
+	}
+	return start.Add(end.Sub(start) / 2)
 }
 
 // MaxShift: dlhšia zmena je takmer isto zabudnutý odchod.
@@ -175,13 +230,17 @@ func cutSegs(segs [][2]time.Time, from time.Time, minutes int) [][2]time.Time {
 	return out
 }
 
-// extra spočíta minúty úsekov v noci, v sobotu, v nedeľu a vo sviatok.
-func extra(segs [][2]time.Time, holiday func(string) bool) (night, sat, sun, hol int) {
+// extra spočíta minúty úsekov v noci, v sobotu, v nedeľu, vo sviatok a mimo
+// pracovnej doby.
+func extra(segs [][2]time.Time, holiday func(string) bool, w window) (night, sat, sun, hol, out int) {
 	known := map[string]bool{}
 	for _, sg := range segs {
 		for t := sg[0]; t.Before(sg[1]); t = t.Add(time.Minute) {
 			if h := t.Hour(); h >= nightFrom || h < nightTo {
 				night++
+			}
+			if w.outside(t) {
+				out++
 			}
 			switch t.Weekday() {
 			case time.Saturday:
@@ -250,12 +309,14 @@ func Compute(events []Event, o Options) Result {
 			min = 0
 		}
 		d.Minutes += min
-		// automatická prestávka nemá zapísaný čas: ráta sa od polovice zmeny
+		// automatická prestávka nemá zapísaný čas: ráta sa od nastaveného času
+		// prestávky, inak od polovice zmeny
 		segs := cur.segs
 		if auto > 0 {
-			segs = cutSegs(segs, cur.start.Add(gross/2), auto)
+			segs = cutSegs(segs, o.breakStart(cur.start, end), auto)
 		}
-		night, sat, sun, hol := extra(segs, o.Holiday)
+		night, sat, sun, hol, out := extra(segs, o.Holiday, o.window())
+		d.Outside += minInt(out, min)
 		d.Night += minInt(night, min)
 		d.Saturday += minInt(sat, min)
 		d.Sunday += minInt(sun, min)

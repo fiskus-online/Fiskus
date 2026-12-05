@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { balance, clock, dayNote, extrasText, printRows, rowExtras, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
+import { balance, clock, dayNote, extrasText, printRows, rowExtras, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
 
 describe('dochádzka', () => {
   it.each([
@@ -100,4 +100,21 @@ describe('dochádzka', () => {
     [{ date: '2026-12-01', night: 0 }, ''],
     [null, ''],
   ])('text zvýhodnení %#', (x, out) => expect(extrasText(x)).toBe(out))
+
+  it('mimo pracovnej doby je medzi zvýhodneniami', () => {
+    expect(extrasText({ date: '2026-12-01', outside: 60 })).toBe('mimo doby 1:00')
+    expect(rowExtras({ outsideMinutes: 75 })).toEqual([{ label: 'Mimo pracovnej doby', short: 'mimo doby', minutes: 75 }])
+  })
+
+  it.each([
+    [{ workFrom: '07:00', workTo: '15:30' }, '07:00 – 15:30'],
+    [{ workFrom: '07:00', workTo: '' }, ''],
+    [undefined, ''],
+  ])('text pracovnej doby %#', (s, out) => expect(workTimeLabel(s)).toBe(out))
+
+  it.each([
+    [{ workFrom: '7', workTo: '15.30', breakAt: '1130' }, { workFrom: '07:00', workTo: '15:30', breakAt: '11:30' }],
+    [{ workFrom: '', workTo: ' ', breakAt: null }, { workFrom: '', workTo: '', breakAt: '' }],
+    [{ workFrom: 'ráno', workTo: '15:30', breakAt: '' }, { workFrom: 'ráno', workTo: '15:30', breakAt: '' }],
+  ])('formulár pracovnej doby %#', (f, out) => expect(workTimeInput(f)).toEqual(out))
 })
