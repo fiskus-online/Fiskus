@@ -9,7 +9,7 @@ import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { addressLines } from '../lib/parties.js'
 import { employeeName, periodLabel } from '../lib/payroll.js'
-import { balance, clock, dayNote, extrasText, monthSheet, printRows, rowAbsences, rowExtras, shortDate, weekday, workTimeLabel, workTimeOf } from '../lib/attendance.js'
+import { balance, clock, dayNote, extrasText, monthSheet, plannedShift, printRows, rowAbsences, rowExtras, shortDate, weekday, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -87,7 +87,7 @@ const print = () => window.print()
               <template v-if="d.day && d.day.breaks + d.day.autoBreak">{{ clock(d.day.breaks + d.day.autoBreak) }}<span v-if="d.day.autoBreak"> A</span></template>
             </td>
             <td class="num strong">{{ d.day?.minutes ? clock(d.day.minutes) : '' }}</td>
-            <td class="note">{{ [extrasText(d.day), dayNote(d.day)].filter(Boolean).join('; ') }}</td>
+            <td class="note">{{ [plannedShift(view.settings, r, d.date), extrasText(d.day), dayNote(d.day)].filter(Boolean).join('; ') }}</td>
           </tr>
         </tbody>
         <tfoot>

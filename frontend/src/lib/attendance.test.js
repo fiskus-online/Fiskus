@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { absenceFromForm, absenceText, absenceToForm, balance, clock, durationMinutes, newAbsence, rowAbsences, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
+import { bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceText, absenceToForm, balance, clock, durationMinutes, newAbsence, rowAbsences, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
 
 describe('dochádzka', () => {
   it.each([
@@ -172,5 +172,49 @@ describe('dochádzka', () => {
     ])
     expect(rowAbsences({})).toEqual([])
     expect(dayNote({ absences: [{ kind: 'doctor', minutes: 120, note: 'kontrola' }], events: [] })).toBe('Lekár 2:00; kontrola')
+  })
+
+  describe('zmeny a rozpis', () => {
+    const settings = { shifts: [{ id: 3, name: 'Ranná', workFrom: '06:00', workTo: '14:00', breakAt: '10:00' }, { id: 5, name: 'Nočná', workFrom: '22:00', workTo: '06:00', breakAt: '' }] }
+    const row = { plan: { '2026-02-02': 3, '2026-02-07': 5, '2026-02-09': 99 } }
+
+    it('zmena podľa id a jej názov', () => {
+      expect(shiftOf(settings, 5).name).toBe('Nočná')
+      expect(shiftOf(settings, 99)).toBeNull()
+      expect(shiftOf(undefined, 3)).toBeNull()
+      expect(shiftLabel(shiftOf(settings, 3))).toBe('Ranná 06:00 – 14:00')
+      expect(shiftLabel(null)).toBe('')
+      expect(plannedShift(settings, row, '2026-02-02')).toBe('Ranná')
+      expect(plannedShift(settings, row, '2026-02-03')).toBe('')
+      expect(plannedShift(settings, row, '2026-02-09')).toBe('') // zmazaná zmena
+    })
+
+    it('voľby zmeny začínajú dňom bez rozpisu', () => {
+      expect(shiftOptions(settings).map((o) => [o.value, o.label])).toEqual([[0, '—'], [3, 'Ranná'], [5, 'Nočná']])
+      expect(shiftOptions(null)).toEqual([{ value: 0, label: '—' }])
+    })
+
+    it('rozpis na pracovné dni mesiaca a jeho zrušenie', () => {
+      const sheet = monthSheet({ days: [] }, 2026, 2)
+      const days = bulkPlan(sheet, row, 3)
+      expect(Object.keys(days)).toHaveLength(20) // február 2026 má 20 dní po – pi
+      expect(days['2026-02-02']).toBe(3)
+      expect(days['2026-02-07']).toBeUndefined() // sobota
+      expect(bulkPlan(sheet, row, 0)).toEqual({ '2026-02-02': 0, '2026-02-07': 0, '2026-02-09': 0 })
+      expect(bulkPlan(sheet, {}, 0)).toEqual({})
+    })
+
+    it('formulár zmien', () => {
+      expect(shiftsToForm(settings)[1]).toEqual({ id: 5, name: 'Nočná', workFrom: '22:00', workTo: '06:00', breakAt: '' })
+      expect(shiftsToForm(undefined)).toEqual([])
+      expect(shiftsFromForm([
+        { id: 3, name: ' Ranná ', workFrom: '6', workTo: '14', breakAt: '10' },
+        { id: 0, name: '', workFrom: '', workTo: '', breakAt: '' },
+        { name: 'Nová', workFrom: '8.30', workTo: '', breakAt: '' },
+      ])).toEqual([
+        { id: 3, name: 'Ranná', workFrom: '06:00', workTo: '14:00', breakAt: '10:00' },
+        { id: 0, name: 'Nová', workFrom: '08:30', workTo: '', breakAt: '' },
+      ])
+    })
   })
 })

@@ -18,7 +18,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
 import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
-import { absenceFromForm, absenceOptions, absenceText, absenceToForm, balance, clock, newAbsence, rowAbsences, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
+import { bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceOptions, absenceText, absenceToForm, balance, clock, newAbsence, rowAbsences, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -52,12 +52,36 @@ const hasDays = computed(() => printRows(view.value?.rows).length > 0)
 function printSheets(id) {
   router.push({ path: '/dochadzka/vykaz', query: { rok: year.value, mesiac: month.value, ...(id ? { id } : {}) } })
 }
-const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, workFrom: '', workTo: '', breakAt: '', work: {}, hasPin: {}, hasCard: {} })
+const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, workFrom: '', workTo: '', breakAt: '', work: {}, shifts: [], hasPin: {}, hasCard: {} })
 
 // ---- výkaz zamestnanca ----
 const currentId = ref(null)
 const current = computed(() => view.value?.rows.find((r) => r.employee.id === currentId.value) ?? null)
-const sheet = computed(() => (current.value ? monthSheet(current.value, year.value, month.value) : []))
+const sheet = computed(() =>
+  current.value ? monthSheet(current.value, year.value, month.value).map((d) => ({ ...d, shift: plannedShift(settings.value, current.value, d.date) })) : [],
+)
+// rozpis zmien: zmena na deň alebo naraz na pracovné dni mesiaca
+const planBusy = ref(false)
+const bulkShift = ref(0)
+async function savePlan(days, done) {
+  if (!Object.keys(days).length) return
+  planBusy.value = true
+  try {
+    view.value = await api.saveAttendancePlan(session.companyId, year.value, month.value, currentId.value, days)
+    if (done) toast.add({ severity: 'success', summary: done, life: 2500 })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Rozpis sa neuložil', detail: e.fields?.[0]?.message ?? e.message, life: 6000 })
+  } finally {
+    planBusy.value = false
+  }
+}
+const planDay = (date, id) => savePlan({ [date]: id })
+function planMonth() {
+  const s = shiftOf(settings.value, bulkShift.value)
+  if (s) savePlan(bulkPlan(sheet.value, current.value, s.id), `${s.name} na pracovné dni`)
+}
+const clearPlan = () => savePlan(bulkPlan(sheet.value, current.value, 0), 'Rozpis zrušený')
+const hasPlan = computed(() => Object.keys(current.value?.plan ?? {}).length > 0)
 const form = ref(null)
 const errors = ref({})
 const busy = ref(false)
@@ -157,6 +181,28 @@ async function saveWork() {
     workBusy.value = false
   }
 }
+// zmeny firmy (ranná, poobedná, nočná) na rozpis po dňoch
+const shiftRows = ref([])
+const shiftErrors = ref({})
+const shiftBusy = ref(false)
+const addShift = () => shiftRows.value.push({ id: 0, name: '', workFrom: '', workTo: '', breakAt: '' })
+async function saveShifts() {
+  shiftBusy.value = true
+  try {
+    const s = await api.saveAttendanceShifts(session.companyId, shiftsFromForm(shiftRows.value))
+    view.value = { ...view.value, settings: s }
+    shiftRows.value = shiftsToForm(s)
+    shiftErrors.value = {}
+    toast.add({ severity: 'success', summary: 'Zmeny uložené', life: 2500 })
+    load()
+  } catch (e) {
+    shiftErrors.value = e instanceof ApiError ? e.fieldMap() : {}
+    if (!Object.keys(shiftErrors.value).length) toast.add({ severity: 'error', summary: 'Neuložené', detail: e.message, life: 6000 })
+  } finally {
+    shiftBusy.value = false
+  }
+}
+const shiftError = (i) => ['name', 'workFrom', 'workTo', 'breakAt'].map((f) => shiftErrors.value[`shifts.${i}.${f}`]).find(Boolean) ?? ''
 // vlastná pracovná doba zamestnanca (prázdna = podľa firmy)
 const ownWork = ref({})
 const ownErrors = ref({})
@@ -179,6 +225,8 @@ async function saveOwn(emp, clear = false) {
 watch(setup, async (on) => {
   if (on) {
     resetOwn()
+    shiftRows.value = shiftsToForm(settings.value)
+    shiftErrors.value = {}
     work.value = { workFrom: settings.value.workFrom, workTo: settings.value.workTo, breakAt: settings.value.breakAt }
     workErrors.value = {}
   }
@@ -350,6 +398,13 @@ async function copyURL() {
           </div>
         </form>
 
+        <div v-if="canWrite && settings.shifts.length" class="plan">
+          <span>Rozpis zmien</span>
+          <Select v-model="bulkShift" :options="settings.shifts" option-label="name" option-value="id" placeholder="zmena" size="small" aria-label="Zmena na rozpis" />
+          <Button label="Na pracovné dni" size="small" severity="secondary" outlined :disabled="!bulkShift" :loading="planBusy" @click="planMonth" />
+          <Button v-if="hasPlan" label="Zrušiť rozpis" size="small" severity="secondary" text :disabled="planBusy" @click="clearPlan" />
+        </div>
+
         <table class="sheet">
           <thead>
             <tr>
@@ -362,7 +417,14 @@ async function copyURL() {
           </thead>
           <tbody>
             <tr v-for="d in sheet" :key="d.date" :class="{ weekend: d.weekend, empty: !d.day }">
-              <td class="date">{{ shortDate(d.date) }} <span class="sub">{{ weekday(d.date) }}</span></td>
+              <td class="date">
+                {{ shortDate(d.date) }} <span class="sub">{{ weekday(d.date) }}</span>
+                <select v-if="canWrite && settings.shifts.length" class="shift" :value="current.plan?.[d.date] ?? 0" :disabled="planBusy"
+                  :aria-label="`Zmena ${shortDate(d.date)}`" :title="shiftLabel(shiftOf(settings, current.plan?.[d.date]))" @change="(e) => planDay(d.date, Number(e.target.value))">
+                  <option v-for="o in shiftOptions(settings)" :key="o.value" :value="o.value">{{ o.label }}</option>
+                </select>
+                <span v-else-if="d.shift" class="sub shift-name">{{ d.shift }}</span>
+              </td>
               <td>
                 <template v-if="d.day">
                   <button v-for="e in d.day.events" :key="e.id" type="button" class="chip" :data-kind="e.kind" :class="{ manual: e.manual }"
@@ -421,6 +483,24 @@ async function copyURL() {
           <Button type="submit" label="Uložiť" icon="pi pi-check" size="small" severity="secondary" outlined :loading="workBusy" />
         </form>
 
+        <h3>Zmeny</h3>
+        <p class="hint">
+          Ak sa u vás striedajú zmeny, pomenujte ich (ranná, poobedná, nočná). Vo výkaze zamestnanca potom každému dňu priradíte zmenu — má prednosť pred pracovnou dobou.
+          Zmazaná zmena z rozpisu vypadne.
+        </p>
+        <div v-for="(s, i) in shiftRows" :key="i" class="shift-row">
+          <InputText v-model="s.name" size="small" maxlength="30" placeholder="názov" :aria-label="`Názov zmeny ${i + 1}`" />
+          <InputText v-model="s.workFrom" size="small" inputmode="numeric" placeholder="od" :aria-label="`Zmena ${i + 1} od`" />
+          <InputText v-model="s.workTo" size="small" inputmode="numeric" placeholder="do" :aria-label="`Zmena ${i + 1} do`" />
+          <InputText v-model="s.breakAt" size="small" inputmode="numeric" placeholder="prestávka" :aria-label="`Zmena ${i + 1} prestávka`" />
+          <Button icon="pi pi-times" text rounded size="small" severity="secondary" :aria-label="`Odstrániť zmenu ${s.name || i + 1}`" @click="shiftRows.splice(i, 1)" />
+          <small v-if="shiftError(i)" class="err">{{ shiftError(i) }}</small>
+        </div>
+        <div class="shift-actions">
+          <Button label="Pridať zmenu" icon="pi pi-plus" text size="small" :disabled="shiftRows.length >= 12" @click="addShift" />
+          <Button label="Uložiť zmeny" icon="pi pi-check" size="small" severity="secondary" outlined :loading="shiftBusy" @click="saveShifts" />
+        </div>
+
         <h3>Pracovná doba zamestnanca</h3>
         <p class="hint">Iba pre toho, kto pracuje inak ako firma (popoludňajšia zmena, kratší úväzok). Prázdne polia = pracovná doba firmy.</p>
         <div v-for="r in view?.rows ?? []" :key="`w${r.employee.id}`" class="own-row">
@@ -464,6 +544,53 @@ async function copyURL() {
 </template>
 
 <style scoped>
+.plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+}
+.shift {
+  display: block;
+  margin-top: 2px;
+  max-width: 6.5rem;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--ink-soft);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 1px 2px;
+}
+.shift-name {
+  display: block;
+}
+.shift-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.6rem 4.6rem 6rem 2rem;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 0;
+}
+.shift-row .err {
+  grid-column: 1 / -1;
+  color: var(--tone-overdue);
+}
+.shift-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+@media (max-width: 600px) {
+  .shift-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 2rem;
+  }
+  .shift-row > :first-child {
+    grid-column: 1 / -1;
+  }
+}
 .own-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 4.6rem 4.6rem 6rem auto 2rem;

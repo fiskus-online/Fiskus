@@ -13,6 +13,12 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Dochádzka: zmeny a rozpis.** V nastavení dochádzky sa pomenujú zmeny
+  (ranná, poobedná, nočná) a vo výkaze zamestnanca sa priradia dňom —
+  jednotlivo alebo naraz na pracovné dni mesiaca. Deň s rozpisom sa riadi
+  zmenou namiesto pracovnej doby.
+- **Oprava:** zmena, ktorá sa začala posledný deň mesiaca a skončila až
+  v nasledujúcom, sa vo výkaze ukazovala ako neukončená.
 - **Mzdové zvýhodnenia z dochádzky.** Tlačidlo Z dochádzky vo mzdách
   prevezme okrem hodín aj zvýhodnenia za prácu v noci (40 %), v sobotu
   (50 %), v nedeľu (100 % minimálnej hodinovej mzdy) a vo sviatok (100 %

@@ -182,7 +182,32 @@ vyplňte pri jeho mene od, do (a prípadne čas prestávky) a uložte.
 - Krížik vlastnú dobu zruší.
 
 Na výkaze zamestnanca aj na vytlačenom výkaze je uvedená pracovná doba,
-podľa ktorej sa čas mimo doby počítal. Zmena nastavenia prepočíta aj staršie mesiace, pretože výkaz sa
+podľa ktorej sa čas mimo doby počítal.
+
+### Zmeny a rozpis po dňoch
+
+Ak sa u vás striedajú zmeny, pracovná doba nie je každý deň rovnaká.
+Vtedy si v **Nastavení** dochádzky, časť **Zmeny**, pomenujte zmeny firmy
+— napríklad Ranná 06:00 – 14:00, Poobedná 14:00 – 22:00, Nočná
+22:00 – 06:00 — každú so začiatkom, koncom a prípadne časom prestávky.
+
+Rozpis sa robí vo výkaze zamestnanca:
+
+- pri každom dni je výber **zmeny**; zmena sa uloží hneď,
+- riadok **Rozpis zmien** nad tabuľkou priradí vybranú zmenu naraz na
+  všetky pracovné dni mesiaca (pondelok až piatok) — potom stačí
+  prepísať dni, kde je to inak,
+- **Zrušiť rozpis** odstráni rozpis celého mesiaca.
+
+Deň s rozpisom sa riadi zmenou: čas mimo nej sa ráta ako mimo pracovnej
+doby a automatická prestávka sa ráta od času prestávky zmeny (ak ho zmena
+nemá, od času prestávky zamestnanca alebo firmy). Deň bez rozpisu sa
+riadi pracovnou dobou zamestnanca alebo firmy. Nočná zmena patrí dňu,
+v ktorom sa začala — rozpis sa zadáva na tento deň.
+
+Zmenu môžete neskôr upraviť (platí aj pre už naplánované dni) alebo
+zmazať — zmazaná zmena z rozpisu vypadne. Názov zmeny je vo výkaze,
+v exporte a na vytlačenom výkaze v poznámke dňa. Zmena nastavenia prepočíta aj staršie mesiace, pretože výkaz sa
 vždy počíta zo zapísaných udalostí.
 
 ## Tlač výkazu

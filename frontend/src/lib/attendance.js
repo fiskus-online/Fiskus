@@ -211,3 +211,41 @@ export function rowAbsences(row) {
     .map((kind) => ({ kind, label: absenceKinds[kind], minutes: by[kind] || 0 }))
     .filter((x) => x.minutes > 0)
 }
+
+// ---- zmeny a rozpis ----
+
+/** Zmena podľa id zo zoznamu zmien firmy; neznáma null. */
+export const shiftOf = (settings, id) => (settings?.shifts ?? []).find((s) => s.id === id) ?? null
+
+/** „Ranná 06:00 – 14:00“ */
+export const shiftLabel = (s) => (s ? `${s.name} ${s.workFrom} – ${s.workTo}` : '')
+
+/** Voľby zmeny pre deň: bez rozpisu a zmeny firmy. */
+export function shiftOptions(settings) {
+  return [{ value: 0, label: '—' }, ...(settings?.shifts ?? []).map((s) => ({ value: s.id, label: s.name, title: shiftLabel(s) }))]
+}
+
+/** Názov zmeny naplánovanej zamestnancovi na deň; bez rozpisu ''. */
+export const plannedShift = (settings, row, date) => shiftOf(settings, row?.plan?.[date])?.name ?? ''
+
+/**
+ * Rozpis na viac dní naraz: zmena shiftId na pracovné dni (po – pi) mesiaca,
+ * alebo 0 na všetky dni s rozpisom (zrušenie). Vráti { deň: zmena } pre server.
+ */
+export function bulkPlan(sheet, row, shiftId) {
+  const days = {}
+  for (const d of sheet) {
+    if (shiftId ? !d.weekend : row?.plan?.[d.date]) days[d.date] = shiftId
+  }
+  return days
+}
+
+/** Zmeny z nastavenia → riadky formulára. */
+export const shiftsToForm = (settings) => (settings?.shifts ?? []).map((s) => ({ id: s.id, name: s.name, workFrom: s.workFrom, workTo: s.workTo, breakAt: s.breakAt ?? '' }))
+
+/** Riadky formulára → zmeny pre server (časy znormalizované, prázdne riadky vynechané). */
+export function shiftsFromForm(rows = []) {
+  return rows
+    .filter((r) => [r.name, r.workFrom, r.workTo, r.breakAt].some((v) => String(v ?? '').trim()))
+    .map((r) => ({ id: r.id || 0, name: String(r.name ?? '').trim(), ...workTimeInput(r) }))
+}

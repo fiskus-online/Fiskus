@@ -363,6 +363,8 @@ func (s *Server) Handler() http.Handler {
 	need("POST /api/companies/{cid}/attendance/{year}/{month}/absences", auth.PermLedgerWrite, s.saveAttendanceAbsence)
 	need("PUT /api/companies/{cid}/attendance/{year}/{month}/absences/{id}", auth.PermLedgerWrite, s.saveAttendanceAbsence)
 	need("DELETE /api/companies/{cid}/attendance/{year}/{month}/absences/{id}", auth.PermLedgerWrite, s.deleteAttendanceAbsence)
+	need("PUT /api/companies/{cid}/attendance/{year}/{month}/plan", auth.PermLedgerWrite, s.putAttendancePlan)
+	need("PUT /api/companies/{cid}/attendance-shifts", auth.PermLedgerWrite, s.putAttendanceShifts)
 	need("PUT /api/companies/{cid}/attendance-settings", auth.PermLedgerWrite, s.putAttendanceSettings)
 	need("PUT /api/companies/{cid}/attendance-pins/{employee}", auth.PermLedgerWrite, s.putAttendancePIN)
 	need("PUT /api/companies/{cid}/attendance-worktime/{employee}", auth.PermLedgerWrite, s.putAttendanceWorkTime)

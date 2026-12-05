@@ -83,6 +83,13 @@ func seedAttendance(ctx context.Context, a *app.App, c store.Company, ids []int6
 			return err
 		}
 	}
+	// zmeny na rozpis po dňoch
+	if _, err := a.SaveAttendanceShifts(ctx, c.ID, []app.Shift{
+		{Name: "Ranná", WorkTime: app.WorkTime{From: "06:00", To: "14:00", BreakAt: "10:00"}},
+		{Name: "Poobedná", WorkTime: app.WorkTime{From: "14:00", To: "22:00", BreakAt: "18:00"}},
+	}); err != nil {
+		return err
+	}
 	// elektrikár sa hlási aj čipom (kód ukážkového čipu 0004821973)
 	if _, err := a.SetAttendanceCard(ctx, c.ID, ids[0], "0004821973"); err != nil {
 		return err

@@ -948,6 +948,7 @@ export const attendanceDayColumns = [
   t('V nedeľu (h:mm)', (r) => (r.day?.sunday ? clock(r.day.sunday) : ''), 10),
   t('Vo sviatok (h:mm)', (r) => (r.day?.holiday ? clock(r.day.holiday) : ''), 10),
   t('Mimo pracovnej doby (h:mm)', (r) => (r.day?.outside ? clock(r.day.outside) : ''), 12),
+  t('Zmena', (r) => r.shift ?? '', 14),
   t('Neprítomnosť', (r) => (r.day?.absences ?? []).map(absenceText).join('; '), 26),
   t('Neprítomnosť (h:mm)', (r) => (r.day?.absenceMinutes ? clock(r.day.absenceMinutes) : ''), 12),
   t('Poznámka', (r) => [...(r.day?.problems ?? []), ...[...(r.day?.events ?? []), ...(r.day?.absences ?? [])].map((e) => e.note).filter(Boolean)].join('; '), 30),
