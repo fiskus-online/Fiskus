@@ -1,0 +1,110 @@
+// Dochádzka: zobrazenie údajov zo servera (zmeny a odpracovaný čas počíta server).
+import { matches, searchTerms } from './search.js'
+import { employeeName } from './payroll.js'
+
+export const kindLabels = { in: 'Príchod', out: 'Odchod', break: 'Prestávka', back: 'Koniec prestávky' }
+export const kindLabel = (k) => kindLabels[k] ?? k
+export const kindOptions = Object.entries(kindLabels).map(([value, label]) => ({ value, label }))
+
+/** Minúty ako h:mm (záporné s mínusom). */
+export function clock(minutes) {
+  const n = Math.abs(Math.trunc(Number(minutes) || 0))
+  return `${minutes < 0 ? '−' : ''}${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`
+}
+
+/** Čas udalosti „RRRR-MM-DDThh:mm“ → „hh:mm“. */
+export const timeOf = (at) => String(at ?? '').slice(11, 16)
+
+/** Dátum udalosti → „1. 12.“ */
+export function shortDate(iso) {
+  const [, m, d] = String(iso ?? '').slice(0, 10).split('-')
+  return d ? `${Number(d)}. ${Number(m)}.` : ''
+}
+
+const weekdays = ['ne', 'po', 'ut', 'st', 'št', 'pi', 'so']
+/** Deň v týždni z dátumu RRRR-MM-DD. */
+export function weekday(iso) {
+  const [y, m, d] = String(iso).split('-').map(Number)
+  return weekdays[new Date(y, m - 1, d).getDay()]
+}
+
+/** Stav zamestnanca: text a tón značky. */
+export function stateInfo(state, since) {
+  const t = timeOf(since)
+  if (state === 'in') return { label: t ? `v práci od ${t}` : 'v práci', tone: 'paid' }
+  if (state === 'break') return { label: t ? `prestávka od ${t}` : 'prestávka', tone: 'draft' }
+  return { label: 'mimo práce', tone: 'muted' }
+}
+
+/** Udalosti, ktoré môžu v stave nasledovať (rovnaké pravidlo ako na serveri). */
+export function nextKinds(state) {
+  if (state === 'in') return ['break', 'out']
+  if (state === 'break') return ['back', 'out']
+  return ['in']
+}
+
+/** Rozdiel odpracovaného času a fondu; bez fondu null. */
+export const balance = (row) => (row.fundMinutes ? row.minutes - row.fundMinutes : null)
+
+export function filterAttendance(rows = [], search = '') {
+  const terms = searchTerms(search)
+  return rows.filter((r) => matches(terms, [employeeName(r.employee), r.employee.position]))
+}
+
+/** Nová udalosť pre formulár (dnešok alebo deň mesiaca). */
+export function newEvent(employeeId, date, kind = 'in') {
+  return { id: 0, employeeId, date, time: '', kind, note: '' }
+}
+
+export function eventToForm(e) {
+  return { id: e.id, employeeId: e.employeeId, date: e.at.slice(0, 10), time: e.at.slice(11, 16), kind: e.kind, note: e.note ?? '' }
+}
+
+/** „7.5“, „758“, „7:58“ → „07:58“; neplatné → ''. */
+export function normalTime(s) {
+  const t = String(s ?? '').trim().replace(/[.,\s]/g, ':')
+  let h, m
+  if (/^\d{1,2}$/.test(t)) [h, m] = [Number(t), 0]
+  else if (/^\d{3,4}$/.test(t)) [h, m] = [Number(t.slice(0, -2)), Number(t.slice(-2))]
+  else if (/^\d{1,2}:\d{1,2}$/.test(t)) [h, m] = t.split(':').map(Number)
+  else return ''
+  if (h > 23 || m > 59) return ''
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+export function eventFromForm(f) {
+  const time = normalTime(f.time)
+  return { employeeId: f.employeeId, at: time && f.date ? `${f.date}T${time}` : '', kind: f.kind, note: f.note ?? '' }
+}
+
+/** Dni mesiaca RRRR-MM-DD. */
+export function monthDates(year, month) {
+  const n = new Date(year, month, 0).getDate()
+  return Array.from({ length: n }, (_, i) => `${year}-${String(month).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`)
+}
+
+/** Riadky mesačného výkazu: každý deň mesiaca s dochádzkou alebo prázdny. */
+export function monthSheet(row, year, month) {
+  const byDate = Object.fromEntries((row?.days ?? []).map((d) => [d.date, d]))
+  return monthDates(year, month).map((date) => ({
+    date,
+    weekend: ['so', 'ne'].includes(weekday(date)),
+    day: byDate[date] ?? null,
+  }))
+}
+
+/** Poznámka k dňu vo vytlačenom výkaze: upozornenia, otvorená zmena, ručné zápisy a poznámky udalostí. */
+export function dayNote(day) {
+  if (!day) return ''
+  const out = [...(day.problems ?? [])]
+  if (day.open) out.push('zmena trvá')
+  const events = day.events ?? []
+  if (events.some((e) => e.manual)) out.push('zapísané ručne')
+  for (const e of events) if (e.note && !out.includes(e.note)) out.push(e.note)
+  return out.join('; ')
+}
+
+/** Zamestnanci na tlač výkazu: jeden podľa id, inak všetci s dochádzkou v mesiaci. */
+export function printRows(rows = [], id = 0) {
+  return rows.filter((r) => (id ? r.employee.id === Number(id) : (r.days ?? []).length > 0))
+}

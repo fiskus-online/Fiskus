@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, contractLabel, dec4, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
+  activeIn, attendanceNote, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
 } from './payroll.js'
 
@@ -223,4 +223,20 @@ describe('dovolenky', () => {
     expect(employeeFromForm({ contract: 'tpp', leaveWeeks: null, children: [] })).toMatchObject({ leaveWeeks: 0, childCare: false })
     expect(employeeFromForm({ contract: 'dovp', leaveWeeks: 6, childCare: true, children: [] })).toMatchObject({ leaveWeeks: 0, childCare: false })
   })
+})
+
+describe('dochádzka vo mzdách', () => {
+  it.each([
+    [undefined, null],
+    [{ hours: '12.58', problems: 0, open: false }, { text: 'Z dochádzky 12,58 h', usable: true }],
+    [{ hours: '8.00', problems: 1, open: false }, { text: 'Z dochádzky 8,00 h — 1 deň treba skontrolovať', usable: false }],
+    [{ hours: '8.00', problems: 3, open: true }, { text: 'Z dochádzky 8,00 h — 3 dni treba skontrolovať', usable: false }],
+    [{ hours: '4.00', problems: 0, open: true }, { text: 'Z dochádzky 4,00 h — zmena ešte trvá', usable: false }],
+  ])('poznámka %j', (att, out) => expect(attendanceNote(att)).toEqual(out))
+  it.each([
+    [[{ employee: { id: 1, hourly: true } }], { 1: { hours: '1.00' } }, true],
+    [[{ employee: { id: 1, hourly: false } }], { 1: { hours: '1.00' } }, false],
+    [[{ employee: { id: 1, hourly: true } }], {}, false],
+    [[{ employee: { id: 1, hourly: true } }], null, false],
+  ])('tlačidlo prevzatia hodín %#', (rows, att, out) => expect(hasAttendanceHours(rows, att)).toBe(out))
 })

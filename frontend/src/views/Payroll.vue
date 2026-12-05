@@ -20,7 +20,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatMoney } from '../lib/format.js'
 import { payrollColumns } from '../lib/columns.js'
-import { contractShort, dec4, employeeName, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
+import { attendanceNote, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -142,6 +142,27 @@ async function downloadMVPP(kind) {
   }
 }
 
+// hodiny z dochádzky pre zamestnancov s hodinovou mzdou
+const attBusy = ref(false)
+const showAttHours = computed(() => editable.value && hasAttendanceHours(rows.value, view.value?.attendance))
+async function takeAttendance() {
+  attBusy.value = true
+  try {
+    view.value = await api.payrollAttendanceHours(session.companyId, year.value, month.value)
+    const skipped = view.value.skipped ?? []
+    toast.add({
+      severity: skipped.length ? 'warn' : 'success',
+      summary: 'Hodiny prevzaté z dochádzky',
+      detail: skipped.length ? `Vynechaní: ${skipped.join(', ')}` : undefined,
+      life: skipped.length ? 10000 : 3000,
+    })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Hodiny sa neprevzali', detail: e.fields?.[0]?.message ?? e.message, life: 10000 })
+  } finally {
+    attBusy.value = false
+  }
+}
+
 // mesačné výkazy preddavkov pre zdravotné poisťovne (dávka 514)
 const zpMenu = ref(null)
 const zpBusy = ref(false)
@@ -220,6 +241,8 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
       <Button v-if="view?.closed && rows.length && canWrite" label="Príkaz na úhradu…" icon="pi pi-send" severity="secondary" size="small" outlined @click="payOpen = true" />
       <Button v-if="rows.length" label="Výplatné pásky" icon="pi pi-print" severity="secondary" size="small" outlined
         @click="router.push({ path: '/mzdy/tlac', query: { rok: year, mesiac: month } })" />
+      <Button v-if="showAttHours" label="Hodiny z dochádzky" icon="pi pi-clock" severity="secondary" size="small" outlined :loading="attBusy"
+        title="Prevezme odpracované hodiny z dochádzky zamestnancom s hodinovou mzdou" @click="takeAttendance" />
       <template v-if="canWrite && view">
         <Button v-if="view.closed" label="Otvoriť…" icon="pi pi-lock-open" text size="small" @click="reopening = true" />
         <Button v-else-if="rows.length" label="Uzavrieť mesiac" icon="pi pi-lock" size="small" @click="closeMonth" />
@@ -280,6 +303,12 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
     <Drawer v-model:visible="drawer" position="right" class="pl-panel" :header="row ? employeeName(row.employee) : ''">
       <template v-if="row">
         <p class="sub">{{ contractShort(row.employee.contract) }} · {{ insurerLabel(row.employee.insurer) }}<template v-if="row.employee.nczd"> · NČZD</template></p>
+        <p v-if="!view.closed && attendanceNote(view.attendance?.[row.employee.id])" class="att">
+          <i class="pi pi-clock" /> {{ attendanceNote(view.attendance[row.employee.id]).text }}
+          <button v-if="editable && row.employee.hourly && form && attendanceNote(view.attendance[row.employee.id]).usable" type="button" class="linkish"
+            @click="form.hours = String(view.attendance[row.employee.id].hours).replace('.', ',')">použiť ako odpracované hodiny</button>
+          <RouterLink :to="{ path: '/dochadzka', query: { rok: year, mesiac: month } }">otvoriť dochádzku</RouterLink>
+        </p>
         <form v-if="form" class="form-grid in-form" @submit.prevent="saveInput">
           <FormField v-if="row.employee.hourly" label="Odpracované hodiny" :error="errors.hours"><InputText v-model="form.hours" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Základná mzda" :error="errors.base" hint="prázdne = podľa zmluvy"><InputText v-model="form.base" size="small" inputmode="decimal" class="num" :placeholder="formatAmount(row.result.baseWage)" :disabled="!editable" /></FormField>
@@ -494,6 +523,24 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
 .in-form {
   grid-template-columns: 1fr 1fr;
   margin-bottom: 12px;
+}
+.att {
+  margin: 0 0 8px;
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.linkish {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--tone-issued);
+  text-decoration: underline;
+  cursor: pointer;
 }
 .sick {
   grid-column: 1 / -1;

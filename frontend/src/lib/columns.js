@@ -19,6 +19,7 @@ import { kindLabel as calendarKind, repeatLabel, stateOf } from './calendar.js'
 import { docKindLabel, emailStatus } from './emails.js'
 import { addressText, personsText } from './contacts.js'
 import { contractLabel, employeeName, insurerLabel, leaveKindLabel } from './payroll.js'
+import { clock, stateInfo } from './attendance.js'
 import { eurBalance, eurSummary, isForeignCurrency, purchaseEUR, sourceLabel } from './fx.js'
 
 const t = (header, value, width) => ({ header, value, width })
@@ -917,6 +918,26 @@ export const jobStatsColumns = [
 ]
 
 // ročné zúčtovanie preddavkov na daň
+export const attendanceColumns = [
+  t('Zamestnanec', (r) => employeeName(r.employee), 26),
+  t('Stav', (r) => stateInfo(r.state, r.since).label, 18),
+  t('Odpracované dni', (r) => String(r.workedDays), 10),
+  t('Odpracované (h:mm)', (r) => clock(r.minutes), 12),
+  t('Fond (h:mm)', (r) => (r.fundMinutes ? clock(r.fundMinutes) : ''), 12),
+  t('Rozdiel (h:mm)', (r) => (r.fundMinutes ? clock(r.minutes - r.fundMinutes) : ''), 12),
+  t('Na kontrolu', (r) => (r.problems ? String(r.problems) : ''), 10),
+]
+
+/** Mesačný výkaz dochádzky zamestnanca: riadok je deň (lib/attendance.js monthSheet). */
+export const attendanceDayColumns = [
+  t('Dátum', (r) => r.date, 12),
+  t('Príchod', (r) => r.day?.first ?? '', 8),
+  t('Odchod', (r) => r.day?.last ?? '', 12),
+  t('Prestávky (h:mm)', (r) => (r.day ? clock(r.day.breaks + r.day.autoBreak) : ''), 10),
+  t('Odpracované (h:mm)', (r) => (r.day ? clock(r.day.minutes) : ''), 12),
+  t('Poznámka', (r) => [...(r.day?.problems ?? []), ...(r.day?.events ?? []).map((e) => e.note).filter(Boolean)].join('; '), 30),
+]
+
 export const leaveColumns = [
   t('Zamestnanec', (r) => employeeName(r.employee), 26),
   t('Výmera (týždne)', (r) => String(r.weeks), 10),

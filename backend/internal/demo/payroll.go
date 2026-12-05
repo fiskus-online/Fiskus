@@ -3,9 +3,12 @@ package demo
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/fiskus-online/fiskus/backend/internal/app"
+	"github.com/fiskus-online/fiskus/backend/internal/attendance"
 	"github.com/fiskus-online/fiskus/backend/internal/dpfo"
+	"github.com/fiskus-online/fiskus/backend/internal/invoice"
 	m "github.com/fiskus-online/fiskus/backend/internal/money"
 	"github.com/fiskus-online/fiskus/backend/internal/payroll"
 	"github.com/fiskus-online/fiskus/backend/internal/store"
@@ -58,9 +61,56 @@ func seedPayroll(ctx context.Context, a *app.App, c store.Company) error {
 		Note: fmt.Sprintf("zostatok z roku %d", today.Year()-1)}); err != nil {
 		return err
 	}
-	_, err := a.SavePayroll(ctx, c.ID, today.Year(), today.Month(), []payroll.Input{
+	if _, err := a.SavePayroll(ctx, c.ID, today.Year(), today.Month(), []payroll.Input{
 		{EmployeeID: ids[0], Extra: m.MustParse("150"), Note: "odmena za montáž v Martine"},
 		{EmployeeID: ids[2], Hours: m.MustParse("36")},
-	})
-	return err
+	}); err != nil {
+		return err
+	}
+	return seedAttendance(ctx, a, c, ids)
+}
+
+// seedAttendance zapne dochádzkový terminál (PIN všetkých je 1234) a zapíše
+// dochádzku za posledné pracovné dni mesiaca; dnes je prvý zamestnanec v práci.
+func seedAttendance(ctx context.Context, a *app.App, c store.Company, ids []int64) error {
+	if _, err := a.SaveAttendanceSettings(ctx, c.ID, app.AttendanceSettingsInput{Terminal: true, AutoBreak: true}); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err := a.SetAttendancePIN(ctx, c.ID, id, "1234"); err != nil {
+			return err
+		}
+	}
+	today := a.Today()
+	now := time.Now()
+	punch := func(d invoice.Date, emp int64, hhmm string, k attendance.Kind) error {
+		_, err := a.SaveAttendanceEvent(ctx, c.ID, d.Year(), d.Month(), attendance.Event{EmployeeID: emp, At: d.String() + "T" + hhmm, Kind: k})
+		return err
+	}
+	shifts := [][4]string{{"07:58", "12:00", "12:30", "16:32"}, {"08:04", "11:45", "12:15", "16:40"}, {"07:51", "12:10", "12:35", "16:05"}}
+	n := 0
+	for d := today.AddDays(-1); n < len(shifts) && d.Month() == today.Month(); d = d.AddDays(-1) {
+		if wd := d.Weekday(); wd == time.Saturday || wd == time.Sunday || d.String() > now.Format("2006-01-02") {
+			continue
+		}
+		for i, k := range []attendance.Kind{attendance.In, attendance.BreakStart, attendance.BreakEnd, attendance.Out} {
+			if err := punch(d, ids[0], shifts[n][i], k); err != nil {
+				return err
+			}
+		}
+		// študent na brigáde (hodinová mzda) — hodiny sa dajú prevziať do miezd
+		if n < 2 {
+			if err := punch(d, ids[2], "13:00", attendance.In); err != nil {
+				return err
+			}
+			if err := punch(d, ids[2], []string{"17:30", "18:15"}[n], attendance.Out); err != nil {
+				return err
+			}
+		}
+		n++
+	}
+	if today.String() == now.Format("2006-01-02") && now.Hour() >= 8 {
+		return punch(today, ids[0], "07:55", attendance.In)
+	}
+	return nil
 }

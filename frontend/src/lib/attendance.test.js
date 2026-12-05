@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import { balance, clock, dayNote, printRows, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
+
+describe('dochádzka', () => {
+  it.each([
+    [0, '0:00'],
+    [485, '8:05'],
+    [59, '0:59'],
+    [-90, '−1:30'],
+    [6000, '100:00'],
+  ])('clock %i', (m, out) => expect(clock(m)).toBe(out))
+
+  it.each([
+    ['7', '07:00'],
+    ['758', '07:58'],
+    ['7:58', '07:58'],
+    ['7.5', '07:05'],
+    ['1630', '16:30'],
+    ['24:00', ''],
+    ['7:60', ''],
+    ['abc', ''],
+    ['', ''],
+  ])('normalTime %s', (s, out) => expect(normalTime(s)).toBe(out))
+
+  it.each([
+    ['out', '', 'mimo práce', 'muted', ['in']],
+    ['in', '2026-12-01T07:58', 'v práci od 07:58', 'paid', ['break', 'out']],
+    ['break', '2026-12-01T12:00', 'prestávka od 12:00', 'draft', ['back', 'out']],
+  ])('stav %s', (state, since, label, tone, next) => {
+    expect(stateInfo(state, since)).toEqual({ label, tone })
+    expect(nextKinds(state)).toEqual(next)
+  })
+
+  it('formulár udalosti', () => {
+    const e = { id: 4, employeeId: 2, at: '2026-12-02T16:30', kind: 'out', note: 'zabudla' }
+    const f = eventToForm(e)
+    expect(f).toEqual({ id: 4, employeeId: 2, date: '2026-12-02', time: '16:30', kind: 'out', note: 'zabudla' })
+    expect(eventFromForm({ ...f, time: '1545' })).toEqual({ employeeId: 2, at: '2026-12-02T15:45', kind: 'out', note: 'zabudla' })
+    expect(eventFromForm({ ...f, time: 'x' }).at).toBe('')
+  })
+
+  it('texty a dátumy', () => {
+    expect(kindLabel('back')).toBe('Koniec prestávky')
+    expect(timeOf('2026-12-01T07:58')).toBe('07:58')
+    expect(shortDate('2026-12-01')).toBe('1. 12.')
+    expect(weekday('2026-12-05')).toBe('so')
+    expect(balance({ minutes: 480, fundMinutes: 600 })).toBe(-120)
+    expect(balance({ minutes: 480, fundMinutes: 0 })).toBeNull()
+  })
+
+  it('mesačný výkaz má každý deň mesiaca', () => {
+    const sheet = monthSheet({ days: [{ date: '2026-02-03', minutes: 480 }] }, 2026, 2)
+    expect(sheet).toHaveLength(28)
+    expect(sheet[2].day.minutes).toBe(480)
+    expect(sheet[0].day).toBeNull()
+    expect(sheet[0].weekend).toBe(true) // 1. 2. 2026 je nedeľa
+    expect(sheet[1].weekend).toBe(false)
+  })
+
+  it.each([
+    ['', 2],
+    ['stala', 1],
+    ['technik', 1],
+    ['x', 0],
+  ])('hľadanie „%s“', (q, n) => {
+    const rows = [
+      { employee: { firstName: 'Jana', lastName: 'Stála', position: 'účtovníčka' } },
+      { employee: { firstName: 'Peter', lastName: 'Nový', position: 'technik' } },
+    ]
+    expect(filterAttendance(rows, q)).toHaveLength(n)
+  })
+
+  it.each([
+    [null, ''],
+    [{ events: [{ kind: 'in' }] }, ''],
+    [{ problems: ['Chýba odchod'], open: true, events: [] }, 'Chýba odchod; zmena trvá'],
+    [{ events: [{ manual: true, note: 'lekár' }, { note: 'lekár' }, { note: 'porada' }] }, 'zapísané ručne; lekár; porada'],
+  ])('poznámka k dňu %#', (day, out) => expect(dayNote(day)).toBe(out))
+
+  it('na tlač idú zamestnanci s dochádzkou alebo vybraný', () => {
+    const rows = [
+      { employee: { id: 1 }, days: [{ date: '2026-02-03' }] },
+      { employee: { id: 2 }, days: [] },
+    ]
+    expect(printRows(rows).map((r) => r.employee.id)).toEqual([1])
+    expect(printRows(rows, '2').map((r) => r.employee.id)).toEqual([2])
+    expect(printRows(undefined)).toEqual([])
+  })
+})

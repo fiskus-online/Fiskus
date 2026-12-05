@@ -72,7 +72,9 @@ nav:
       - uctovnictvo/podvojne.md
       - uctovnictvo/majetok.md
   - E-shopy: eshopy/index.md
-  - Mzdy: mzdy/index.md
+  - Mzdy:
+      - mzdy/index.md
+      - mzdy/dochadzka.md
   - Domácnosť: domacnost/index.md
   - Mobil: mobil/index.md
   - Nástroje:

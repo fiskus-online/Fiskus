@@ -1,0 +1,688 @@
+package app
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/fiskus-online/fiskus/backend/internal/attendance"
+	"github.com/fiskus-online/fiskus/backend/internal/audit"
+	"github.com/fiskus-online/fiskus/backend/internal/auth"
+	"github.com/fiskus-online/fiskus/backend/internal/calendar"
+	"github.com/fiskus-online/fiskus/backend/internal/invoice"
+	"github.com/fiskus-online/fiskus/backend/internal/money"
+	"github.com/fiskus-online/fiskus/backend/internal/payroll"
+	"github.com/fiskus-online/fiskus/backend/internal/quote"
+)
+
+// Dochádzka: udalosti sú uložené po mesiacoch (podľa času udalosti),
+// nastavenie terminálu a PIN-y zamestnancov osobitne. Terminál je stránka
+// pre tablet, ktorú otvára tajný odkaz (token); zamestnanec sa na nej
+// označí menom a PIN-om. Terminál nevidí nič okrem mien a stavu dochádzky.
+
+// attendanceMu chráni čítanie – úpravu – zápis mesiaca dochádzky.
+var attendanceMu sync.Mutex
+
+type attendanceMonth struct {
+	Next   int64              `json:"next"`
+	Events []attendance.Event `json:"events"`
+}
+
+type attendanceConfig struct {
+	Token     string            `json:"token"` // prázdny = terminál vypnutý
+	Salt      string            `json:"salt"`
+	AutoBreak bool              `json:"autoBreak"`
+	Pins      map[string]string `json:"pins"` // zamestnanec → odtlačok PIN-u
+}
+
+func attendanceKey(cid int64, ym string) string {
+	return "payroll.att." + strconv.FormatInt(cid, 10) + "." + ym
+}
+func attendanceCfgKey(cid int64) string { return "payroll.attcfg." + strconv.FormatInt(cid, 10) }
+func terminalKey(token string) string   { return "attendance.terminal." + token }
+
+// Chyby terminálu.
+var (
+	ErrTerminalNotFound = errors.New("odkaz na dochádzkový terminál neplatí — vytvorte nový v časti Dochádzka")
+	ErrTerminalPIN      = errors.New("nesprávny PIN")
+	ErrTerminalLocked   = errors.New("priveľa nesprávnych pokusov — skúste to o 5 minút")
+)
+
+// terminalActor je aktér zápisov z terminálu (audit).
+var terminalActor = auth.Actor{Name: "Dochádzkový terminál", Channel: auth.ChannelSystem}
+
+// AttendanceSettings je nastavenie dochádzky pre správcu.
+type AttendanceSettings struct {
+	Terminal  bool           `json:"terminal"`  // terminál zapnutý
+	Path      string         `json:"path"`      // /terminal/<token>
+	AutoBreak bool           `json:"autoBreak"` // automatická prestávka 30 min pri zmene nad 6 h
+	HasPIN    map[int64]bool `json:"hasPin"`
+}
+
+// AttendanceRow je dochádzka zamestnanca za mesiac.
+type AttendanceRow struct {
+	Employee    payroll.Employee `json:"employee"`
+	Days        []attendance.Day `json:"days"`
+	Minutes     int              `json:"minutes"`     // odpracované spolu
+	WorkedDays  int              `json:"workedDays"`  // dni s odpracovaným časom
+	FundMinutes int              `json:"fundMinutes"` // fond pracovného času (0 = neurčený)
+	Problems    int              `json:"problems"`
+	State       attendance.State `json:"state"`
+	Since       string           `json:"since"`
+}
+
+// AttendanceView je dochádzka firmy za mesiac.
+type AttendanceView struct {
+	Year     int                `json:"year"`
+	Month    int                `json:"month"`
+	Rows     []AttendanceRow    `json:"rows"`
+	Settings AttendanceSettings `json:"settings"`
+}
+
+func (a *App) attendanceCfg(ctx context.Context, cid int64) (attendanceConfig, error) {
+	var c attendanceConfig
+	_, err := a.loadJSON(ctx, attendanceCfgKey(cid), &c)
+	if c.Pins == nil {
+		c.Pins = map[string]string{}
+	}
+	return c, err
+}
+
+func (c attendanceConfig) view() AttendanceSettings {
+	s := AttendanceSettings{Terminal: c.Token != "", AutoBreak: c.AutoBreak, HasPIN: map[int64]bool{}}
+	if c.Token != "" {
+		s.Path = "/terminal/" + c.Token
+	}
+	for k := range c.Pins {
+		if id, err := strconv.ParseInt(k, 10, 64); err == nil {
+			s.HasPIN[id] = true
+		}
+	}
+	return s
+}
+
+func pinHash(salt string, emp int64, pin string) string {
+	h := sha256.Sum256([]byte(salt + ":" + strconv.FormatInt(emp, 10) + ":" + pin))
+	return hex.EncodeToString(h[:])
+}
+
+func (a *App) attendanceEvents(ctx context.Context, cid int64, ym string) (attendanceMonth, error) {
+	var m attendanceMonth
+	_, err := a.loadJSON(ctx, attendanceKey(cid, ym), &m)
+	return m, err
+}
+
+func ymOf(year, month int) string { return fmt.Sprintf("%04d-%02d", year, month) }
+
+func prevYM(ym string) string {
+	t, err := time.Parse("2006-01", ym)
+	if err != nil {
+		return ym
+	}
+	return t.AddDate(0, -1, 0).Format("2006-01")
+}
+
+// attendanceNow je aktuálny miestny čas v tvare udalosti.
+func (a *App) attendanceNow() string { return a.now().Format(attendance.TimeLayout) }
+
+// attendanceResult vypočíta dochádzku zamestnanca v mesiaci ym; udalosti
+// predchádzajúceho mesiaca sú kvôli zmene cez prelom mesiaca.
+func attendanceResult(emp int64, prev, cur attendanceMonth, ym string, o attendance.Options) attendance.Result {
+	var ev []attendance.Event
+	for _, m := range []attendanceMonth{prev, cur} {
+		for _, e := range m.Events {
+			if e.EmployeeID == emp {
+				ev = append(ev, e)
+			}
+		}
+	}
+	r := attendance.Compute(ev, o)
+	days := r.Days[:0]
+	for _, d := range r.Days {
+		if strings.HasPrefix(d.Date, ym) {
+			days = append(days, d)
+		}
+	}
+	r.Days = days
+	return r
+}
+
+// Attendance vráti dochádzku zamestnancov za mesiac.
+func (a *App) Attendance(ctx context.Context, cid int64, year, month int) (AttendanceView, error) {
+	v := AttendanceView{Year: year, Month: month, Rows: []AttendanceRow{}}
+	if err := a.requireBusiness(ctx, cid, auth.PermLedgerRead); err != nil {
+		return v, err
+	}
+	return a.attendanceView(ctx, cid, year, month)
+}
+
+func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (AttendanceView, error) {
+	v := AttendanceView{Year: year, Month: month, Rows: []AttendanceRow{}}
+	cfg, err := a.attendanceCfg(ctx, cid)
+	if err != nil {
+		return v, err
+	}
+	v.Settings = cfg.view()
+	b, err := a.employeeBook(ctx, cid)
+	if err != nil {
+		return v, err
+	}
+	ym := ymOf(year, month)
+	cur, err := a.attendanceEvents(ctx, cid, ym)
+	if err != nil {
+		return v, err
+	}
+	prev, err := a.attendanceEvents(ctx, cid, prevYM(ym))
+	if err != nil {
+		return v, err
+	}
+	days := calendar.NewDays(a.legalParams().Holidays)
+	o := attendance.Options{AutoBreak: cfg.AutoBreak, Now: a.attendanceNow()}
+	for _, e := range b.List {
+		if !e.ActiveIn(ym) {
+			continue
+		}
+		r := attendanceResult(e.ID, prev, cur, ym, o)
+		row := AttendanceRow{Employee: e, Days: r.Days, State: r.State, Since: r.Since}
+		for _, d := range r.Days {
+			row.Minutes += d.Minutes
+			if d.Minutes > 0 {
+				row.WorkedDays++
+			}
+			row.Problems += len(d.Problems)
+		}
+		if !e.Hourly && e.Hours.Sign() > 0 {
+			row.FundMinutes = int(fundHours(e, year, month, days, true).Raw() * 60 / 10000)
+		}
+		v.Rows = append(v.Rows, row)
+	}
+	sort.Slice(v.Rows, func(i, j int) bool { return v.Rows[i].Employee.Name() < v.Rows[j].Employee.Name() })
+	return v, nil
+}
+
+// validEvent skontroluje udalosť a vráti jej mesiac.
+func (a *App) validEvent(ctx context.Context, cid int64, e *attendance.Event) (string, error) {
+	var f []invoice.FieldError
+	t, err := e.Time()
+	if err != nil {
+		f = append(f, invoice.FieldError{Field: "at", Message: "Zadajte dátum a čas"})
+	} else if t.After(a.now().Add(24 * time.Hour)) {
+		f = append(f, invoice.FieldError{Field: "at", Message: "Čas je v budúcnosti"})
+	}
+	if !e.Kind.Known() {
+		f = append(f, invoice.FieldError{Field: "kind", Message: "Vyberte druh udalosti"})
+	}
+	b, err2 := a.employeeBook(ctx, cid)
+	if err2 != nil {
+		return "", err2
+	}
+	if indexEmployee(b.List, e.EmployeeID) < 0 {
+		f = append(f, invoice.FieldError{Field: "employeeId", Message: "Zamestnanec neexistuje"})
+	}
+	e.Note = strings.TrimSpace(e.Note)
+	if len([]rune(e.Note)) > 200 {
+		f = append(f, invoice.FieldError{Field: "note", Message: "Poznámka najviac 200 znakov"})
+	}
+	if len(f) > 0 {
+		return "", &invoice.ValidationError{Fields: f}
+	}
+	return e.At[:7], nil
+}
+
+func (a *App) employeeName(ctx context.Context, cid, id int64) string {
+	b, _ := a.employeeBook(ctx, cid)
+	if i := indexEmployee(b.List, id); i >= 0 {
+		return b.List[i].Name()
+	}
+	return ""
+}
+
+// appendEvent pridá udalosť do jej mesiaca (pod zámkom).
+func (a *App) appendEvent(ctx context.Context, cid int64, ym string, e attendance.Event) (attendance.Event, error) {
+	m, err := a.attendanceEvents(ctx, cid, ym)
+	if err != nil {
+		return e, err
+	}
+	m.Next++
+	e.ID = m.Next
+	m.Events = append(m.Events, e)
+	return e, a.saveJSON(ctx, attendanceKey(cid, ym), m)
+}
+
+// removeEvent odoberie udalosť z mesiaca (pod zámkom).
+func (a *App) removeEvent(ctx context.Context, cid int64, ym string, id int64) (attendance.Event, error) {
+	m, err := a.attendanceEvents(ctx, cid, ym)
+	if err != nil {
+		return attendance.Event{}, err
+	}
+	for i, e := range m.Events {
+		if e.ID == id {
+			m.Events = append(m.Events[:i], m.Events[i+1:]...)
+			return e, a.saveJSON(ctx, attendanceKey(cid, ym), m)
+		}
+	}
+	return attendance.Event{}, vErr("event", "Udalosť dochádzky neexistuje")
+}
+
+func eventSummary(name string, e attendance.Event) string {
+	return fmt.Sprintf("%s: %s %s", name, strings.ToLower(e.Kind.Label()), strings.Replace(e.At, "T", " ", 1))
+}
+
+// SaveAttendanceEvent zapíše udalosť ručne (id 0) alebo upraví udalosť
+// id z mesiaca year/month; upravená udalosť je označená ako ručná.
+func (a *App) SaveAttendanceEvent(ctx context.Context, cid int64, year, month int, e attendance.Event) (AttendanceView, error) {
+	if err := a.requireBusiness(ctx, cid, auth.PermLedgerWrite); err != nil {
+		return AttendanceView{}, err
+	}
+	ym, err := a.validEvent(ctx, cid, &e)
+	if err != nil {
+		return AttendanceView{}, err
+	}
+	e.Manual = true
+	attendanceMu.Lock()
+	defer attendanceMu.Unlock()
+	action := "create"
+	var before any
+	if e.ID != 0 {
+		old, err := a.removeEvent(ctx, cid, ymOf(year, month), e.ID)
+		if err != nil {
+			return AttendanceView{}, err
+		}
+		if old.EmployeeID != e.EmployeeID {
+			return AttendanceView{}, vErr("employeeId", "Udalosť patrí inému zamestnancovi")
+		}
+		action, before = "update", old
+	}
+	saved, err := a.appendEvent(ctx, cid, ym, e)
+	if err != nil {
+		return AttendanceView{}, err
+	}
+	a.record(ctx, cid, audit.CatPayroll, action, "attendance", saved.EmployeeID,
+		"Dochádzka ručne — "+eventSummary(a.employeeName(ctx, cid, saved.EmployeeID), saved), before, saved)
+	return a.attendanceView(ctx, cid, year, month)
+}
+
+// DeleteAttendanceEvent zmaže udalosť dochádzky.
+func (a *App) DeleteAttendanceEvent(ctx context.Context, cid int64, year, month int, id int64) (AttendanceView, error) {
+	if err := a.requireBusiness(ctx, cid, auth.PermLedgerWrite); err != nil {
+		return AttendanceView{}, err
+	}
+	attendanceMu.Lock()
+	defer attendanceMu.Unlock()
+	old, err := a.removeEvent(ctx, cid, ymOf(year, month), id)
+	if err != nil {
+		return AttendanceView{}, err
+	}
+	a.record(ctx, cid, audit.CatPayroll, "delete", "attendance", old.EmployeeID,
+		"Dochádzka zmazaná — "+eventSummary(a.employeeName(ctx, cid, old.EmployeeID), old), old, nil)
+	return a.attendanceView(ctx, cid, year, month)
+}
+
+// AttendanceSettingsInput mení nastavenie dochádzky.
+type AttendanceSettingsInput struct {
+	Terminal  bool `json:"terminal"`
+	AutoBreak bool `json:"autoBreak"`
+	NewLink   bool `json:"newLink"` // zneplatniť odkaz a vytvoriť nový
+}
+
+// SaveAttendanceSettings zapne alebo vypne terminál a automatickú prestávku.
+func (a *App) SaveAttendanceSettings(ctx context.Context, cid int64, in AttendanceSettingsInput) (AttendanceSettings, error) {
+	if err := a.requireBusiness(ctx, cid, auth.PermLedgerWrite); err != nil {
+		return AttendanceSettings{}, err
+	}
+	attendanceMu.Lock()
+	defer attendanceMu.Unlock()
+	c, err := a.attendanceCfg(ctx, cid)
+	if err != nil {
+		return AttendanceSettings{}, err
+	}
+	c.AutoBreak = in.AutoBreak
+	if c.Token != "" && (!in.Terminal || in.NewLink) {
+		if err := a.Store.SetSetting(ctx, terminalKey(c.Token), ""); err != nil {
+			return AttendanceSettings{}, err
+		}
+		c.Token = ""
+	}
+	if in.Terminal && c.Token == "" {
+		if c.Token, err = quote.NewToken(); err != nil {
+			return AttendanceSettings{}, err
+		}
+		if err := a.Store.SetSetting(ctx, terminalKey(c.Token), strconv.FormatInt(cid, 10)); err != nil {
+			return AttendanceSettings{}, err
+		}
+	}
+	if err := a.saveAttendanceCfg(ctx, cid, &c); err != nil {
+		return AttendanceSettings{}, err
+	}
+	a.record(ctx, cid, audit.CatPayroll, "update", "attendance_settings", 0, "Nastavenie dochádzky", nil, in)
+	return c.view(), nil
+}
+
+func (a *App) saveAttendanceCfg(ctx context.Context, cid int64, c *attendanceConfig) error {
+	if c.Salt == "" {
+		b := make([]byte, 16)
+		if _, err := rand.Read(b); err != nil {
+			return err
+		}
+		c.Salt = hex.EncodeToString(b)
+	}
+	return a.saveJSON(ctx, attendanceCfgKey(cid), c)
+}
+
+// SetAttendancePIN nastaví PIN zamestnanca na terminál (4 – 8 číslic);
+// prázdny PIN ho zruší.
+func (a *App) SetAttendancePIN(ctx context.Context, cid, emp int64, pin string) (AttendanceSettings, error) {
+	if err := a.requireBusiness(ctx, cid, auth.PermLedgerWrite); err != nil {
+		return AttendanceSettings{}, err
+	}
+	b, err := a.employeeBook(ctx, cid)
+	if err != nil {
+		return AttendanceSettings{}, err
+	}
+	i := indexEmployee(b.List, emp)
+	if i < 0 {
+		return AttendanceSettings{}, vErr("employee", "Zamestnanec neexistuje")
+	}
+	if pin != "" && (len(pin) < 4 || len(pin) > 8 || onlyDigitsOf(pin) != pin) {
+		return AttendanceSettings{}, vErr("pin", "PIN má 4 až 8 číslic")
+	}
+	attendanceMu.Lock()
+	defer attendanceMu.Unlock()
+	c, err := a.attendanceCfg(ctx, cid)
+	if err != nil {
+		return AttendanceSettings{}, err
+	}
+	if c.Salt == "" {
+		if err := a.saveAttendanceCfg(ctx, cid, &c); err != nil {
+			return AttendanceSettings{}, err
+		}
+	}
+	key := strconv.FormatInt(emp, 10)
+	summary := "PIN na dochádzkový terminál nastavený: "
+	if pin == "" {
+		delete(c.Pins, key)
+		summary = "PIN na dochádzkový terminál zrušený: "
+	} else {
+		c.Pins[key] = pinHash(c.Salt, emp, pin)
+	}
+	if err := a.saveAttendanceCfg(ctx, cid, &c); err != nil {
+		return AttendanceSettings{}, err
+	}
+	a.record(ctx, cid, audit.CatPayroll, "update", "attendance_pin", emp, summary+b.List[i].Name(), nil, nil)
+	return c.view(), nil
+}
+
+// ---- terminál ----
+
+// TerminalEmployee je zamestnanec na termináli.
+type TerminalEmployee struct {
+	ID     int64            `json:"id"`
+	Name   string           `json:"name"`
+	State  attendance.State `json:"state"`
+	Since  string           `json:"since"`
+	HasPIN bool             `json:"hasPin"`
+}
+
+// TerminalView je obsah terminálu.
+type TerminalView struct {
+	Company   string             `json:"company"`
+	Now       string             `json:"now"`
+	Employees []TerminalEmployee `json:"employees"`
+}
+
+// TerminalResult potvrdzuje zápis z terminálu.
+type TerminalResult struct {
+	Name    string           `json:"name"`
+	Kind    attendance.Kind  `json:"kind"`
+	At      string           `json:"at"`
+	State   attendance.State `json:"state"`
+	Minutes int              `json:"minutes"` // odpracované dnes (uzavreté zmeny)
+	View    TerminalView     `json:"view"`
+}
+
+// terminalCompany nájde firmu podľa tokenu terminálu.
+func (a *App) terminalCompany(ctx context.Context, token string) (int64, attendanceConfig, error) {
+	if !quote.ValidToken(token) {
+		return 0, attendanceConfig{}, ErrTerminalNotFound
+	}
+	v, err := a.Store.GetSetting(ctx, terminalKey(token))
+	if err != nil {
+		return 0, attendanceConfig{}, ErrTerminalNotFound
+	}
+	cid, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return 0, attendanceConfig{}, ErrTerminalNotFound
+	}
+	c, err := a.attendanceCfg(ctx, cid)
+	if err != nil || subtle.ConstantTimeCompare([]byte(c.Token), []byte(token)) != 1 {
+		return 0, attendanceConfig{}, ErrTerminalNotFound
+	}
+	return cid, c, nil
+}
+
+func (a *App) terminalView(ctx context.Context, cid int64, cfg attendanceConfig) (TerminalView, error) {
+	now := a.now()
+	v := TerminalView{Now: now.Format(attendance.TimeLayout), Employees: []TerminalEmployee{}}
+	co, err := a.Store.GetCompany(ctx, cid)
+	if err != nil {
+		return v, err
+	}
+	v.Company = co.Name
+	av, err := a.attendanceView(ctx, cid, now.Year(), int(now.Month()))
+	if err != nil {
+		return v, err
+	}
+	today := now.Format("2006-01-02")
+	for _, r := range av.Rows {
+		e := r.Employee
+		if (e.Start != "" && e.Start > today) || (e.End != "" && e.End < today) {
+			continue
+		}
+		v.Employees = append(v.Employees, TerminalEmployee{ID: e.ID, Name: e.Name(), State: r.State, Since: r.Since,
+			HasPIN: cfg.Pins[strconv.FormatInt(e.ID, 10)] != ""})
+	}
+	return v, nil
+}
+
+// Terminal vráti zamestnancov a ich stav pre dochádzkový terminál.
+func (a *App) Terminal(ctx context.Context, token string) (TerminalView, error) {
+	cid, cfg, err := a.terminalCompany(ctx, token)
+	if err != nil {
+		return TerminalView{}, err
+	}
+	return a.terminalView(ctx, cid, cfg)
+}
+
+// zámok po nesprávnych PIN-och: 5 pokusov, potom 5 minút
+var pinGuard = struct {
+	sync.Mutex
+	fails map[string][]time.Time
+}{fails: map[string][]time.Time{}}
+
+const (
+	pinMaxFails = 5
+	pinWindow   = 5 * time.Minute
+)
+
+func pinBlocked(key string, now time.Time, fail bool) bool {
+	pinGuard.Lock()
+	defer pinGuard.Unlock()
+	recent := pinGuard.fails[key][:0]
+	for _, t := range pinGuard.fails[key] {
+		if now.Sub(t) < pinWindow {
+			recent = append(recent, t)
+		}
+	}
+	if fail {
+		recent = append(recent, now)
+	}
+	pinGuard.fails[key] = recent
+	return len(recent) >= pinMaxFails && !fail
+}
+
+func pinReset(key string) {
+	pinGuard.Lock()
+	delete(pinGuard.fails, key)
+	pinGuard.Unlock()
+}
+
+// TerminalPunch zapíše udalosť z terminálu: overí PIN zamestnanca a či
+// udalosť nadväzuje na jeho stav (príchod → prestávka → odchod).
+func (a *App) TerminalPunch(ctx context.Context, token string, emp int64, pin string, kind attendance.Kind) (TerminalResult, error) {
+	cid, cfg, err := a.terminalCompany(ctx, token)
+	if err != nil {
+		return TerminalResult{}, err
+	}
+	ctx = auth.WithActor(ctx, terminalActor)
+	now := a.now()
+	guard := fmt.Sprintf("%d:%d", cid, emp)
+	if pinBlocked(guard, now, false) {
+		return TerminalResult{}, ErrTerminalLocked
+	}
+	want := cfg.Pins[strconv.FormatInt(emp, 10)]
+	if want == "" || subtle.ConstantTimeCompare([]byte(want), []byte(pinHash(cfg.Salt, emp, pin))) != 1 {
+		pinBlocked(guard, now, true)
+		return TerminalResult{}, ErrTerminalPIN
+	}
+	pinReset(guard)
+	if !kind.Known() {
+		return TerminalResult{}, vErr("kind", "Neznáma udalosť")
+	}
+	attendanceMu.Lock()
+	defer attendanceMu.Unlock()
+	v, err := a.terminalView(ctx, cid, cfg)
+	if err != nil {
+		return TerminalResult{}, err
+	}
+	var who *TerminalEmployee
+	for i := range v.Employees {
+		if v.Employees[i].ID == emp {
+			who = &v.Employees[i]
+		}
+	}
+	if who == nil {
+		return TerminalResult{}, vErr("employee", "Zamestnanec nie je v evidencii")
+	}
+	if !who.State.Can(kind) {
+		msg := map[attendance.State]string{
+			attendance.Away:    "Najprv zapíšte príchod",
+			attendance.Working: "Príchod už máte zapísaný",
+			attendance.OnBreak: "Ste na prestávke — zapíšte jej koniec alebo odchod",
+		}[who.State]
+		return TerminalResult{}, vErr("kind", msg)
+	}
+	e := attendance.Event{EmployeeID: emp, At: now.Format(attendance.TimeLayout), Kind: kind}
+	if e, err = a.appendEvent(ctx, cid, e.At[:7], e); err != nil {
+		return TerminalResult{}, err
+	}
+	a.record(ctx, cid, audit.CatPayroll, "create", "attendance", emp, "Dochádzka — "+eventSummary(who.Name, e), nil, e)
+	res := TerminalResult{Name: who.Name, Kind: kind, At: e.At}
+	av, err := a.attendanceView(ctx, cid, now.Year(), int(now.Month()))
+	if err != nil {
+		return res, err
+	}
+	today := now.Format("2006-01-02")
+	for _, r := range av.Rows {
+		if r.Employee.ID != emp {
+			continue
+		}
+		res.State = r.State
+		for _, d := range r.Days {
+			if d.Date == today {
+				res.Minutes = d.Minutes
+			}
+		}
+	}
+	res.View, err = a.terminalView(ctx, cid, cfg)
+	return res, err
+}
+
+// ---- dochádzka vo mzdách ----
+
+// PayrollAttendance je dochádzka zamestnanca za mzdový mesiac.
+type PayrollAttendance struct {
+	Hours    money.Dec `json:"hours"`    // odpracované hodiny (uzavreté zmeny), na 2 miesta
+	Problems int       `json:"problems"` // dni na kontrolu
+	Open     bool      `json:"open"`     // zmena práve trvá (nie je započítaná)
+}
+
+// attendanceHours prevedie minúty na hodiny na dve desatinné miesta.
+func attendanceHours(minutes int) money.Dec {
+	return money.FromRaw(int64(minutes) * 10000 / 60).RoundCents()
+}
+
+// payrollAttendance vráti dochádzku zamestnancov, ktorí majú v mesiaci záznam.
+func (a *App) payrollAttendance(ctx context.Context, cid int64, year, month int) (map[int64]PayrollAttendance, error) {
+	out := map[int64]PayrollAttendance{}
+	av, err := a.attendanceView(ctx, cid, year, month)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range av.Rows {
+		if len(r.Days) == 0 {
+			continue
+		}
+		pa := PayrollAttendance{Hours: attendanceHours(r.Minutes), Problems: r.Problems}
+		for _, d := range r.Days {
+			pa.Open = pa.Open || d.Open
+		}
+		out[r.Employee.ID] = pa
+	}
+	return out, nil
+}
+
+// PayrollHoursFromAttendance prevezme odpracované hodiny z dochádzky do
+// vstupov miezd zamestnancov s hodinovou mzdou. Zamestnanca s dňami na
+// kontrolu alebo s práve trvajúcou zmenou vynechá — hodiny by neboli úplné.
+func (a *App) PayrollHoursFromAttendance(ctx context.Context, cid int64, year, month int) (PayrollView, error) {
+	v, err := a.Payroll(ctx, cid, year, month)
+	if err != nil {
+		return v, err
+	}
+	if err := a.Require(ctx, cid, auth.PermLedgerWrite); err != nil {
+		return v, err
+	}
+	if v.Closed {
+		return v, vErr("month", fmt.Sprintf("Mzdy za %d/%d sú uzavreté — najprv ich otvorte", month, year))
+	}
+	inputs := make([]payroll.Input, 0, len(v.Rows))
+	var skipped []string
+	n := 0
+	for _, r := range v.Rows {
+		in := r.Input
+		if at, ok := v.Attendance[r.Employee.ID]; ok && r.Employee.Hourly {
+			switch {
+			case at.Problems > 0:
+				skipped = append(skipped, r.Employee.Name()+" (dochádzka na kontrolu)")
+			case at.Open:
+				skipped = append(skipped, r.Employee.Name()+" (zmena ešte trvá)")
+			default:
+				in.Hours = at.Hours
+				n++
+			}
+		}
+		inputs = append(inputs, in)
+	}
+	if n == 0 {
+		msg := "Žiadny zamestnanec s hodinovou mzdou nemá v tomto mesiaci dochádzku"
+		if len(skipped) > 0 {
+			msg = "Hodiny sa nedali prevziať: " + strings.Join(skipped, ", ")
+		}
+		return v, vErr("attendance", msg)
+	}
+	out, err := a.SavePayroll(ctx, cid, year, month, inputs)
+	if err != nil {
+		return out, err
+	}
+	out.Skipped = skipped
+	return out, nil
+}
