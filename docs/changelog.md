@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Mzdy: práca nadčas.** Nové pole Nadčas (hod.): Fiškus vypočíta mzdu
+  za nadčas (mesačná mzda / fond × hodiny) a zvýhodnenie 25 % priemerného
+  zárobku. Čas nad fond z dochádzky sa ponúkne ako hodiny nadčasu.
 - **Dochádzka: kontrola rozpisu.** Pri dňoch s naplánovanou zmenou sa
   vypíše meškanie, skorší odchod a zmena, na ktorú zamestnanec neprišiel;
   súčet za mesiac je v prehľade, vo výkaze, na tlači a v exporte.

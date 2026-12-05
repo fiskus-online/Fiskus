@@ -1146,3 +1146,57 @@ func TestAttendancePlanCheck(t *testing.T) {
 		t.Errorf("po zrušení rozpisu: %v, zmeškané %d", err, v.Rows[0].MissedDays)
 	}
 }
+
+func TestPayrollOvertime(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	// 1 740 € pri 40 h týždenne: pravdepodobný priemerný zárobok 10,0385 €/h
+	emp, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Nela", LastName: "Nadčasová", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1740"), Hours: m.MustParse("40")})
+	v, err := a.SavePayroll(ctx, cid, 2026, 12, []payroll.Input{{EmployeeID: emp.ID, OvertimeHours: m.MustParse("10")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := v.Rows[0].Result
+	// zvýhodnenie 10 h × 10,0385 × 25 % = 25,10
+	if !r.OvertimePay.Equal(m.MustParse("25.1")) {
+		t.Errorf("zvýhodnenie za nadčas %s, chcem 25.10", r.OvertimePay)
+	}
+	// mzda za nadčas = 1 740 × 10 / fond pracovného času decembra (168 alebo 184 h podľa sviatkov)
+	if !r.OvertimeWage.Equal(m.MustParse("103.57")) && !r.OvertimeWage.Equal(m.MustParse("94.57")) {
+		t.Errorf("mzda za nadčas %s", r.OvertimeWage)
+	}
+	if want := m.MustParse("1740").Add(r.OvertimeWage).Add(r.OvertimePay); !r.Gross.Equal(want) {
+		t.Errorf("hrubá mzda %s, chcem %s", r.Gross, want)
+	}
+	if _, err := a.SavePayroll(ctx, cid, 2026, 12, []payroll.Input{{EmployeeID: emp.ID, OvertimeHours: m.MustParse("-1")}}); err == nil {
+		t.Error("záporné hodiny nadčasu prešli")
+	}
+
+	// dochádzka navrhne čas nad fond, ale sama ho do miezd neprenesie
+	part, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Ota", LastName: "Krátky", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("300"), Hours: m.MustParse("1")})
+	for at, k := range map[string]attendance.Kind{"2026-12-01T08:00": attendance.In, "2026-12-01T18:00": attendance.Out} {
+		if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: part.ID, At: at, Kind: k}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v, err = a.Payroll(ctx, cid, 2026, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	over := v.Attendance[part.ID].OverHours
+	if over.Sign() <= 0 || over.Cmp(m.MustParse("10")) >= 0 {
+		t.Errorf("čas nad fond %s, čakám medzi 0 a 10 h", over)
+	}
+	if _, err := a.PayrollHoursFromAttendance(ctx, cid, 2026, 12); err == nil {
+		t.Error("čas nad fond sa nemá preberať sám")
+	}
+	v, _ = a.Payroll(ctx, cid, 2026, 12)
+	for _, row := range v.Rows {
+		if row.Employee.ID == part.ID && !row.Input.OvertimeHours.IsZero() {
+			t.Errorf("nadčas sa prevzal sám: %s", row.Input.OvertimeHours)
+		}
+	}
+}

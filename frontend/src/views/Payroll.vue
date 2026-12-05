@@ -20,7 +20,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatMoney } from '../lib/format.js'
 import { payrollColumns } from '../lib/columns.js'
-import { attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
+import { attendanceOvertime, isAgreement, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -314,6 +314,11 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <button v-if="editable && form && attendanceNote(view.attendance[row.employee.id]).usable" type="button" class="linkish"
             @click="form.leaveHours = attendanceLeave(view.attendance[row.employee.id]).value">použiť ako hodiny dovolenky</button>
         </p>
+        <p v-if="!view.closed && attendanceOvertime(view.attendance?.[row.employee.id], row.employee)" class="att">
+          <i class="pi pi-stopwatch" /> <span>{{ attendanceOvertime(view.attendance[row.employee.id], row.employee).text }}</span>
+          <button v-if="editable && form" type="button" class="linkish" title="O práci nadčas rozhoduje zamestnávateľ — použite, ak bola nariadená alebo odsúhlasená"
+            @click="form.overtimeHours = attendanceOvertime(view.attendance[row.employee.id], row.employee).value">použiť ako nadčas</button>
+        </p>
         <p v-if="!view.closed && attendanceManual(view.attendance?.[row.employee.id])" class="att">
           <i class="pi pi-info-circle" /> <span>{{ attendanceManual(view.attendance[row.employee.id]) }}</span>
         </p>
@@ -328,6 +333,9 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <FormField label="Odmeny a príplatky" :error="errors.extra"><InputText v-model="form.extra" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Mzdové zvýhodnenia" :error="errors.surcharges" hint="noc, sobota, nedeľa, sviatok"><InputText v-model="form.surcharges" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Dovolenka (hod.)" :error="errors.leaveHours" :hint="row.employee.hourly ? 'aj sviatok; náhrada z priemerného zárobku' : 'náhrada z priemerného zárobku'"><InputText v-model="form.leaveHours" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
+          <FormField v-if="!isAgreement(row.employee.contract)" label="Nadčas (hod.)" :error="errors.overtimeHours" :hint="row.employee.hourly ? 'zvýhodnenie 25 %; hodiny sú v odpracovaných' : 'mzda a zvýhodnenie 25 %'">
+            <InputText v-model="form.overtimeHours" size="small" inputmode="decimal" class="num" :disabled="!editable" />
+          </FormField>
           <FormField label="Priemerný zárobok (€/h)" :error="errors.avgHourly" hint="prázdne = vypočíta Fiškus"><InputText v-model="form.avgHourly" size="small" inputmode="decimal" class="num" :placeholder="Number(row.result.avgHourly) ? dec4(row.result.avgHourly) : ''" :disabled="!editable" /></FormField>
           <FormField label="Iná náhrada mzdy" :error="errors.leave" hint="suma, napr. prekážky v práci"><InputText v-model="form.leave" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <fieldset class="sick" :disabled="!editable">
@@ -355,6 +363,8 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <tbody>
             <tr><td>Základná mzda</td><td class="num">{{ formatAmount(row.result.baseWage) }}</td></tr>
             <tr v-if="Number(row.input.extra)"><td>Odmeny a príplatky</td><td class="num">{{ formatAmount(row.input.extra) }}</td></tr>
+            <tr v-if="Number(row.result.overtimeWage)"><td>Mzda za nadčas ({{ formatAmount(row.input.overtimeHours) }} h)</td><td class="num">{{ formatAmount(row.result.overtimeWage) }}</td></tr>
+            <tr v-if="Number(row.result.overtimePay)"><td>Zvýhodnenie za nadčas (25 %)</td><td class="num">{{ formatAmount(row.result.overtimePay) }}</td></tr>
             <tr v-if="Number(row.result.surcharges)"><td>Mzdové zvýhodnenia (noc, víkend, sviatok)</td><td class="num">{{ formatAmount(row.result.surcharges) }}</td></tr>
             <tr v-if="Number(row.result.leave ?? row.input.leave)"><td>Náhrada mzdy</td><td class="num">{{ formatAmount(row.result.leave ?? row.input.leave) }}</td></tr>
             <tr class="sum"><td>Hrubá mzda</td><td class="num">{{ formatAmount(row.result.gross) }}</td></tr>
