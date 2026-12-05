@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -566,5 +567,151 @@ func TestAttendanceAbsenceFund(t *testing.T) {
 	}
 	if r := v.Rows[0]; r.OverMinutes != 600-r.FundMinutes || r.UnexcusedMinutes != 600 {
 		t.Errorf("neospravedlnená sa k fondu neráta: nad fond %d, neospravedlnená %d", r.OverMinutes, r.UnexcusedMinutes)
+	}
+}
+
+func TestAttendanceCard(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	now := time.Date(2026, 12, 1, 7, 55, 0, 0, time.Local)
+	a.Now = func() time.Time { return now }
+	jana, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Jana", LastName: "Čipová", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	ivan, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Ivan", LastName: "Kartový", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	gone, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Ján", LastName: "Bývalý", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", End: "2026-06-30", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	st, err := a.SaveAttendanceSettings(ctx, cid, AttendanceSettingsInput{Terminal: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.TrimPrefix(st.Path, "/terminal/")
+
+	bad := []struct {
+		name string
+		emp  int64
+		code string
+	}{
+		{"krátky kód", jana.ID, "12345"},
+		{"dlhý kód", jana.ID, strings.Repeat("9", 65)},
+		{"medzera v kóde", jana.ID, "0012 345678"},
+		{"neexistujúci zamestnanec", 999, "0012345678"},
+	}
+	for _, tt := range bad {
+		if _, err := a.SetAttendanceCard(ctx, cid, tt.emp, tt.code); err == nil {
+			t.Errorf("%s: prešlo", tt.name)
+		}
+	}
+	if st, err = a.SetAttendanceCard(ctx, cid, jana.ID, " 0012345678 "); err != nil || !st.HasCard[jana.ID] || st.HasCard[ivan.ID] {
+		t.Fatal(st, err)
+	}
+	if _, err := a.SetAttendanceCard(ctx, cid, ivan.ID, "0012345678"); err == nil {
+		t.Error("ten istý čip dostali dvaja zamestnanci")
+	}
+	if _, err := a.SetAttendanceCard(ctx, cid, jana.ID, "0012345678"); err != nil {
+		t.Errorf("opätovné priradenie toho istého čipu: %v", err)
+	}
+	if _, err := a.SetAttendanceCard(ctx, cid, ivan.ID, "AB-77-C3"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SetAttendanceCard(ctx, cid, gone.ID, "0099887766"); err != nil {
+		t.Fatal(err)
+	}
+	// kód sa neukladá čitateľne
+	raw, _ := a.Store.GetSetting(ctx, attendanceCfgKey(cid))
+	if strings.Contains(raw, "0012345678") || strings.Contains(raw, "AB-77-C3") {
+		t.Error("kód čipu je v nastavení čitateľný")
+	}
+
+	v, err := a.Terminal(ctx, token)
+	if err != nil || len(v.Employees) != 2 || !v.Employees[0].HasCard || v.Employees[0].HasPIN {
+		t.Fatalf("terminál: %+v %v", v, err)
+	}
+	who, err := a.TerminalCard(ctx, token, "0012345678")
+	if err != nil || who.ID != jana.ID || who.State != attendance.Away {
+		t.Fatalf("priloženie čipu: %+v %v", who, err)
+	}
+	fails := []struct {
+		name string
+		code string
+		want error
+	}{
+		{"neznámy čip", "0000000000", ErrTerminalCard},
+		{"prázdny kód", "", ErrTerminalCard},
+	}
+	for _, tt := range fails {
+		if _, err := a.TerminalCard(ctx, token, tt.code); !errors.Is(err, tt.want) {
+			t.Errorf("%s: %v", tt.name, err)
+		}
+	}
+	if _, err := a.TerminalCard(ctx, token, "0099887766"); err == nil || errors.Is(err, ErrTerminalCard) {
+		t.Errorf("čip bývalého zamestnanca: %v", err)
+	}
+	if _, err := a.TerminalCard(ctx, "x", "0012345678"); !errors.Is(err, ErrTerminalNotFound) {
+		t.Errorf("neplatný odkaz: %v", err)
+	}
+
+	steps := []struct {
+		name    string
+		code    string
+		kind    attendance.Kind
+		at      time.Time
+		invalid bool
+		state   attendance.State
+		minutes int
+	}{
+		{name: "odchod bez príchodu", code: "0012345678", kind: attendance.Out, at: now, invalid: true},
+		{name: "príchod", code: "0012345678", kind: attendance.In, at: now, state: attendance.Working},
+		{name: "druhý príchod", code: "0012345678", kind: attendance.In, at: now.Add(time.Minute), invalid: true},
+		{name: "príchod druhého", code: "AB-77-C3", kind: attendance.In, at: now.Add(2 * time.Minute), state: attendance.Working},
+		{name: "odchod", code: "0012345678", kind: attendance.Out, at: now.Add(5 * time.Hour), state: attendance.Away, minutes: 300},
+	}
+	for _, st := range steps {
+		now = st.at
+		r, err := a.TerminalPunchCard(ctx, token, st.code, st.kind)
+		switch {
+		case st.invalid:
+			if err == nil {
+				t.Errorf("%s: prešlo", st.name)
+			}
+		case err != nil:
+			t.Fatalf("%s: %v", st.name, err)
+		case r.State != st.state || r.Minutes != st.minutes || r.Kind != st.kind:
+			t.Errorf("%s: %+v", st.name, r)
+		}
+	}
+	if _, err := a.TerminalPunchCard(ctx, token, "0000000000", attendance.In); !errors.Is(err, ErrTerminalCard) {
+		t.Errorf("zápis neznámym čipom: %v", err)
+	}
+	// udalosť z čipu nie je ručná
+	av, _ := a.Attendance(ctx, cid, 2026, 12)
+	for _, r := range av.Rows {
+		for _, d := range r.Days {
+			for _, e := range d.Events {
+				if e.Manual {
+					t.Errorf("udalosť z čipu je označená ako ručná: %+v", e)
+				}
+			}
+		}
+	}
+
+	// zrušenie čipu
+	if st, err = a.SetAttendanceCard(ctx, cid, jana.ID, ""); err != nil || st.HasCard[jana.ID] {
+		t.Fatal(st, err)
+	}
+	if _, err := a.TerminalCard(ctx, token, "0012345678"); !errors.Is(err, ErrTerminalCard) {
+		t.Errorf("zrušený čip: %v", err)
+	}
+
+	// priveľa neznámych čipov zamkne priloženie čipu na 5 minút
+	for i := 0; i < cardMaxFails; i++ {
+		a.TerminalCard(ctx, token, fmt.Sprintf("zly-cip-%02d", i))
+	}
+	if _, err := a.TerminalCard(ctx, token, "AB-77-C3"); !errors.Is(err, ErrTerminalLocked) {
+		t.Errorf("po %d neznámych čipoch: %v", cardMaxFails, err)
+	}
+	now = now.Add(pinWindow + time.Minute)
+	if _, err := a.TerminalCard(ctx, token, "AB-77-C3"); err != nil {
+		t.Errorf("po uplynutí zámku: %v", err)
 	}
 }

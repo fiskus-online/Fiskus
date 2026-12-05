@@ -83,6 +83,10 @@ func seedAttendance(ctx context.Context, a *app.App, c store.Company, ids []int6
 			return err
 		}
 	}
+	// elektrikár sa hlási aj čipom (kód ukážkového čipu 0004821973)
+	if _, err := a.SetAttendanceCard(ctx, c.ID, ids[0], "0004821973"); err != nil {
+		return err
+	}
 	// brigádnik chodí popoludní — má vlastnú pracovnú dobu
 	if _, err := a.SetAttendanceWorkTime(ctx, c.ID, ids[2], app.WorkTime{From: "13:00", To: "18:00"}); err != nil {
 		return err

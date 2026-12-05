@@ -47,6 +47,8 @@ type attendanceConfig struct {
 	WorkTo    string            `json:"workTo,omitempty"`   // pracovná doba do
 	BreakAt   string            `json:"breakAt,omitempty"`  // čas prestávky
 	Pins      map[string]string `json:"pins"`               // zamestnanec → odtlačok PIN-u
+	// Cards sú čipy alebo karty zamestnancov (zamestnanec → odtlačok kódu).
+	Cards map[string]string `json:"cards,omitempty"`
 	// Work je vlastná pracovná doba zamestnanca (zamestnanec → doba); kto ju
 	// nemá, riadi sa pracovnou dobou firmy.
 	Work map[string]WorkTime `json:"work,omitempty"`
@@ -114,6 +116,7 @@ var (
 	ErrTerminalNotFound = errors.New("odkaz na dochádzkový terminál neplatí — vytvorte nový v časti Dochádzka")
 	ErrTerminalPIN      = errors.New("nesprávny PIN")
 	ErrTerminalLocked   = errors.New("priveľa nesprávnych pokusov — skúste to o 5 minút")
+	ErrTerminalCard     = errors.New("neznámy čip — priraďte ho zamestnancovi v časti Dochádzka")
 )
 
 // terminalActor je aktér zápisov z terminálu (audit).
@@ -128,8 +131,9 @@ type AttendanceSettings struct {
 	WorkTo    string `json:"workTo"`
 	BreakAt   string `json:"breakAt"` // čas prestávky; prázdne = polovica zmeny
 	// Work je vlastná pracovná doba zamestnancov, ktorí sa neriadia firemnou.
-	Work   map[int64]WorkTime `json:"work"`
-	HasPIN map[int64]bool     `json:"hasPin"`
+	Work    map[int64]WorkTime `json:"work"`
+	HasPIN  map[int64]bool     `json:"hasPin"`
+	HasCard map[int64]bool     `json:"hasCard"` // zamestnanec má čip alebo kartu
 }
 
 // AttendanceRow je dochádzka zamestnanca za mesiac.
@@ -176,7 +180,12 @@ func (a *App) attendanceCfg(ctx context.Context, cid int64) (attendanceConfig, e
 
 func (c attendanceConfig) view() AttendanceSettings {
 	s := AttendanceSettings{Terminal: c.Token != "", AutoBreak: c.AutoBreak, WorkFrom: c.WorkFrom, WorkTo: c.WorkTo, BreakAt: c.BreakAt,
-		HasPIN: map[int64]bool{}, Work: map[int64]WorkTime{}}
+		HasPIN: map[int64]bool{}, HasCard: map[int64]bool{}, Work: map[int64]WorkTime{}}
+	for k := range c.Cards {
+		if id, err := strconv.ParseInt(k, 10, 64); err == nil {
+			s.HasCard[id] = true
+		}
+	}
 	for k, w := range c.Work {
 		if id, err := strconv.ParseInt(k, 10, 64); err == nil {
 			s.Work[id] = w
@@ -191,6 +200,12 @@ func (c attendanceConfig) view() AttendanceSettings {
 		}
 	}
 	return s
+}
+
+// cardHash je odtlačok kódu čipu; bez zamestnanca, aby sa čip dal vyhľadať.
+func cardHash(salt, code string) string {
+	h := sha256.Sum256([]byte(salt + ":card:" + code))
+	return hex.EncodeToString(h[:])
 }
 
 func pinHash(salt string, emp int64, pin string) string {
@@ -593,6 +608,65 @@ func (a *App) SetAttendanceWorkTime(ctx context.Context, cid, emp int64, w WorkT
 	return c.view(), nil
 }
 
+// Čip alebo karta: kód má 6 až 64 znakov bez medzier.
+const (
+	cardMinLen = 6
+	cardMaxLen = 64
+)
+
+// SetAttendanceCard priradí zamestnancovi čip alebo kartu na terminál;
+// prázdny kód priradenie zruší. Kód sa neukladá čitateľne.
+func (a *App) SetAttendanceCard(ctx context.Context, cid, emp int64, code string) (AttendanceSettings, error) {
+	if err := a.requireBusiness(ctx, cid, auth.PermLedgerWrite); err != nil {
+		return AttendanceSettings{}, err
+	}
+	b, err := a.employeeBook(ctx, cid)
+	if err != nil {
+		return AttendanceSettings{}, err
+	}
+	i := indexEmployee(b.List, emp)
+	if i < 0 {
+		return AttendanceSettings{}, vErr("employee", "Zamestnanec neexistuje")
+	}
+	code = strings.TrimSpace(code)
+	if n := len([]rune(code)); code != "" && (n < cardMinLen || n > cardMaxLen || strings.ContainsAny(code, " \t\r\n")) {
+		return AttendanceSettings{}, vErr("code", "Kód čipu má 6 až 64 znakov bez medzier")
+	}
+	attendanceMu.Lock()
+	defer attendanceMu.Unlock()
+	c, err := a.attendanceCfg(ctx, cid)
+	if err != nil {
+		return AttendanceSettings{}, err
+	}
+	if c.Salt == "" {
+		if err := a.saveAttendanceCfg(ctx, cid, &c); err != nil {
+			return AttendanceSettings{}, err
+		}
+	}
+	key := strconv.FormatInt(emp, 10)
+	summary := "Čip na dochádzkový terminál priradený: "
+	if code == "" {
+		delete(c.Cards, key)
+		summary = "Čip na dochádzkový terminál zrušený: "
+	} else {
+		h := cardHash(c.Salt, code)
+		for k, other := range c.Cards {
+			if k != key && other == h {
+				return AttendanceSettings{}, vErr("code", "Tento čip už má iný zamestnanec")
+			}
+		}
+		if c.Cards == nil {
+			c.Cards = map[string]string{}
+		}
+		c.Cards[key] = h
+	}
+	if err := a.saveAttendanceCfg(ctx, cid, &c); err != nil {
+		return AttendanceSettings{}, err
+	}
+	a.record(ctx, cid, audit.CatPayroll, "update", "attendance_card", emp, summary+b.List[i].Name(), nil, nil)
+	return c.view(), nil
+}
+
 // ---- terminál ----
 
 // TerminalEmployee je zamestnanec na termináli.
@@ -602,6 +676,8 @@ type TerminalEmployee struct {
 	State  attendance.State `json:"state"`
 	Since  string           `json:"since"`
 	HasPIN bool             `json:"hasPin"`
+	// HasCard: zamestnanec sa hlási čipom (meno bez PIN-u sa potom nedá ťuknúť).
+	HasCard bool `json:"hasCard"`
 }
 
 // TerminalView je obsah terminálu.
@@ -660,7 +736,7 @@ func (a *App) terminalView(ctx context.Context, cid int64, cfg attendanceConfig)
 			continue
 		}
 		v.Employees = append(v.Employees, TerminalEmployee{ID: e.ID, Name: e.Name(), State: r.State, Since: r.Since,
-			HasPIN: cfg.Pins[strconv.FormatInt(e.ID, 10)] != ""})
+			HasPIN: cfg.Pins[strconv.FormatInt(e.ID, 10)] != "", HasCard: cfg.Cards[strconv.FormatInt(e.ID, 10)] != ""})
 	}
 	return v, nil
 }
@@ -674,18 +750,24 @@ func (a *App) Terminal(ctx context.Context, token string) (TerminalView, error) 
 	return a.terminalView(ctx, cid, cfg)
 }
 
-// zámok po nesprávnych PIN-och: 5 pokusov, potom 5 minút
+// zámok po nesprávnych PIN-och: 5 pokusov, potom 5 minút; neznáme čipy
+// majú spoločný zámok firmy s vyšším stropom (zlé načítanie nie je útok)
 var pinGuard = struct {
 	sync.Mutex
 	fails map[string][]time.Time
 }{fails: map[string][]time.Time{}}
 
 const (
-	pinMaxFails = 5
-	pinWindow   = 5 * time.Minute
+	pinMaxFails  = 5
+	cardMaxFails = 20
+	pinWindow    = 5 * time.Minute
 )
 
 func pinBlocked(key string, now time.Time, fail bool) bool {
+	return guardBlocked(key, now, fail, pinMaxFails)
+}
+
+func guardBlocked(key string, now time.Time, fail bool, max int) bool {
 	pinGuard.Lock()
 	defer pinGuard.Unlock()
 	recent := pinGuard.fails[key][:0]
@@ -698,7 +780,7 @@ func pinBlocked(key string, now time.Time, fail bool) bool {
 		recent = append(recent, now)
 	}
 	pinGuard.fails[key] = recent
-	return len(recent) >= pinMaxFails && !fail
+	return len(recent) >= max && !fail
 }
 
 func pinReset(key string) {
@@ -726,6 +808,69 @@ func (a *App) TerminalPunch(ctx context.Context, token string, emp int64, pin st
 		return TerminalResult{}, ErrTerminalPIN
 	}
 	pinReset(guard)
+	return a.terminalWrite(ctx, cid, cfg, emp, kind)
+}
+
+// cardEmployee nájde zamestnanca podľa kódu čipu.
+func (a *App) cardEmployee(cid int64, cfg attendanceConfig, code string) (int64, error) {
+	now := a.now()
+	guard := fmt.Sprintf("%d:card", cid)
+	if guardBlocked(guard, now, false, cardMaxFails) {
+		return 0, ErrTerminalLocked
+	}
+	code = strings.TrimSpace(code)
+	if code != "" {
+		want := cardHash(cfg.Salt, code)
+		for k, h := range cfg.Cards {
+			if subtle.ConstantTimeCompare([]byte(h), []byte(want)) == 1 {
+				if id, err := strconv.ParseInt(k, 10, 64); err == nil {
+					return id, nil
+				}
+			}
+		}
+	}
+	guardBlocked(guard, now, true, cardMaxFails)
+	return 0, ErrTerminalCard
+}
+
+// TerminalCard zistí, komu patrí priložený čip: vráti zamestnanca a jeho stav.
+func (a *App) TerminalCard(ctx context.Context, token, code string) (TerminalEmployee, error) {
+	cid, cfg, err := a.terminalCompany(ctx, token)
+	if err != nil {
+		return TerminalEmployee{}, err
+	}
+	emp, err := a.cardEmployee(cid, cfg, code)
+	if err != nil {
+		return TerminalEmployee{}, err
+	}
+	v, err := a.terminalView(ctx, cid, cfg)
+	if err != nil {
+		return TerminalEmployee{}, err
+	}
+	for _, e := range v.Employees {
+		if e.ID == emp {
+			return e, nil
+		}
+	}
+	return TerminalEmployee{}, vErr("employee", "Zamestnanec nie je v evidencii")
+}
+
+// TerminalPunchCard zapíše udalosť z terminálu po priložení čipu (bez PIN-u).
+func (a *App) TerminalPunchCard(ctx context.Context, token, code string, kind attendance.Kind) (TerminalResult, error) {
+	cid, cfg, err := a.terminalCompany(ctx, token)
+	if err != nil {
+		return TerminalResult{}, err
+	}
+	emp, err := a.cardEmployee(cid, cfg, code)
+	if err != nil {
+		return TerminalResult{}, err
+	}
+	return a.terminalWrite(auth.WithActor(ctx, terminalActor), cid, cfg, emp, kind)
+}
+
+// terminalWrite zapíše udalosť overeného zamestnanca, ak nadväzuje na jeho stav.
+func (a *App) terminalWrite(ctx context.Context, cid int64, cfg attendanceConfig, emp int64, kind attendance.Kind) (TerminalResult, error) {
+	now := a.now()
 	if !kind.Known() {
 		return TerminalResult{}, vErr("kind", "Neznáma udalosť")
 	}

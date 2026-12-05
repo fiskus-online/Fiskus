@@ -27,6 +27,31 @@ nedostane. Po piatich nesprávnych PIN-och sa zápis zamestnanca na
 5 minút zablokuje. Ak sa odkaz dostane, kam nemá, tlačidlom **Vytvoriť
 nový odkaz** starý prestane platiť.
 
+### Čip alebo karta namiesto PIN-u
+
+K tabletu môžete pripojiť čítačku čipov alebo kariet (RFID) cez USB alebo
+Bluetooth — takú, ktorá sa správa ako klávesnica: načítaný kód „napíše“
+a potvrdí Enterom. Rovnako funguje ručná čítačka čiarových a QR kódov.
+
+1. V **Nastavení** dochádzky, časť **Čip alebo karta**, kliknite do poľa
+   zamestnanca a priložte jeho čip k čítačke. Kód sa vyplní a uloží.
+   Fiškus kód neukladá čitateľne; jeden čip môže mať iba jeden
+   zamestnanec.
+2. Na termináli stačí čip priložiť — netreba ťukať na meno ani písať PIN.
+   Kto nie je v práci, má hneď zapísaný **Príchod**. Kto je v práci alebo
+   na prestávke, vyberie jedným ťuknutím, čo zapisuje (Prestávka, Koniec
+   prestávky, Odchod).
+
+Čip a PIN sa dajú kombinovať: kto čip zabudne, prihlási sa menom
+a PIN-om. Zamestnanec, ktorý má iba čip, má pri mene napísané „iba
+čipom“. Neznámy čip terminál odmietne; po 20 neznámych čipoch za
+5 minút sa prikladanie čipov na 5 minút zablokuje. Stratený čip zrušíte
+krížikom pri zamestnancovi.
+
+Kamera tabletu sa na čítanie QR kódov nepoužíva — prehliadač ju bez
+zabezpečeného spojenia (HTTPS) nesprístupní, a nainštalovaný Fiškus beží
+v domácej sieti bez neho.
+
 **Nainštalovaný Fiškus (počítač):** tablet sa pripája na počítač v tej
 istej sieti. Zapnite **Nastavenia → Mobil v sieti**; odkaz na terminál sa
 zmení na adresu počítača v sieti. Tablet netreba párovať, počítač však musí
