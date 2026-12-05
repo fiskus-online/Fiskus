@@ -58,6 +58,7 @@ func TestPayrollAPI(t *testing.T) {
 	e.do("POST", base+"/payroll/2026/3/payment-order", `{"keys":[]}`, 422, nil)
 	// mesačný výkaz poistného: chýbajú údaje (VS, deň výplaty, zostavovateľ, RČ)
 	e.do("GET", base+"/payroll/2026/3/mvpp", nil, 422, nil)
+	e.do("GET", base+"/payroll/2026/3/mvpp?typ=X", nil, 422, nil)
 	e.do("GET", base+"/payroll/2026/3/zp/25", nil, 422, nil)
 	e.do("GET", base+"/payroll/2026/3/zp/25?typ=X", nil, 422, nil)
 	// ročné zúčtovanie

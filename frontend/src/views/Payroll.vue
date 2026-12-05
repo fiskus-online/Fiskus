@@ -124,10 +124,15 @@ const postOpen = ref(false)
 const postBusy = ref(false)
 // mesačný výkaz poistného pre Sociálnu poisťovňu (XML)
 const mvppBusy = ref(false)
-async function downloadMVPP() {
+const mvppMenu = ref(null)
+const mvppItems = [
+  { label: 'Riadny výkaz', icon: 'pi pi-file-export', command: () => downloadMVPP('R') },
+  { label: 'Opravný výkaz', icon: 'pi pi-replay', command: () => downloadMVPP('O') },
+]
+async function downloadMVPP(kind) {
   mvppBusy.value = true
   try {
-    const { blob, name } = await api.payrollMVPP(session.companyId, year.value, month.value)
+    const { blob, name } = await api.payrollMVPP(session.companyId, year.value, month.value, kind)
     saveBlob(blob, name)
     toast.add({ severity: 'success', summary: 'Výkaz stiahnutý', detail: `${name} nahrajte na portáli Sociálnej poisťovne (eSlužby → Odvádzatelia poistného).`, life: 8000 })
   } catch (e) {
@@ -202,7 +207,11 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
       <span v-if="view?.closed" class="tag" data-tone="paid" :title="`uzavrel ${view.closedBy} ${fmtClosed(view.closedAt)}`"><span class="tag-text"><i class="pi pi-lock" /> uzavreté</span></span>
       <div class="spacer" />
       <ExportButton v-if="rows.length" :name="`Mzdy ${periodLabel(year, month)}`" :columns="payrollColumns" :rows="rows" />
-      <Button v-if="view?.closed && rows.length && year >= 2026" label="Výkaz SP (XML)" icon="pi pi-file-export" severity="secondary" size="small" outlined :loading="mvppBusy" @click="downloadMVPP" />
+      <template v-if="view?.closed && rows.length && year >= 2026">
+        <Button label="Výkaz SP" icon="pi pi-angle-down" icon-pos="right" severity="secondary" size="small" outlined :loading="mvppBusy"
+          aria-haspopup="true" aria-controls="mvpp-menu" @click="(e) => mvppMenu.toggle(e)" />
+        <Menu id="mvpp-menu" ref="mvppMenu" :model="mvppItems" popup />
+      </template>
       <template v-if="view?.closed && rows.length">
         <Button label="Výkazy ZP" icon="pi pi-angle-down" icon-pos="right" severity="secondary" size="small" outlined :loading="zpBusy"
           aria-haspopup="true" aria-controls="zp-menu" @click="(e) => zpMenu.toggle(e)" />
