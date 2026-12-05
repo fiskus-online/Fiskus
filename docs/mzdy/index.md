@@ -113,8 +113,22 @@ v dňoch (pri päťdňovom pracovnom týždni). Dohodárom dovolenka nepatrí.
 - **Prenos** je zostatok z minulého roka podľa evidencie vo Fiškuse. Ak
   ste Fiškus začali používať v priebehu roka, zadajte prenos ručne.
 
-Krátenie dovolenky pre neospravedlnenú neprítomnosť alebo dlhú
-prekážku v práci (§ 109 Zákonníka práce) Fiškus nepočíta.
+**Krátenie dovolenky** (§ 109 Zákonníka práce) je právo zamestnávateľa,
+nie povinnosť, preto ho Fiškus počíta, až keď ho v detaile zamestnanca
+zapnete:
+
+- **za zameškané pracovné dni** (PN, rodičovská dovolenka a iné dôvody
+  z § 109 ods. 1): za prvých 100 dní 1/12 ročnej výmery, za každých
+  ďalších 21 dní ďalšia 1/12. Fiškus ponúkne pracovné dni PN zadané vo
+  mzdách roka; iný počet zadáte ručne — napr. ak pripočítate rodičovskú
+  dovolenku alebo odpočítate PN pre pracovný úraz, za ktorú sa nekráti.
+  Dvanástiny zaokrúhľuje na pol dňa nadol.
+- **za neospravedlnene zameškané zmeny**: 1 alebo 2 dni za zmenu, podľa
+  vášho rozhodnutia; kratšie časti zmien sa sčítajú.
+
+Ak pracovný pomer trval celý rok, po krátení ostane aspoň týždeň
+dovolenky. Krátenie pre výkon trestu a prepočet nároku pri menej ako
+60 odpracovaných dňoch pre dlhú neprítomnosť Fiškus nepočíta.
 
 ## Ako Fiškus počíta
 

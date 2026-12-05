@@ -79,6 +79,49 @@ func TestLeaves(t *testing.T) {
 	if _, err := a.SaveLeave(ctx, cid, 2026, 2, LeaveSetting{}); err == nil {
 		t.Error("dohodár bez dovolenky prešiel")
 	}
+	// krátenie § 109: PN 5. 1. – 29. 5. 2026 (z miezd), potom ručne a neospravedlnené zmeny
+	for mo := 1; mo <= 5; mo++ {
+		in := payroll.Input{EmployeeID: jana.ID, Sick: []payroll.SickSpell{{Start: "2026-01-05", End: "2026-05-29"}}}
+		if mo == 3 {
+			in.LeaveHours = m.MustParse("40")
+		}
+		if _, err := a.SavePayroll(ctx, cid, 2026, mo, []payroll.Input{in}); err != nil {
+			t.Fatal(mo, err)
+		}
+	}
+	base := LeaveSetting{CarrySet: true, Carry: m.MustParse("10")}
+	cuts := []struct {
+		name      string
+		set       func(*LeaveSetting)
+		missed    int
+		cut, left string
+	}{
+		{"bez krátenia", func(s *LeaveSetting) {}, 0, "0.00", "28.50"},
+		// 101 pracovných dní PN (bez sviatkov 6. 1., 3. 4., 6. 4., 1. 5.; 8. 5. je v roku 2026 pracovný deň): 1/12 z 25 = 2,08 → 2
+		{"PN z miezd", func(s *LeaveSetting) { s.Cut = true }, 101, "2.00", "26.50"},
+		{"ručne 121 dní", func(s *LeaveSetting) { s.Cut, s.MissedSet, s.Missed = true, true, 121 }, 121, "4.00", "24.50"},
+		{"neospravedlnená zmena × 2", func(s *LeaveSetting) { s.Unexcused, s.UnexcusedRate = m.MustParse("1"), 2 }, 0, "2.00", "26.50"},
+	}
+	for _, tt := range cuts {
+		s := base
+		tt.set(&s)
+		v, err := a.SaveLeave(ctx, cid, 2026, jana.ID, s)
+		if err != nil {
+			t.Fatal(tt.name, err)
+		}
+		if r := v.List[0]; r.Missed != tt.missed || r.Cut.String() != tt.cut || r.Remaining.String() != tt.left {
+			t.Errorf("%s: zameškané %d (PN %d), krátenie %s, zostatok %s", tt.name, r.Missed, r.SickDays, r.Cut, r.Remaining)
+		}
+	}
+	for name, s := range map[string]LeaveSetting{
+		"záporné zmeny": {Unexcused: m.MustParse("-1")},
+		"sadzba 3":      {Unexcused: m.MustParse("1"), UnexcusedRate: 3},
+		"dni 400":       {Cut: true, MissedSet: true, Missed: 400},
+	} {
+		if _, err := a.SaveLeave(ctx, cid, 2026, jana.ID, s); err == nil {
+			t.Errorf("%s prešlo", name)
+		}
+	}
 	// výmera zo zmluvy mimo 4 – 10 týždňov
 	jana.LeaveWeeks = 2
 	if _, err := a.SaveEmployee(ctx, cid, jana); err == nil {

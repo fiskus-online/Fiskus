@@ -922,6 +922,7 @@ export const leaveColumns = [
   t('Výmera (týždne)', (r) => String(r.weeks), 10),
   t('Nárok', (r) => leaveKindLabel(r.kind), 18),
   money('Nárok dni', (r) => r.entitled),
+  money('Krátenie dni', (r) => r.cut),
   money('Prenos dni', (r) => r.carry),
   money('Čerpané dni', (r) => r.taken),
   money('Čerpané hodiny', (r) => r.takenHours),

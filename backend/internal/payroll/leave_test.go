@@ -1,6 +1,10 @@
 package payroll
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/fiskus-online/fiskus/backend/internal/money"
+)
 
 func TestLeaveWeeks(t *testing.T) {
 	tests := []struct {
@@ -47,6 +51,36 @@ func TestLeaveDays(t *testing.T) {
 		got, kind := LeaveDays(tt.weeks, tt.whole, tt.months, tt.workdays)
 		if got.String() != tt.want || kind != tt.kind {
 			t.Errorf("%s: %s %s, chcem %s %s", tt.name, got, kind, tt.want, tt.kind)
+		}
+	}
+}
+
+func TestLeaveCut(t *testing.T) {
+	tests := []struct {
+		name      string
+		weeks     int
+		entitled  string
+		whole     bool
+		missed    int
+		unexcused string
+		rate      int
+		want      string
+	}{
+		{"99 zameškaných dní nekráti", 4, "20", true, 99, "0", 1, "0.00"},
+		{"100 dní: 1/12 z 20 = 1,67 → 1,5", 4, "20", true, 100, "0", 1, "1.50"},
+		{"120 dní: stále 1/12", 4, "20", true, 120, "0", 1, "1.50"},
+		{"121 dní: 2/12 z 25 = 4,17 → 4", 5, "25", true, 121, "0", 1, "4.00"},
+		{"142 dní: 3/12 z 20 = 5", 4, "20", true, 142, "0", 1, "5.00"},
+		{"neospravedlnené 2 zmeny po 2 dni", 4, "20", true, 0, "2", 2, "4.00"},
+		{"pol zmeny, sadzba neurčená = 1 deň", 4, "20", true, 0, "0.5", 0, "0.50"},
+		{"oboje spolu", 4, "20", true, 100, "1", 1, "2.50"},
+		{"celý rok: zostane aspoň týždeň", 4, "20", true, 250, "10", 2, "15.00"},
+		{"časť roka: najviac celý nárok", 4, "10", false, 0, "10", 2, "10.00"},
+	}
+	for _, tt := range tests {
+		got := LeaveCut(tt.weeks, money.MustParse(tt.entitled), tt.whole, tt.missed, money.MustParse(tt.unexcused), tt.rate)
+		if got.String() != tt.want {
+			t.Errorf("%s: %s, chcem %s", tt.name, got, tt.want)
 		}
 	}
 }

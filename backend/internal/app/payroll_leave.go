@@ -26,6 +26,12 @@ type LeaveSetting struct {
 	CarrySet bool      `json:"carrySet"` // prenos zadaný ručne
 	Carry    money.Dec `json:"carry"`    // dni prenesené z minulého roka
 	Note     string    `json:"note"`
+	// krátenie podľa § 109 ZP — iba ak sa zamestnávateľ rozhodne krátiť
+	Cut           bool      `json:"cut"`           // krátiť za zameškané pracovné dni (ods. 1)
+	MissedSet     bool      `json:"missedSet"`     // zameškané dni zadané ručne (inak dni PN z miezd)
+	Missed        int       `json:"missed"`        // zameškané pracovné dni
+	Unexcused     money.Dec `json:"unexcused"`     // neospravedlnene zameškané zmeny (ods. 3)
+	UnexcusedRate int       `json:"unexcusedRate"` // dni krátenia za zmenu: 1 alebo 2
 }
 
 // LeaveRow je dovolenka zamestnanca za rok (v dňoch pri päťdňovom týždni).
@@ -34,6 +40,9 @@ type LeaveRow struct {
 	Weeks      int               `json:"weeks"`
 	Kind       payroll.LeaveKind `json:"kind"`
 	Entitled   money.Dec         `json:"entitled"`
+	SickDays   int               `json:"sickDays"` // pracovné dni PN z miezd roka
+	Missed     int               `json:"missed"`   // zameškané dni použité na krátenie
+	Cut        money.Dec         `json:"cut"`      // krátenie podľa § 109 ZP
 	Carry      money.Dec         `json:"carry"`
 	CarryAuto  bool              `json:"carryAuto"` // prenos vypočítaný zo zostatku minulého roka
 	Taken      money.Dec         `json:"taken"`
@@ -184,8 +193,46 @@ func (l *leaveCtx) row(e payroll.Employee, y, depth int) (LeaveRow, bool, error)
 			r.Carry, r.CarryAuto = prev.Remaining, true
 		}
 	}
-	r.Remaining = r.Entitled.Add(r.Carry).Sub(r.Taken)
-	return r, has || r.Setting.CarrySet, nil
+	if r.SickDays, err = l.sickDays(e, y); err != nil {
+		return r, false, err
+	}
+	st := r.Setting
+	if st.Cut {
+		r.Missed = r.SickDays
+		if st.MissedSet {
+			r.Missed = st.Missed
+		}
+	}
+	r.Cut = payroll.LeaveCut(r.Weeks, r.Entitled, whole, r.Missed, st.Unexcused, st.UnexcusedRate)
+	r.Remaining = r.Entitled.Sub(r.Cut).Add(r.Carry).Sub(r.Taken)
+	return r, has || st.CarrySet, nil
+}
+
+// sickDays spočíta pracovné dni PN zamestnanca v roku zo vstupov miezd.
+func (l *leaveCtx) sickDays(e payroll.Employee, y int) (int, error) {
+	seen := map[invoice.Date]bool{}
+	for m := 1; m <= 12; m++ {
+		pm, err := l.month(y, m)
+		if err != nil {
+			return 0, err
+		}
+		first, last := monthBounds(y, m)
+		for _, in := range pm.Inputs {
+			if in.EmployeeID != e.ID {
+				continue
+			}
+			for _, s := range in.Sick {
+				if _, a, b, ok := spellRange(s, first, last); ok {
+					for d := a; !d.After(b); d = d.AddDays(1) {
+						if l.days.Workday(d) && withinEmployment(e, d) {
+							seen[d] = true
+						}
+					}
+				}
+			}
+		}
+	}
+	return len(seen), nil
 }
 
 func (a *App) leaveCtx(ctx context.Context, cid int64) *leaveCtx {
@@ -249,6 +296,23 @@ func (a *App) SaveLeave(ctx context.Context, cid int64, year int, empID int64, s
 	}
 	if s.Carry.Cmp(money.FromInt(-100)) < 0 || s.Carry.Cmp(money.FromInt(100)) > 0 {
 		return LeaveView{}, vErr("carry", "Prenos dovolenky −100 až 100 dní")
+	}
+	if !s.Cut || !s.MissedSet {
+		s.MissedSet, s.Missed = false, 0
+	}
+	if s.Missed < 0 || s.Missed > 366 {
+		return LeaveView{}, vErr("missed", "Zameškané pracovné dni 0 až 366")
+	}
+	if s.Unexcused.Sign() < 0 || s.Unexcused.Cmp(money.FromInt(366)) > 0 {
+		return LeaveView{}, vErr("unexcused", "Neospravedlnené zmeny 0 až 366")
+	}
+	switch {
+	case s.Unexcused.IsZero():
+		s.UnexcusedRate = 0
+	case s.UnexcusedRate == 0:
+		s.UnexcusedRate = 1
+	case s.UnexcusedRate != 1 && s.UnexcusedRate != 2:
+		return LeaveView{}, vErr("unexcusedRate", "Za neospravedlnenú zmenu možno krátiť o 1 alebo 2 dni")
 	}
 	all := map[string]LeaveSetting{}
 	if _, err := a.loadJSON(ctx, leaveKey(cid, year), &all); err != nil {
