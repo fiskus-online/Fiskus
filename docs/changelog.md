@@ -51,7 +51,8 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 - **Návod.** Nové stránky Predaj → Adresár a Predaj → E-maily (nastavenie
   SMTP, texty správ so zástupnými znakmi, história odoslaných správ).
   Návod k mzdám je rozdelený na stránky: mzdy, dovolenka a PN, úhrady
-  a výkazy, ročné zúčtovanie, dochádzka.
+  a výkazy, ročné zúčtovanie, dochádzka. Dochádzka a dovolenky majú v návode
+  snímky obrazovky.
 - **Tlač výkazu dochádzky.** Mesačný výkaz zamestnanca na hárku A4
   s príchodmi, odchodmi, prestávkami, súčtom oproti fondu a podpismi —
   pre jedného zamestnanca alebo pre všetkých naraz.

@@ -21,6 +21,12 @@ prestávke, jej **Koniec** alebo **Odchod**. Po zápise terminál ukáže
 potvrdenie s časom a vráti sa na zoznam mien. Čas je čas počítača
 s Fiškusom, nie tabletu.
 
+![Terminál na tablete — zoznam zamestnancov so stavom](../obrazky/dochadzka-terminal.webp)
+*Terminál na tablete — zoznam zamestnancov so stavom*
+
+![Zápis príchodu na termináli s potvrdením PIN-om](../obrazky/dochadzka-terminal-mobil.webp)
+*Zápis príchodu na termináli s potvrdením PIN-om*
+
 Terminál sa otvára bez prihlásenia. Kto má odkaz, vidí mená zamestnancov
 a či sú v práci — k účtovníctvu, mzdám ani iným údajom sa cez neho
 nedostane. Po piatich nesprávnych PIN-och sa zápis zamestnanca na
@@ -65,6 +71,12 @@ prestávka od…, mimo práce), počet odpracovaných dní, odpracovaný čas, f
 pracovného času mesiaca (pri mesačnej mzde s týždenným úväzkom) a rozdiel.
 Výstražná značka upozorní na dni, ktoré treba skontrolovať. Zoznam sa dá
 prehľadávať a exportovať.
+
+![Mesačný prehľad dochádzky](../obrazky/dochadzka.webp)
+*Mesačný prehľad dochádzky*
+
+![Výkaz zamestnanca po dňoch — udalosti, prestávky, neprítomnosť a rozpis zmien](../obrazky/dochadzka-vykaz.webp)
+*Výkaz zamestnanca po dňoch — udalosti, prestávky, neprítomnosť a rozpis zmien*
 
 Kliknutím na zamestnanca otvoríte **výkaz po dňoch**: udalosti, prestávky
 a odpracovaný čas každého dňa mesiaca; aj ten sa dá exportovať.
@@ -158,6 +170,9 @@ V **Nastavení** dochádzky zadáte **pracovnú dobu** firmy — od, do a čas
 prestávky (napr. 07:00, 15:30, 11:30). Čas stačí napísať ako `7`, `730`
 alebo `7:30`.
 
+![Nastavenie dochádzky — terminál, pracovná doba, zmeny, PIN-y a čipy](../obrazky/dochadzka-nastavenie.webp)
+*Nastavenie dochádzky — terminál, pracovná doba, zmeny, PIN-y a čipy*
+
 - **Práca mimo pracovnej doby** sa potom počíta zvlášť: kto pri dobe
   7:00 – 15:30 pracoval od 6:40 do 16:10, má 1:00 mimo doby. Je to podklad
   na nadčasy; či ide o prácu nadčas, rozhoduje zamestnávateľ.
@@ -241,6 +256,9 @@ vždy počíta zo zapísaných udalostí.
 ## Tlač výkazu
 
 Mesačný výkaz dochádzky vytlačíte alebo uložíte do PDF:
+
+![Vytlačený mesačný výkaz dochádzky zamestnanca](../obrazky/dochadzka-tlac.webp)
+*Vytlačený mesačný výkaz dochádzky zamestnanca*
 
 - **Tlač výkazov** v hlavičke Dochádzky pripraví výkaz každého zamestnanca,
   ktorý má v mesiaci dochádzku — každý na samostatnom hárku A4,
