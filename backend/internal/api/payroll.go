@@ -117,6 +117,15 @@ func (s *Server) putPayroll(w http.ResponseWriter, r *http.Request) {
 	s.payrollResult(w, v, err)
 }
 
+// payrollAttendanceHours: POST …/payroll/{year}/{month}/attendance-hours —
+// prevezme hodiny z dochádzky zamestnancom s hodinovou mzdou
+func (s *Server) payrollAttendanceHours(w http.ResponseWriter, r *http.Request) {
+	if cid, year, month, ok := s.payrollPeriod(w, r); ok {
+		v, err := s.App.PayrollHoursFromAttendance(r.Context(), cid, year, month)
+		s.payrollResult(w, v, err)
+	}
+}
+
 func (s *Server) closePayroll(w http.ResponseWriter, r *http.Request) {
 	if cid, year, month, ok := s.payrollPeriod(w, r); ok {
 		v, err := s.App.ClosePayroll(r.Context(), cid, year, month)

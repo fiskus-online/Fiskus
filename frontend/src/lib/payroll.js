@@ -168,6 +168,20 @@ export function filterSettlements(list = [], { search = '', requested = false } 
   return list.filter((r) => (!requested || r.request?.requested) && matches(terms, [employeeName(r.employee), r.employee.position]))
 }
 
+/** Dochádzka zamestnanca vo mzdách (view.attendance zo servera) → text a či sa dá prevziať. */
+export function attendanceNote(att) {
+  if (!att) return null
+  const hours = `${String(att.hours).replace('.', ',')} h`
+  if (att.problems) return { text: `Z dochádzky ${hours} — ${att.problems === 1 ? '1 deň treba' : `${att.problems} dni treba`} skontrolovať`, usable: false }
+  if (att.open) return { text: `Z dochádzky ${hours} — zmena ešte trvá`, usable: false }
+  return { text: `Z dochádzky ${hours}`, usable: true }
+}
+
+/** Je na listine zamestnanec s hodinovou mzdou, ktorý má dochádzku? */
+export function hasAttendanceHours(rows = [], attendance = {}) {
+  return rows.some((r) => r.employee.hourly && attendance?.[r.employee.id])
+}
+
 /** Zdravotné poisťovne zamestnancov na výplatnej listine (kódy, zoradené). */
 export function healthInsurersOf(rows = []) {
   return [...new Set(rows.map((r) => r.employee.insurer).filter(Boolean))].sort()

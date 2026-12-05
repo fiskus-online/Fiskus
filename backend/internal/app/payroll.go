@@ -60,6 +60,9 @@ type PayrollView struct {
 	Rows     []PayrollRow   `json:"rows"`
 	Totals   payroll.Totals `json:"totals"`
 	Years    []int          `json:"years"` // roky, za ktoré Fiškus počíta mzdy
+	// Attendance: odpracovaný čas z dochádzky (iba otvorený mesiac a zamestnanci so záznamom)
+	Attendance map[int64]PayrollAttendance `json:"attendance"`
+	Skipped    []string                    `json:"skipped,omitempty"` // vynechaní pri prevzatí hodín z dochádzky
 }
 
 func employeesKey(cid int64) string { return "payroll.employees." + strconv.FormatInt(cid, 10) }
@@ -335,7 +338,8 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 		return v, err
 	}
 	var pm PayrollMonth
-	if _, err := a.loadJSON(ctx, payrollKey(cid, year, month), &pm); err != nil {
+	var err error
+	if _, err = a.loadJSON(ctx, payrollKey(cid, year, month), &pm); err != nil {
 		return v, err
 	}
 	inputs := map[int64]payroll.Input{}
@@ -397,6 +401,11 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 		results[i] = r.Result
 	}
 	v.Totals = payroll.Sum(results, insurers)
+	if !v.Closed {
+		if v.Attendance, err = a.payrollAttendance(ctx, cid, year, month); err != nil {
+			return v, err
+		}
+	}
 	return v, nil
 }
 

@@ -348,6 +348,7 @@ func (s *Server) Handler() http.Handler {
 	need("DELETE /api/companies/{cid}/employees/{id}", auth.PermLedgerWrite, s.deleteEmployee)
 	need("GET /api/companies/{cid}/payroll/{year}/{month}", auth.PermLedgerRead, s.getPayroll)
 	need("PUT /api/companies/{cid}/payroll/{year}/{month}", auth.PermLedgerWrite, s.putPayroll)
+	need("POST /api/companies/{cid}/payroll/{year}/{month}/attendance-hours", auth.PermLedgerWrite, s.payrollAttendanceHours)
 	need("POST /api/companies/{cid}/payroll/{year}/{month}/close", auth.PermLedgerWrite, s.closePayroll)
 	need("POST /api/companies/{cid}/payroll/{year}/{month}/reopen", auth.PermLedgerWrite, s.reopenPayroll)
 	need("GET /api/companies/{cid}/payroll/{year}/{month}/payments", auth.PermLedgerRead, s.payrollPayments)
