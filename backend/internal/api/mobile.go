@@ -52,8 +52,10 @@ func (s *Server) LANHandler(base http.Handler) http.Handler {
 			writeErr(w, http.StatusForbidden, "Z telefónu sa toto robí na počítači", nil)
 			return
 		}
-		if !strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api/mobile/pair" {
-			// stránky programu (bez dát) a spárovanie
+		if !strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api/mobile/pair" ||
+			strings.HasPrefix(r.URL.Path, "/api/public/attendance/") {
+			// stránky programu (bez dát), spárovanie a dochádzkový terminál
+			// (tablet sa nepáruje — k účtovníctvu sa nedostane, chráni ho tajný odkaz)
 			if !strings.HasPrefix(r.URL.Path, "/assets/") {
 				s.App.NoteLANRequest(clientIP(r), r.URL.Path, false)
 			}
