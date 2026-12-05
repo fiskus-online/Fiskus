@@ -42,6 +42,9 @@ zadáte mesačné údaje — odpracované hodiny, inú základnú mzdu (časť
 mesiaca), odmeny, hodiny dovolenky, dočasnú pracovnú neschopnosť, iné
 náhrady a zrážky — a uvidíte celú výplatnú pásku.
 
+Ak používate [dochádzku](dochadzka.md), odpracované hodiny zamestnancov
+s hodinovou mzdou prevezmete tlačidlom **Hodiny z dochádzky**.
+
 ![Výplatná listina za mesiac s odvodmi a daňou](../obrazky/mzdy.webp)
 *Výplatná listina za mesiac s odvodmi a daňou*
 

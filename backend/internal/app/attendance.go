@@ -19,6 +19,7 @@ import (
 	"github.com/fiskus-online/fiskus/backend/internal/auth"
 	"github.com/fiskus-online/fiskus/backend/internal/calendar"
 	"github.com/fiskus-online/fiskus/backend/internal/invoice"
+	"github.com/fiskus-online/fiskus/backend/internal/money"
 	"github.com/fiskus-online/fiskus/backend/internal/payroll"
 	"github.com/fiskus-online/fiskus/backend/internal/quote"
 )
@@ -603,4 +604,85 @@ func (a *App) TerminalPunch(ctx context.Context, token string, emp int64, pin st
 	}
 	res.View, err = a.terminalView(ctx, cid, cfg)
 	return res, err
+}
+
+// ---- dochádzka vo mzdách ----
+
+// PayrollAttendance je dochádzka zamestnanca za mzdový mesiac.
+type PayrollAttendance struct {
+	Hours    money.Dec `json:"hours"`    // odpracované hodiny (uzavreté zmeny), na 2 miesta
+	Problems int       `json:"problems"` // dni na kontrolu
+	Open     bool      `json:"open"`     // zmena práve trvá (nie je započítaná)
+}
+
+// attendanceHours prevedie minúty na hodiny na dve desatinné miesta.
+func attendanceHours(minutes int) money.Dec {
+	return money.FromRaw(int64(minutes) * 10000 / 60).RoundCents()
+}
+
+// payrollAttendance vráti dochádzku zamestnancov, ktorí majú v mesiaci záznam.
+func (a *App) payrollAttendance(ctx context.Context, cid int64, year, month int) (map[int64]PayrollAttendance, error) {
+	out := map[int64]PayrollAttendance{}
+	av, err := a.attendanceView(ctx, cid, year, month)
+	if err != nil {
+		return out, err
+	}
+	for _, r := range av.Rows {
+		if len(r.Days) == 0 {
+			continue
+		}
+		pa := PayrollAttendance{Hours: attendanceHours(r.Minutes), Problems: r.Problems}
+		for _, d := range r.Days {
+			pa.Open = pa.Open || d.Open
+		}
+		out[r.Employee.ID] = pa
+	}
+	return out, nil
+}
+
+// PayrollHoursFromAttendance prevezme odpracované hodiny z dochádzky do
+// vstupov miezd zamestnancov s hodinovou mzdou. Zamestnanca s dňami na
+// kontrolu alebo s práve trvajúcou zmenou vynechá — hodiny by neboli úplné.
+func (a *App) PayrollHoursFromAttendance(ctx context.Context, cid int64, year, month int) (PayrollView, error) {
+	v, err := a.Payroll(ctx, cid, year, month)
+	if err != nil {
+		return v, err
+	}
+	if err := a.Require(ctx, cid, auth.PermLedgerWrite); err != nil {
+		return v, err
+	}
+	if v.Closed {
+		return v, vErr("month", fmt.Sprintf("Mzdy za %d/%d sú uzavreté — najprv ich otvorte", month, year))
+	}
+	inputs := make([]payroll.Input, 0, len(v.Rows))
+	var skipped []string
+	n := 0
+	for _, r := range v.Rows {
+		in := r.Input
+		if at, ok := v.Attendance[r.Employee.ID]; ok && r.Employee.Hourly {
+			switch {
+			case at.Problems > 0:
+				skipped = append(skipped, r.Employee.Name()+" (dochádzka na kontrolu)")
+			case at.Open:
+				skipped = append(skipped, r.Employee.Name()+" (zmena ešte trvá)")
+			default:
+				in.Hours = at.Hours
+				n++
+			}
+		}
+		inputs = append(inputs, in)
+	}
+	if n == 0 {
+		msg := "Žiadny zamestnanec s hodinovou mzdou nemá v tomto mesiaci dochádzku"
+		if len(skipped) > 0 {
+			msg = "Hodiny sa nedali prevziať: " + strings.Join(skipped, ", ")
+		}
+		return v, vErr("attendance", msg)
+	}
+	out, err := a.SavePayroll(ctx, cid, year, month, inputs)
+	if err != nil {
+		return out, err
+	}
+	out.Skipped = skipped
+	return out, nil
 }

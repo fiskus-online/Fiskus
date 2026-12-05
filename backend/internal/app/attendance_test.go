@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -175,5 +176,87 @@ func TestAttendance(t *testing.T) {
 	// zrušený PIN
 	if s, err = a.SetAttendancePIN(ctx, cid, jana.ID, ""); err != nil || s.HasPIN[jana.ID] {
 		t.Errorf("zrušenie PIN-u: %+v %v", s, err)
+	}
+}
+
+// Hodiny z dochádzky vo mzdách: prevzatie zamestnancom s hodinovou mzdou.
+func TestPayrollHoursFromAttendance(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 11, 30, 20, 0, 0, 0, time.Local) }
+	hourly, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Tomáš", LastName: "Hodinový", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Hourly: true, Wage: m.MustParse("8"), Hours: m.MustParse("40")})
+	monthly, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Jana", LastName: "Mesačná", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1600"), Hours: m.MustParse("40")})
+	bad, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Ivan", LastName: "Zábudlivý", Contract: payroll.DoBPS, Insurer: "25",
+		Start: "2026-01-01", Hourly: true, Wage: m.MustParse("7"), Hours: m.MustParse("10")})
+	if _, err := a.PayrollHoursFromAttendance(ctx, cid, 2026, 11); err == nil {
+		t.Fatal("bez dochádzky prešlo")
+	}
+	punch := func(emp int64, at string, k attendance.Kind) {
+		t.Helper()
+		if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 11, attendance.Event{EmployeeID: emp, At: at, Kind: k}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 2 zmeny: 8:00 – 16:10 (490 min) a 8:00 – 12:25 (265 min) = 755 min = 12,58 h
+	punch(hourly.ID, "2026-11-02T08:00", attendance.In)
+	punch(hourly.ID, "2026-11-02T16:10", attendance.Out)
+	punch(hourly.ID, "2026-11-03T08:00", attendance.In)
+	punch(hourly.ID, "2026-11-03T12:25", attendance.Out)
+	punch(monthly.ID, "2026-11-02T08:00", attendance.In)
+	punch(monthly.ID, "2026-11-02T16:00", attendance.Out)
+	punch(bad.ID, "2026-11-02T08:00", attendance.In) // chýba odchod
+	if _, err := a.SavePayroll(ctx, cid, 2026, 11, []payroll.Input{{EmployeeID: monthly.ID, Extra: m.MustParse("50")}}); err != nil {
+		t.Fatal(err)
+	}
+
+	v, err := a.Payroll(ctx, cid, 2026, 11)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[int64]PayrollAttendance{
+		hourly.ID:  {Hours: m.MustParse("12.58")},
+		monthly.ID: {Hours: m.MustParse("8")},
+		bad.ID:     {Problems: 1},
+	} {
+		if got := v.Attendance[id]; !got.Hours.Equal(want.Hours) || got.Problems != want.Problems || got.Open != want.Open {
+			t.Errorf("dochádzka %d: %+v", id, got)
+		}
+	}
+	v, err = a.PayrollHoursFromAttendance(ctx, cid, 2026, 11)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Skipped) != 1 || !strings.Contains(v.Skipped[0], "Zábudlivý") {
+		t.Errorf("vynechaní: %v", v.Skipped)
+	}
+	for _, r := range v.Rows {
+		switch r.Employee.ID {
+		case hourly.ID: // 12,58 h × 8 €
+			if !r.Input.Hours.Equal(m.MustParse("12.58")) || !r.Result.BaseWage.Equal(m.MustParse("100.64")) {
+				t.Errorf("hodinový: %s h, %s €", r.Input.Hours, r.Result.BaseWage)
+			}
+		case monthly.ID: // mesačná mzda sa nemení, ostatné vstupy ostávajú
+			if !r.Input.Hours.IsZero() || !r.Input.Extra.Equal(m.MustParse("50")) || !r.Result.BaseWage.Equal(m.MustParse("1600")) {
+				t.Errorf("mesačná: %+v", r.Input)
+			}
+		case bad.ID:
+			if !r.Input.Hours.IsZero() {
+				t.Errorf("zamestnanec s chybou dostal hodiny: %s", r.Input.Hours)
+			}
+		}
+	}
+	// uzavretý mesiac: dochádzka sa neukazuje a hodiny sa nedajú prevziať
+	if v, err = a.ClosePayroll(ctx, cid, 2026, 11); err != nil || len(v.Attendance) != 0 {
+		t.Errorf("uzavretie: %v %v", err, v.Attendance)
+	}
+	if _, err := a.PayrollHoursFromAttendance(ctx, cid, 2026, 11); err == nil {
+		t.Error("uzavretý mesiac prešiel")
+	}
+	for min, want := range map[int]string{0: "0.00", 30: "0.50", 755: "12.58", 480: "8.00", 100: "1.67"} {
+		if got := attendanceHours(min).String(); got != want {
+			t.Errorf("%d min: %s, chcem %s", min, got, want)
+		}
 	}
 }

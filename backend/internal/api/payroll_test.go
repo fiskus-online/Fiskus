@@ -57,6 +57,7 @@ func TestPayrollAPI(t *testing.T) {
 	e.do("PUT", base+"/payroll/payment-settings", `{"socialIban":"SK2381800000007000000011","socialVs":"1234567890","taxOud":"1234567890"}`, 200, nil)
 	e.do("POST", base+"/payroll/2026/3/payment-order", `{"keys":[]}`, 422, nil)
 	// mesačný výkaz poistného: chýbajú údaje (VS, deň výplaty, zostavovateľ, RČ)
+	e.do("POST", base+"/payroll/2026/4/attendance-hours", nil, 422, nil)
 	e.do("GET", base+"/payroll/2026/3/mvpp", nil, 422, nil)
 	e.do("GET", base+"/payroll/2026/3/mvpp?typ=X", nil, 422, nil)
 	e.do("GET", base+"/payroll/2026/3/zp/25", nil, 422, nil)

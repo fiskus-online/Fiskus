@@ -98,6 +98,15 @@ func seedAttendance(ctx context.Context, a *app.App, c store.Company, ids []int6
 				return err
 			}
 		}
+		// študent na brigáde (hodinová mzda) — hodiny sa dajú prevziať do miezd
+		if n < 2 {
+			if err := punch(d, ids[2], "13:00", attendance.In); err != nil {
+				return err
+			}
+			if err := punch(d, ids[2], []string{"17:30", "18:15"}[n], attendance.Out); err != nil {
+				return err
+			}
+		}
 		n++
 	}
 	if today.String() == now.Format("2006-01-02") && now.Hour() >= 8 {

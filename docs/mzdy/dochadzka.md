@@ -65,5 +65,26 @@ Fiškus upozorní na:
 - **Odchod bez príchodu**, **prestávku bez príchodu**,
 - **zmenu dlhšiu ako 16 hodín**.
 
-Dochádzka zatiaľ neprenáša hodiny do miezd a neeviduje nadčasy, nočnú
-prácu ani dôvody neprítomnosti; dovolenku a PN zadávate vo mzdách.
+## Hodiny do miezd
+
+Zamestnancom s hodinovou mzdou sa odpracované hodiny dajú prevziať
+z dochádzky priamo do výplatnej listiny:
+
+- V časti **Mzdy** tlačidlo **Hodiny z dochádzky** prevezme hodiny naraz
+  všetkým zamestnancom s hodinovou mzdou, ktorí majú v mesiaci dochádzku.
+  Tlačidlo je viditeľné, len keď je čo prevziať a mesiac nie je uzavretý.
+- V detaile zamestnanca je riadok **Z dochádzky … h** s odkazom **použiť
+  ako odpracované hodiny** (doplní pole, uloží sa až tlačidlom
+  Prepočítať) a s odkazom na výkaz dochádzky.
+
+Preberá sa odpracovaný čas po odpočítaní prestávok, zaokrúhlený na
+stotiny hodiny (9 h 45 min = 9,75 h). Zamestnanca, ktorý má v dochádzke
+upozornenie (chýba odchod, zmena nad 16 hodín) alebo mu zmena ešte trvá,
+Fiškus vynechá a vypíše ho — najprv opravte výkaz, potom hodiny prevezmite
+znova. Prevzatie môžete opakovať, hodiny sa vždy prepíšu aktuálnym stavom
+dochádzky; ručne zadané hodiny ostatných zamestnancov sa nemenia.
+
+Pri mesačnej mzde sa hodiny z dochádzky do miezd neprenášajú — mzda sa
+nekráti podľa dochádzky; dovolenku a PN zadávate vo mzdách.
+
+Dochádzka zatiaľ neeviduje nadčasy, nočnú prácu ani dôvody neprítomnosti.

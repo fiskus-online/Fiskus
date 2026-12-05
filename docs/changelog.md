@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Hodiny z dochádzky do miezd.** Tlačidlo Hodiny z dochádzky vo mzdách
+  prevezme odpracované hodiny zamestnancom s hodinovou mzdou; zamestnanca
+  s nevyriešenou dochádzkou vynechá a vypíše.
 - **Dochádzka.** Nová časť Mzdy → Dochádzka: zamestnanci si na tablete
   zapisujú príchod, prestávku a odchod menom a PIN-om (terminál sa otvára
   tajným odkazom, bez prístupu k účtovníctvu). V programe je prehľad, kto
