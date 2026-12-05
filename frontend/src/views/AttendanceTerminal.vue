@@ -40,7 +40,7 @@ async function load() {
     error.value = ''
     offline.value = false
   } catch (e) {
-    if (e.status === 404) error.value = 'Odkaz na terminál neplatí. Nový odkaz vytvoríte vo Fiškuse v časti Dochádzka → Terminál a PIN-y.'
+    if (e.status === 404) error.value = 'Odkaz na terminál neplatí. Nový odkaz vytvoríte vo Fiškuse v časti Dochádzka → Nastavenie.'
     else if (e.status === 429) error.value = e.message
     else offline.value = true
   }

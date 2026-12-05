@@ -41,7 +41,10 @@ type attendanceConfig struct {
 	Token     string            `json:"token"` // prázdny = terminál vypnutý
 	Salt      string            `json:"salt"`
 	AutoBreak bool              `json:"autoBreak"`
-	Pins      map[string]string `json:"pins"` // zamestnanec → odtlačok PIN-u
+	WorkFrom  string            `json:"workFrom,omitempty"` // pracovná doba od (hh:mm)
+	WorkTo    string            `json:"workTo,omitempty"`   // pracovná doba do
+	BreakAt   string            `json:"breakAt,omitempty"`  // čas prestávky
+	Pins      map[string]string `json:"pins"`               // zamestnanec → odtlačok PIN-u
 }
 
 func attendanceKey(cid int64, ym string) string {
@@ -65,6 +68,9 @@ type AttendanceSettings struct {
 	Terminal  bool           `json:"terminal"`  // terminál zapnutý
 	Path      string         `json:"path"`      // /terminal/<token>
 	AutoBreak bool           `json:"autoBreak"` // automatická prestávka 30 min pri zmene nad 6 h
+	WorkFrom  string         `json:"workFrom"`  // pracovná doba od – do (hh:mm); prázdne = nenastavená
+	WorkTo    string         `json:"workTo"`
+	BreakAt   string         `json:"breakAt"` // čas prestávky; prázdne = polovica zmeny
 	HasPIN    map[int64]bool `json:"hasPin"`
 }
 
@@ -82,6 +88,7 @@ type AttendanceRow struct {
 	SundayMinutes   int              `json:"sundayMinutes"`
 	HolidayMinutes  int              `json:"holidayMinutes"`
 	OverMinutes     int              `json:"overMinutes"`
+	OutsideMinutes  int              `json:"outsideMinutes"` // mimo nastavenej pracovnej doby
 	Problems        int              `json:"problems"`
 	State           attendance.State `json:"state"`
 	Since           string           `json:"since"`
@@ -105,7 +112,8 @@ func (a *App) attendanceCfg(ctx context.Context, cid int64) (attendanceConfig, e
 }
 
 func (c attendanceConfig) view() AttendanceSettings {
-	s := AttendanceSettings{Terminal: c.Token != "", AutoBreak: c.AutoBreak, HasPIN: map[int64]bool{}}
+	s := AttendanceSettings{Terminal: c.Token != "", AutoBreak: c.AutoBreak, WorkFrom: c.WorkFrom, WorkTo: c.WorkTo, BreakAt: c.BreakAt,
+		HasPIN: map[int64]bool{}}
 	if c.Token != "" {
 		s.Path = "/terminal/" + c.Token
 	}
@@ -193,7 +201,7 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 		return v, err
 	}
 	days := calendar.NewDays(a.legalParams().Holidays)
-	o := attendance.Options{AutoBreak: cfg.AutoBreak, Now: a.attendanceNow(), Holiday: func(d string) bool {
+	o := attendance.Options{AutoBreak: cfg.AutoBreak, Now: a.attendanceNow(), WorkFrom: cfg.WorkFrom, WorkTo: cfg.WorkTo, BreakAt: cfg.BreakAt, Holiday: func(d string) bool {
 		day, err := invoice.ParseDate(d)
 		return err == nil && days.Holiday(day) != ""
 	}}
@@ -213,6 +221,7 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 			row.SaturdayMinutes += d.Saturday
 			row.SundayMinutes += d.Sunday
 			row.HolidayMinutes += d.Holiday
+			row.OutsideMinutes += d.Outside
 		}
 		if !e.Hourly && e.Hours.Sign() > 0 {
 			row.FundMinutes = int(fundHours(e, year, month, days, true).Raw() * 60 / 10000)
@@ -349,9 +358,52 @@ type AttendanceSettingsInput struct {
 	Terminal  bool `json:"terminal"`
 	AutoBreak bool `json:"autoBreak"`
 	NewLink   bool `json:"newLink"` // zneplatniť odkaz a vytvoriť nový
+	// Pracovná doba a čas prestávky (hh:mm); nil = nemeniť, prázdne = zrušiť.
+	WorkFrom *string `json:"workFrom"`
+	WorkTo   *string `json:"workTo"`
+	BreakAt  *string `json:"breakAt"`
 }
 
-// SaveAttendanceSettings zapne alebo vypne terminál a automatickú prestávku.
+// workTime skontroluje pracovnú dobu a čas prestávky a zapíše ich do nastavenia.
+func (in AttendanceSettingsInput) workTime(c *attendanceConfig) error {
+	set := func(dst *string, src *string) {
+		if src != nil {
+			*dst = strings.TrimSpace(*src)
+		}
+	}
+	from, to, brk := c.WorkFrom, c.WorkTo, c.BreakAt
+	set(&from, in.WorkFrom)
+	set(&to, in.WorkTo)
+	set(&brk, in.BreakAt)
+	var f []invoice.FieldError
+	bad := func(s string) bool {
+		_, ok := attendance.MinuteOfDay(s)
+		return s != "" && !ok
+	}
+	switch {
+	case bad(from):
+		f = append(f, invoice.FieldError{Field: "workFrom", Message: "Zadajte čas ako hh:mm"})
+	case bad(to):
+		f = append(f, invoice.FieldError{Field: "workTo", Message: "Zadajte čas ako hh:mm"})
+	case from == "" && to != "":
+		f = append(f, invoice.FieldError{Field: "workFrom", Message: "Zadajte aj začiatok pracovnej doby"})
+	case from != "" && to == "":
+		f = append(f, invoice.FieldError{Field: "workTo", Message: "Zadajte aj koniec pracovnej doby"})
+	case from != "" && from == to:
+		f = append(f, invoice.FieldError{Field: "workTo", Message: "Koniec pracovnej doby je rovnaký ako začiatok"})
+	}
+	if bad(brk) {
+		f = append(f, invoice.FieldError{Field: "breakAt", Message: "Zadajte čas ako hh:mm"})
+	}
+	if len(f) > 0 {
+		return &invoice.ValidationError{Fields: f}
+	}
+	c.WorkFrom, c.WorkTo, c.BreakAt = from, to, brk
+	return nil
+}
+
+// SaveAttendanceSettings zapne alebo vypne terminál a automatickú prestávku
+// a nastaví pracovnú dobu.
 func (a *App) SaveAttendanceSettings(ctx context.Context, cid int64, in AttendanceSettingsInput) (AttendanceSettings, error) {
 	if err := a.requireBusiness(ctx, cid, auth.PermLedgerWrite); err != nil {
 		return AttendanceSettings{}, err
@@ -363,6 +415,9 @@ func (a *App) SaveAttendanceSettings(ctx context.Context, cid int64, in Attendan
 		return AttendanceSettings{}, err
 	}
 	c.AutoBreak = in.AutoBreak
+	if err := in.workTime(&c); err != nil {
+		return AttendanceSettings{}, err
+	}
 	if c.Token != "" && (!in.Terminal || in.NewLink) {
 		if err := a.Store.SetSetting(ctx, terminalKey(c.Token), ""); err != nil {
 			return AttendanceSettings{}, err

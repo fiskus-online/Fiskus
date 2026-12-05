@@ -115,9 +115,10 @@ export const extraKinds = [
   { day: 'saturday', row: 'saturdayMinutes', label: 'V sobotu', short: 'so' },
   { day: 'sunday', row: 'sundayMinutes', label: 'V nedeľu', short: 'ne' },
   { day: 'holiday', row: 'holidayMinutes', label: 'Vo sviatok', short: 'sviatok' },
+  { day: 'outside', row: 'outsideMinutes', label: 'Mimo pracovnej doby', short: 'mimo doby' },
 ]
 
-/** Nenulové mesačné súčty zamestnanca: noc, sobota, nedeľa, sviatok. */
+/** Nenulové mesačné súčty zamestnanca: noc, sobota, nedeľa, sviatok, mimo pracovnej doby. */
 export function rowExtras(row) {
   if (!row) return []
   return extraKinds.map((k) => ({ label: k.label, short: k.short, minutes: row[k.row] || 0 })).filter((x) => x.minutes > 0)
@@ -128,4 +129,13 @@ export function extrasText(x) {
   if (!x) return ''
   const list = 'date' in x ? extraKinds.map((k) => ({ short: k.short, minutes: x[k.day] || 0 })).filter((e) => e.minutes > 0) : rowExtras(x)
   return list.map((e) => `${e.short} ${clock(e.minutes)}`).join(', ')
+}
+
+/** Pracovná doba z nastavenia ako text „07:00 – 15:30“; nenastavená ''. */
+export const workTimeLabel = (s) => (s?.workFrom && s?.workTo ? `${s.workFrom} – ${s.workTo}` : '')
+
+/** Formulár pracovnej doby → údaje pre server; neplatný čas ostane, aby ho server odmietol. */
+export function workTimeInput(f) {
+  const t = (v) => (String(v ?? '').trim() ? normalTime(v) || String(v).trim() : '')
+  return { workFrom: t(f.workFrom), workTo: t(f.workTo), breakAt: t(f.breakAt) }
 }

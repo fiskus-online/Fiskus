@@ -212,3 +212,63 @@ func TestComputeExtra(t *testing.T) {
 		}
 	})
 }
+
+func TestComputeWorkTime(t *testing.T) {
+	tests := []struct {
+		name          string
+		events        []Event
+		from, to, brk string
+		auto          bool
+		minutes, out  int
+		night         int
+	}{
+		{name: "bez pracovnej doby",
+			events: []Event{ev("2026-12-01T06:00", In), ev("2026-12-01T18:00", Out)}, minutes: 720},
+		{name: "v pracovnej dobe",
+			events: []Event{ev("2026-12-01T07:00", In), ev("2026-12-01T15:30", Out)}, from: "07:00", to: "15:30", minutes: 510},
+		{name: "skorší príchod a neskorší odchod",
+			events: []Event{ev("2026-12-01T06:40", In), ev("2026-12-01T16:10", Out)}, from: "07:00", to: "15:30", minutes: 570, out: 60},
+		{name: "celá zmena mimo pracovnej doby",
+			events: []Event{ev("2026-12-01T16:00", In), ev("2026-12-01T20:00", Out)}, from: "07:00", to: "15:30", minutes: 240, out: 240},
+		{name: "prestávka mimo doby sa neráta",
+			events: []Event{ev("2026-12-01T07:00", In), ev("2026-12-01T16:00", BreakStart), ev("2026-12-01T16:30", BreakEnd),
+				ev("2026-12-01T17:00", Out)}, from: "07:00", to: "15:30", minutes: 570, out: 60},
+		{name: "pracovná doba cez polnoc",
+			events: []Event{ev("2026-12-01T21:00", In), ev("2026-12-02T07:00", Out)}, from: "22:00", to: "06:00", minutes: 600, out: 120, night: 480},
+		{name: "rovnaký začiatok a koniec = nenastavená",
+			events: []Event{ev("2026-12-01T06:00", In), ev("2026-12-01T08:00", Out)}, from: "07:00", to: "07:00", minutes: 120},
+		{name: "neplatný čas = nenastavená",
+			events: []Event{ev("2026-12-01T06:00", In), ev("2026-12-01T08:00", Out)}, from: "7:00", to: "25:00", minutes: 120},
+		{name: "automatická prestávka v čase prestávky",
+			events: []Event{ev("2026-12-01T06:40", In), ev("2026-12-01T16:10", Out)}, from: "07:00", to: "15:30", brk: "11:30", auto: true,
+			minutes: 540, out: 60},
+		{name: "čas prestávky mimo zmeny: od polovice zmeny",
+			events: []Event{ev("2026-12-01T14:00", In), ev("2026-12-01T22:00", Out)}, from: "07:00", to: "15:30", brk: "11:30", auto: true,
+			minutes: 450, out: 360},
+		{name: "čas prestávky po polnoci pri nočnej zmene",
+			events: []Event{ev("2026-12-01T22:00", In), ev("2026-12-02T06:00", Out)}, brk: "05:45", auto: true,
+			minutes: 450, night: 450}, // z prestávky sa do zmeny zmestí 15 min, strop je odpracovaný čas
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := Compute(tt.events, Options{AutoBreak: tt.auto, WorkFrom: tt.from, WorkTo: tt.to, BreakAt: tt.brk})
+			d := r.Days[0]
+			if d.Minutes != tt.minutes || d.Outside != tt.out || d.Night != tt.night {
+				t.Errorf("min %d mimo %d noc %d, chcem %d %d %d", d.Minutes, d.Outside, d.Night, tt.minutes, tt.out, tt.night)
+			}
+		})
+	}
+}
+
+func TestMinuteOfDay(t *testing.T) {
+	for s, want := range map[string]int{"00:00": 0, "07:05": 425, "23:59": 1439} {
+		if got, ok := MinuteOfDay(s); !ok || got != want {
+			t.Errorf("%s = %d %v", s, got, ok)
+		}
+	}
+	for _, s := range []string{"", "7:00", "24:00", "07:60", "0700", "07:00:00"} {
+		if _, ok := MinuteOfDay(s); ok {
+			t.Errorf("%q prešlo", s)
+		}
+	}
+}

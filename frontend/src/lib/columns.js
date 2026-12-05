@@ -930,6 +930,7 @@ export const attendanceColumns = [
   t('V nedeľu (h:mm)', (r) => (r.sundayMinutes ? clock(r.sundayMinutes) : ''), 10),
   t('Vo sviatok (h:mm)', (r) => (r.holidayMinutes ? clock(r.holidayMinutes) : ''), 10),
   t('Nad fond (h:mm)', (r) => (r.overMinutes ? clock(r.overMinutes) : ''), 10),
+  t('Mimo pracovnej doby (h:mm)', (r) => (r.outsideMinutes ? clock(r.outsideMinutes) : ''), 12),
   t('Na kontrolu', (r) => (r.problems ? String(r.problems) : ''), 10),
 ]
 
@@ -944,6 +945,7 @@ export const attendanceDayColumns = [
   t('V sobotu (h:mm)', (r) => (r.day?.saturday ? clock(r.day.saturday) : ''), 10),
   t('V nedeľu (h:mm)', (r) => (r.day?.sunday ? clock(r.day.sunday) : ''), 10),
   t('Vo sviatok (h:mm)', (r) => (r.day?.holiday ? clock(r.day.holiday) : ''), 10),
+  t('Mimo pracovnej doby (h:mm)', (r) => (r.day?.outside ? clock(r.day.outside) : ''), 12),
   t('Poznámka', (r) => [...(r.day?.problems ?? []), ...(r.day?.events ?? []).map((e) => e.note).filter(Boolean)].join('; '), 30),
 ]
 

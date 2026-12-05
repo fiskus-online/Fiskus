@@ -8,7 +8,7 @@ v ktorom zamestnanec pracoval — túto evidenciu Fiškus vedie.
 
 ## Terminál na tablete
 
-1. V časti Dochádzka otvorte **Terminál a PIN-y** a zapnite **Terminál pre
+1. V časti Dochádzka otvorte **Nastavenie** a zapnite **Terminál pre
    tablet**. Fiškus vytvorí tajný odkaz.
 2. Každému zamestnancovi nastavte **PIN** (4 až 8 číslic). Fiškus PIN
    neukladá čitateľne; zabudnutý PIN nastavíte nanovo.
@@ -75,14 +75,15 @@ zvýhodnenie:
 | V noci | medzi 22:00 a 6:00 (§ 98 Zákonníka práce) |
 | V sobotu, v nedeľu | podľa kalendárneho dňa |
 | Vo sviatok | dni pracovného pokoja z **Nastavenia → Legislatíva** |
+| Mimo pracovnej doby | mimo času od – do z nastavenia dochádzky (pozri [Pracovná doba](#pracovna-doba)) |
 
 Ráta sa podľa skutočného času, nie podľa dňa, ktorému zmena patrí: zmena
 od soboty 22:00 do nedele 6:00 má 8 hodín v noci, 2 hodiny v sobotu
 a 6 hodín v nedeľu. Sviatok v sobotu sa počíta do oboch. Zapísané
-prestávky sa nerátajú; automaticky odpočítaná prestávka sa ráta od
-polovice zmeny.
+prestávky sa nerátajú; automaticky odpočítaná prestávka sa ráta od času
+prestávky z nastavenia, inak od polovice zmeny.
 
-Súčty sú v prehľade (stĺpec **Noc, víkend, sviatok**), vo výkaze
+Súčty sú v prehľade (stĺpec **Z toho**), vo výkaze
 zamestnanca pri dni aj v súčte, na vytlačenom výkaze a v exporte do
 Excelu a CSV. Rozdiel oproti fondu ukazuje čas nad fond pracovného času —
 či ide o prácu nadčas, rozhoduje zamestnávateľ (nadčas je práca na jeho
@@ -90,6 +91,26 @@ príkaz alebo s jeho súhlasom).
 
 Zvýhodnenia sa zatiaľ do miezd neprenášajú samy: sumu za hodiny z výkazu
 zadáte vo mzdách do poľa **Odmeny a príplatky**.
+
+## Pracovná doba
+
+V **Nastavení** dochádzky zadáte **pracovnú dobu** firmy — od, do a čas
+prestávky (napr. 07:00, 15:30, 11:30). Čas stačí napísať ako `7`, `730`
+alebo `7:30`.
+
+- **Práca mimo pracovnej doby** sa potom počíta zvlášť: kto pri dobe
+  7:00 – 15:30 pracoval od 6:40 do 16:10, má 1:00 mimo doby. Je to podklad
+  na nadčasy; či ide o prácu nadčas, rozhoduje zamestnávateľ.
+- **Čas prestávky** určuje, odkiaľ sa ráta automaticky odpočítaná
+  prestávka. Ak do zmeny nepadne (alebo nie je zadaný), ráta sa od
+  polovice zmeny.
+- Pracovná doba cez polnoc sa zadá s neskorším začiatkom, napr.
+  22:00 – 6:00.
+
+Pracovná doba platí pre celú firmu a pre každý deň rovnako; na
+odpracovaný čas ani na fond pracovného času nemá vplyv. Prázdne polia ju
+zrušia. Zmena nastavenia prepočíta aj staršie mesiace, pretože výkaz sa
+vždy počíta zo zapísaných udalostí.
 
 ## Tlač výkazu
 

@@ -184,7 +184,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Dochádzka: prenos odpracovaných hodín do miezd (hodinová mzda), s vynechaním nevyriešenej dochádzky
 - [x] Dochádzka: tlač mesačného výkazu (A4 na zamestnanca, podpisy), jeden zamestnanec alebo všetci
 - [x] Dochádzka: práca v noci, v sobotu, v nedeľu a vo sviatok podľa skutočného času, čas nad fond (prehľad, výkaz, tlač, export)
-- [ ] Dochádzka: mzdové zvýhodnenia z dochádzky do miezd, dôvody neprítomnosti, čip alebo QR namiesto PIN-u
+- [x] Dochádzka: nastaviteľná pracovná doba (od, do, čas prestávky), práca mimo pracovnej doby zvlášť
+- [ ] Dochádzka: pracovná doba zamestnanca (zmeny, kratší úväzok), mzdové zvýhodnenia z dochádzky do miezd, dôvody neprítomnosti, čip alebo QR namiesto PIN-u
 - [x] Zaúčtovanie miezd do podvojného účtovníctva: interný doklad za uzavretý mesiac (521, 527, 524 / 331, 336, 342, 379), kontrola, či doklad zodpovedá mzdám po otvorení mesiaca
 - [x] Príkazy na úhradu miezd: hromadný príkaz SEPA s výplatami, poistným Sociálnej poisťovni (VS, ŠS MM99RRRR, KS 3118), zdravotným poisťovniam a preddavkami dane (500259-OÚD, VS 1100MMRRRR)
 - [x] Zápis miezd do peňažného denníka: úhrady z banky a výplaty z pokladne sa spoznajú podľa uzavretých miezd a rozpíšu na mzdy (e3) a poistné zamestnávateľa (e4)

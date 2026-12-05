@@ -8,6 +8,7 @@ import (
 
 	"github.com/fiskus-online/fiskus/backend/internal/attendance"
 	"github.com/fiskus-online/fiskus/backend/internal/edition"
+	"github.com/fiskus-online/fiskus/backend/internal/invoice"
 	m "github.com/fiskus-online/fiskus/backend/internal/money"
 	"github.com/fiskus-online/fiskus/backend/internal/payroll"
 )
@@ -286,5 +287,60 @@ func TestAttendanceExtraMinutes(t *testing.T) {
 	}
 	if d := r.Days[0]; d.Date != "2026-12-25" || d.Night != 360 || d.Holiday != 480 {
 		t.Errorf("deň %+v", d)
+	}
+}
+
+func TestAttendanceWorkTime(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	emp, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Oto", LastName: "Skorý", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	p := func(s string) *string { return &s }
+	bad := []struct {
+		name  string
+		in    AttendanceSettingsInput
+		field string
+	}{
+		{"zlý formát", AttendanceSettingsInput{WorkFrom: p("7"), WorkTo: p("15:30")}, "workFrom"},
+		{"zlý koniec", AttendanceSettingsInput{WorkFrom: p("07:00"), WorkTo: p("25:00")}, "workTo"},
+		{"iba začiatok", AttendanceSettingsInput{WorkFrom: p("07:00")}, "workTo"},
+		{"iba koniec", AttendanceSettingsInput{WorkTo: p("15:30")}, "workFrom"},
+		{"rovnaké", AttendanceSettingsInput{WorkFrom: p("07:00"), WorkTo: p("07:00")}, "workTo"},
+		{"zlá prestávka", AttendanceSettingsInput{BreakAt: p("poludnie")}, "breakAt"},
+	}
+	for _, tt := range bad {
+		_, err := a.SaveAttendanceSettings(ctx, cid, tt.in)
+		var ve *invoice.ValidationError
+		if !errors.As(err, &ve) || ve.Fields[0].Field != tt.field {
+			t.Errorf("%s: %v", tt.name, err)
+		}
+	}
+	s, err := a.SaveAttendanceSettings(ctx, cid, AttendanceSettingsInput{AutoBreak: true, WorkFrom: p(" 07:00 "), WorkTo: p("15:30"), BreakAt: p("11:30")})
+	if err != nil || s.WorkFrom != "07:00" || s.WorkTo != "15:30" || s.BreakAt != "11:30" {
+		t.Fatal(s, err)
+	}
+	// uloženie bez pracovnej doby ju nemení
+	if s, err = a.SaveAttendanceSettings(ctx, cid, AttendanceSettingsInput{AutoBreak: true}); err != nil || s.WorkFrom != "07:00" || s.BreakAt != "11:30" {
+		t.Fatal(s, err)
+	}
+	for at, k := range map[string]attendance.Kind{"2026-12-01T06:40": attendance.In, "2026-12-01T16:10": attendance.Out} {
+		if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: emp.ID, At: at, Kind: k}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v, err := a.Attendance(ctx, cid, 2026, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := v.Rows[0]; r.Minutes != 540 || r.OutsideMinutes != 60 || r.Days[0].Outside != 60 {
+		t.Errorf("minúty %d mimo doby %d", r.Minutes, r.OutsideMinutes)
+	}
+	// zrušenie pracovnej doby
+	if s, err = a.SaveAttendanceSettings(ctx, cid, AttendanceSettingsInput{AutoBreak: true, WorkFrom: p(""), WorkTo: p(""), BreakAt: p("")}); err != nil || s.WorkFrom != "" || s.BreakAt != "" {
+		t.Fatal(s, err)
+	}
+	if v, _ = a.Attendance(ctx, cid, 2026, 12); v.Rows[0].OutsideMinutes != 0 {
+		t.Errorf("po zrušení mimo doby %d", v.Rows[0].OutsideMinutes)
 	}
 }

@@ -70,10 +70,12 @@ func seedPayroll(ctx context.Context, a *app.App, c store.Company) error {
 	return seedAttendance(ctx, a, c, ids)
 }
 
-// seedAttendance zapne dochádzkový terminál (PIN všetkých je 1234) a zapíše
+// seedAttendance zapne dochádzkový terminál (PIN všetkých je 1234), nastaví
+// pracovnú dobu 7:30 – 16:00 a zapíše
 // dochádzku za posledné pracovné dni mesiaca; dnes je prvý zamestnanec v práci.
 func seedAttendance(ctx context.Context, a *app.App, c store.Company, ids []int64) error {
-	if _, err := a.SaveAttendanceSettings(ctx, c.ID, app.AttendanceSettingsInput{Terminal: true, AutoBreak: true}); err != nil {
+	workFrom, workTo, breakAt := "07:30", "16:00", "12:00"
+	if _, err := a.SaveAttendanceSettings(ctx, c.ID, app.AttendanceSettingsInput{Terminal: true, AutoBreak: true, WorkFrom: &workFrom, WorkTo: &workTo, BreakAt: &breakAt}); err != nil {
 		return err
 	}
 	for _, id := range ids {

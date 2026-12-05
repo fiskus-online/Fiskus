@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Dochádzka: pracovná doba.** V nastavení dochádzky sa zadá pracovná
+  doba od – do a čas prestávky; práca mimo pracovnej doby sa vo výkaze
+  počíta zvlášť a automatická prestávka sa ráta od zadaného času.
 - **Dochádzka: noc, víkend a sviatok.** Z odpracovaného času sa zvlášť
   počíta práca v noci (22:00 – 6:00), v sobotu, v nedeľu a vo sviatok —
   v prehľade, vo výkaze, na tlači aj v exporte.
