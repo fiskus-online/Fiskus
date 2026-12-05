@@ -166,6 +166,9 @@ type AttendanceRow struct {
 	AbsenceMinutes   int            `json:"absenceMinutes"`
 	UnexcusedMinutes int            `json:"unexcusedMinutes"`
 	AbsenceByKind    map[string]int `json:"absenceByKind"`
+	// Limits je čerpanie ročného limitu plateného voľna na lekára a na
+	// sprevádzanie (iba pri pracovnom pomere a ak je v mesiaci také voľno).
+	Limits []AbsenceLimit `json:"limits,omitempty"`
 	// Plan je rozpis zmien zamestnanca: deň → zmena (AttendanceSettings.Shifts).
 	Plan map[string]int `json:"plan"`
 	// Kontrola rozpisu: meškania a skoršie odchody (minúty spolu a počet dní)
@@ -298,6 +301,7 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 		return v, err
 	}
 	ym := ymOf(year, month)
+	before := a.absenceBefore(ctx, cid, year, month)
 	cur, err := a.attendanceEvents(ctx, cid, ym)
 	if err != nil {
 		return v, err
@@ -376,6 +380,19 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 			row.FundMinutes = int(fundHours(e, year, month, days, true).Raw() * 60 / 10000)
 			if done := row.Minutes + row.AbsenceMinutes; done > row.FundMinutes {
 				row.OverMinutes = done - row.FundMinutes
+			}
+		}
+		if !e.Contract.Agreement() {
+			for _, k := range limitedKinds {
+				mins := row.AbsenceByKind[string(k)]
+				if mins == 0 {
+					continue
+				}
+				used, err := before(e, k)
+				if err != nil {
+					return v, err
+				}
+				row.Limits = append(row.Limits, absenceLimit(k, wholeDayMinutes(e), used, mins))
 			}
 		}
 		v.Rows = append(v.Rows, row)
@@ -1000,6 +1017,9 @@ type PayrollAttendance struct {
 	TripHours money.Dec `json:"tripHours"`
 	// LeaveHours je dovolenka zapísaná v dochádzke (prevezme sa do hodín dovolenky)
 	LeaveHours money.Dec `json:"leaveHours"`
+	// UnpaidHours: lekár a sprevádzanie nad ročný limit 7 dní — náhrada mzdy
+	// za ne nepatrí, preto nie sú v PaidHours
+	UnpaidHours money.Dec `json:"unpaidHours"`
 	// SickHours sú hodiny PN zapísané v dochádzke a Sick obdobia PN zložené
 	// z celodenných PN (prvý deň aj z predchádzajúcich mesiacov) — prevezmú
 	// sa do PN vo mzdách, ak je zamestnanec nemocensky poistený. PaidHours:
@@ -1057,6 +1077,14 @@ func (a *App) payrollAttendance(ctx context.Context, cid int64, year, month int)
 		}
 		if !worked {
 			continue
+		}
+		over := 0
+		for _, l := range r.Limits {
+			over += l.OverMinutes
+		}
+		if over > 0 {
+			pa.PaidHours = attendanceHours(by(attendance.Doctor, attendance.Escort) - over)
+			pa.UnpaidHours = attendanceHours(over)
 		}
 		if pa.SickHours.Sign() > 0 && payroll.SickInsured(r.Employee) {
 			if pa.Sick, err = sickSpells(year, month, sick(r.Employee.ID), days); err != nil {

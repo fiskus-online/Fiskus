@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toleranceInput, planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceText, absenceToForm, balance, clock, durationMinutes, newAbsence, rowAbsences, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
+import { toleranceInput, planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceText, absenceToForm, limitNotes, balance, clock, durationMinutes, newAbsence, rowAbsences, dayNote, extrasText, ownWorkForm, printRows, rowExtras, workTimeOf, workTimeInput, workTimeLabel, eventFromForm, eventToForm, filterAttendance, kindLabel, monthSheet, nextKinds, normalTime, shortDate, stateInfo, timeOf, weekday } from './attendance.js'
 
 describe('dochádzka', () => {
   it.each([
@@ -173,6 +173,14 @@ describe('dochádzka', () => {
     expect(rowAbsences({})).toEqual([])
     expect(dayNote({ absences: [{ kind: 'doctor', minutes: 120, note: 'kontrola' }], events: [] })).toBe('Lekár 2:00; kontrola')
   })
+
+  it.each([
+    ['v limite', [{ kind: 'doctor', limitMinutes: 3360, beforeMinutes: 2880, monthMinutes: 120, paidMinutes: 120, overMinutes: 0 }],
+      [{ kind: 'doctor', over: false, text: 'Lekár v roku 50:00 z 56:00 (7 dní)' }]],
+    ['nad limit', [{ kind: 'escort', limitMinutes: 3360, beforeMinutes: 3000, monthMinutes: 480, paidMinutes: 360, overMinutes: 120 }],
+      [{ kind: 'escort', over: true, text: 'Sprevádzanie k lekárovi v roku 58:00 z 56:00 (7 dní) — 2:00 bez náhrady mzdy' }]],
+    ['bez limitov', undefined, []],
+  ])('ročný limit plateného voľna: %s', (_, limits, out) => expect(limitNotes({ limits })).toEqual(out))
 
   describe('zmeny a rozpis', () => {
     const settings = { shifts: [{ id: 3, name: 'Ranná', workFrom: '06:00', workTo: '14:00', breakAt: '10:00' }, { id: 5, name: 'Nočná', workFrom: '22:00', workTo: '06:00', breakAt: '' }] }

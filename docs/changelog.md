@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Dochádzka: ročný limit plateného voľna.** Fiškus sleduje 7 dní
+  v roku na lekára a 7 dní na sprevádzanie; čas nad limit označí ako
+  voľno bez náhrady mzdy a do miezd ho neprevezme.
 - **Mzdy: PN z dochádzky.** Celodenné PN zapísané v dochádzke sa
   prevezmú do miezd ako obdobia PN — víkend ani sviatok PN nepreruší
   a prvý deň sa nájde aj v predchádzajúcom mesiaci. PN upravené vo
