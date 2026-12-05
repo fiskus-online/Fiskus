@@ -715,3 +715,114 @@ func TestAttendanceCard(t *testing.T) {
 		t.Errorf("po uplynutí zámku: %v", err)
 	}
 }
+
+func TestPayrollSurchargesFromAttendance(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.Local) }
+	// mesačná mzda 1 740 € pri 40 h týždenne: pravdepodobný priemerný zárobok 1 740 / (40 × 52 / 12) = 10,0385 €/h
+	monthly, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Nora", LastName: "Nočná", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1740"), Hours: m.MustParse("40")})
+	student, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Samo", LastName: "Študent", Contract: payroll.DoBPS, Insurer: "25",
+		Start: "2026-01-01", Hourly: true, Wage: m.MustParse("7"), Hours: m.MustParse("10")})
+	day, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Dana", LastName: "Denná", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	punch := func(emp int64, in, out string) {
+		t.Helper()
+		for at, k := range map[string]attendance.Kind{in: attendance.In, out: attendance.Out} {
+			if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: emp, At: at, Kind: k}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	// Nora: 25. 12. (sviatok, piatok) 20:00 – 26. 12. (sviatok, sobota) 4:00
+	//   noc 6 h, sobota 4 h, sviatok 8 h
+	punch(monthly.ID, "2026-12-25T20:00", "2026-12-26T04:00")
+	// Samo: nedeľa 6. 12. 10:00 – 14:00 a sviatok 24. 12. 9:00 – 12:00
+	punch(student.ID, "2026-12-06T10:00", "2026-12-06T14:00")
+	punch(student.ID, "2026-12-24T09:00", "2026-12-24T12:00")
+	// Dana: bežný pracovný deň, žiadne zvýhodnenie
+	punch(day.ID, "2026-12-01T08:00", "2026-12-01T16:00")
+
+	v, err := a.Payroll(ctx, cid, 2026, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int64]payroll.Surcharge{
+		// noc 6 × 5,259 × 40 % = 12,62; sobota 4 × 5,259 × 50 % = 10,52; sviatok 8 × 10,0385 = 80,31
+		monthly.ID: {Night: m.MustParse("12.62"), Saturday: m.MustParse("10.52"), Holiday: m.MustParse("80.31"), Total: m.MustParse("103.45")},
+		// nedeľa 4 × 5,259 = 21,04; sviatok pri dohode 3 × 5,259 = 15,78
+		student.ID: {Sunday: m.MustParse("21.04"), Holiday: m.MustParse("15.78"), Total: m.MustParse("36.82")},
+		day.ID:     {},
+	}
+	for id, w := range want {
+		got := v.Attendance[id].Surcharge
+		if !got.Night.Equal(w.Night) || !got.Saturday.Equal(w.Saturday) || !got.Sunday.Equal(w.Sunday) || !got.Holiday.Equal(w.Holiday) || !got.Total.Equal(w.Total) {
+			t.Errorf("zamestnanec %d: %+v, chcem %+v", id, got, w)
+		}
+	}
+	if h := v.Attendance[monthly.ID].Extra; !h.Night.Equal(m.MustParse("6")) || !h.Holiday.Equal(m.MustParse("8")) {
+		t.Errorf("hodiny: %+v", h)
+	}
+	gross := func(v PayrollView, id int64) m.Dec {
+		t.Helper()
+		for _, r := range v.Rows {
+			if r.Employee.ID == id {
+				return r.Result.Gross
+			}
+		}
+		t.Fatalf("zamestnanec %d chýba", id)
+		return m.Zero
+	}
+	if g := gross(v, monthly.ID); !g.Equal(m.MustParse("1740")) {
+		t.Fatalf("pred prevzatím hrubá %s", g)
+	}
+
+	v, err = a.PayrollHoursFromAttendance(ctx, cid, 2026, 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := gross(v, monthly.ID); !g.Equal(m.MustParse("1843.45")) {
+		t.Errorf("hrubá mzda so zvýhodneniami %s, chcem 1843.45", g)
+	}
+	// študent: 7 h × 7 € + 36,82
+	if g := gross(v, student.ID); !g.Equal(m.MustParse("85.82")) {
+		t.Errorf("hrubá odmena študenta %s, chcem 85.82", g)
+	}
+	if g := gross(v, day.ID); !g.Equal(m.MustParse("1200")) {
+		t.Errorf("bez zvýhodnení sa mzda nemení: %s", g)
+	}
+	for _, r := range v.Rows {
+		if r.Employee.ID == monthly.ID && (!r.Input.Surcharges.Equal(m.MustParse("103.45")) || !r.Result.Surcharges.Equal(m.MustParse("103.45")) || !r.Input.Hours.IsZero()) {
+			t.Errorf("vstup: zvýhodnenia %s, hodiny %s", r.Input.Surcharges, r.Input.Hours)
+		}
+	}
+
+	// ručne zadaná suma platí, kým sa znova neprevezme
+	in := []payroll.Input{{EmployeeID: monthly.ID, Surcharges: m.MustParse("150")}, {EmployeeID: student.ID, Hours: m.MustParse("7"), Surcharges: m.MustParse("36.82")}}
+	if v, err = a.SavePayroll(ctx, cid, 2026, 12, in); err != nil || !gross(v, monthly.ID).Equal(m.MustParse("1890")) {
+		t.Fatalf("ručná suma: %v", err)
+	}
+	if _, err = a.SavePayroll(ctx, cid, 2026, 12, []payroll.Input{{EmployeeID: monthly.ID, Surcharges: m.MustParse("-1")}}); err == nil {
+		t.Error("záporné zvýhodnenia prešli")
+	}
+
+	// po zmazaní nočnej zmeny sa prevzaté zvýhodnenia vynulujú
+	av, _ := a.Attendance(ctx, cid, 2026, 12)
+	for _, r := range av.Rows {
+		if r.Employee.ID != monthly.ID {
+			continue
+		}
+		for _, d := range r.Days {
+			for _, e := range d.Events {
+				if _, err := a.DeleteAttendanceEvent(ctx, cid, 2026, 12, e.ID); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	punch(monthly.ID, "2026-12-02T08:00", "2026-12-02T16:00")
+	if v, err = a.PayrollHoursFromAttendance(ctx, cid, 2026, 12); err != nil || !gross(v, monthly.ID).Equal(m.MustParse("1740")) {
+		t.Errorf("po zmazaní nočnej: %v, hrubá %s", err, gross(v, monthly.ID))
+	}
+}

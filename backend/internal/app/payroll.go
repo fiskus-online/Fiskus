@@ -370,6 +370,9 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 		}
 		hist := a.payHistory(ctx, cid)
 		days := calendar.NewDays(a.legalParams().Holidays)
+		if v.Attendance, err = a.payrollAttendance(ctx, cid, year, month); err != nil {
+			return v, err
+		}
 		for _, e := range b.List {
 			if !e.ActiveIn(ym) {
 				continue
@@ -394,6 +397,17 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 			}
 			v.Rows = append(v.Rows, PayrollRow{Employee: e, Input: in, Result: r})
 			insurers[e.ID] = e.Insurer
+			// mzdové zvýhodnenia za hodiny z dochádzky (návrh na prevzatie)
+			if at, ok := v.Attendance[e.ID]; ok {
+				avg := in.AvgHourly
+				if avg.IsZero() && at.Extra.Holiday.Sign() > 0 {
+					if avg, _, err = hist.avgHourly(e, year, month, days); err != nil {
+						return v, err
+					}
+				}
+				at.Surcharge = payroll.Surcharges(p, e, at.Extra, avg)
+				v.Attendance[e.ID] = at
+			}
 		}
 	}
 	results := make([]payroll.Result, len(v.Rows))
@@ -401,11 +415,6 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 		results[i] = r.Result
 	}
 	v.Totals = payroll.Sum(results, insurers)
-	if !v.Closed {
-		if v.Attendance, err = a.payrollAttendance(ctx, cid, year, month); err != nil {
-			return v, err
-		}
-	}
 	return v, nil
 }
 
@@ -427,7 +436,7 @@ func (a *App) SavePayroll(ctx context.Context, cid int64, year, month int, input
 	}
 	var f []invoice.FieldError
 	for i, in := range inputs {
-		for name, d := range map[string]money.Dec{"hours": in.Hours, "base": in.Base, "extra": in.Extra, "leave": in.Leave, "sickPay": in.SickPay, "deduction": in.Deduction} {
+		for name, d := range map[string]money.Dec{"hours": in.Hours, "base": in.Base, "extra": in.Extra, "surcharges": in.Surcharges, "leave": in.Leave, "sickPay": in.SickPay, "deduction": in.Deduction} {
 			if d.Sign() < 0 {
 				f = append(f, invoice.FieldError{Field: fmt.Sprintf("inputs.%d.%s", i, name), Message: "Suma nemôže byť záporná"})
 			}

@@ -20,7 +20,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatMoney } from '../lib/format.js'
 import { payrollColumns } from '../lib/columns.js'
-import { attendanceNote, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
+import { attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, periodLabel, postingPairs, settleLines, shiftMonth } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -152,12 +152,12 @@ async function takeAttendance() {
     const skipped = view.value.skipped ?? []
     toast.add({
       severity: skipped.length ? 'warn' : 'success',
-      summary: 'Hodiny prevzaté z dochádzky',
+      summary: 'Prevzaté z dochádzky',
       detail: skipped.length ? `Vynechaní: ${skipped.join(', ')}` : undefined,
       life: skipped.length ? 10000 : 3000,
     })
   } catch (e) {
-    toast.add({ severity: 'error', summary: 'Hodiny sa neprevzali', detail: e.fields?.[0]?.message ?? e.message, life: 10000 })
+    toast.add({ severity: 'error', summary: 'Z dochádzky sa neprevzalo', detail: e.fields?.[0]?.message ?? e.message, life: 10000 })
   } finally {
     attBusy.value = false
   }
@@ -241,8 +241,8 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
       <Button v-if="view?.closed && rows.length && canWrite" label="Príkaz na úhradu…" icon="pi pi-send" severity="secondary" size="small" outlined @click="payOpen = true" />
       <Button v-if="rows.length" label="Výplatné pásky" icon="pi pi-print" severity="secondary" size="small" outlined
         @click="router.push({ path: '/mzdy/tlac', query: { rok: year, mesiac: month } })" />
-      <Button v-if="showAttHours" label="Hodiny z dochádzky" icon="pi pi-clock" severity="secondary" size="small" outlined :loading="attBusy"
-        title="Prevezme odpracované hodiny z dochádzky zamestnancom s hodinovou mzdou" @click="takeAttendance" />
+      <Button v-if="showAttHours" label="Z dochádzky" icon="pi pi-clock" severity="secondary" size="small" outlined :loading="attBusy"
+        title="Prevezme z dochádzky odpracované hodiny (hodinová mzda) a zvýhodnenia za prácu v noci, cez víkend a vo sviatok" @click="takeAttendance" />
       <template v-if="canWrite && view">
         <Button v-if="view.closed" label="Otvoriť…" icon="pi pi-lock-open" text size="small" @click="reopening = true" />
         <Button v-else-if="rows.length" label="Uzavrieť mesiac" icon="pi pi-lock" size="small" @click="closeMonth" />
@@ -309,10 +309,16 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
             @click="form.hours = String(view.attendance[row.employee.id].hours).replace('.', ',')">použiť ako odpracované hodiny</button>
           <RouterLink :to="{ path: '/dochadzka', query: { rok: year, mesiac: month } }">otvoriť dochádzku</RouterLink>
         </p>
+        <p v-if="!view.closed && surchargeText(view.attendance?.[row.employee.id])" class="att">
+          <i class="pi pi-moon" /> Zvýhodnenia: {{ surchargeText(view.attendance[row.employee.id]) }}
+          <button v-if="editable && form && attendanceNote(view.attendance[row.employee.id]).usable" type="button" class="linkish"
+            @click="form.surcharges = formatAmount(surchargeLines(view.attendance[row.employee.id]).total)">použiť {{ formatAmount(surchargeLines(view.attendance[row.employee.id]).total) }} €</button>
+        </p>
         <form v-if="form" class="form-grid in-form" @submit.prevent="saveInput">
           <FormField v-if="row.employee.hourly" label="Odpracované hodiny" :error="errors.hours"><InputText v-model="form.hours" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Základná mzda" :error="errors.base" hint="prázdne = podľa zmluvy"><InputText v-model="form.base" size="small" inputmode="decimal" class="num" :placeholder="formatAmount(row.result.baseWage)" :disabled="!editable" /></FormField>
           <FormField label="Odmeny a príplatky" :error="errors.extra"><InputText v-model="form.extra" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
+          <FormField label="Mzdové zvýhodnenia" :error="errors.surcharges" hint="noc, sobota, nedeľa, sviatok"><InputText v-model="form.surcharges" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Dovolenka (hod.)" :error="errors.leaveHours" :hint="row.employee.hourly ? 'aj sviatok; náhrada z priemerného zárobku' : 'náhrada z priemerného zárobku'"><InputText v-model="form.leaveHours" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
           <FormField label="Priemerný zárobok (€/h)" :error="errors.avgHourly" hint="prázdne = vypočíta Fiškus"><InputText v-model="form.avgHourly" size="small" inputmode="decimal" class="num" :placeholder="Number(row.result.avgHourly) ? dec4(row.result.avgHourly) : ''" :disabled="!editable" /></FormField>
           <FormField label="Iná náhrada mzdy" :error="errors.leave" hint="suma, napr. prekážky v práci"><InputText v-model="form.leave" size="small" inputmode="decimal" class="num" :disabled="!editable" /></FormField>
@@ -341,6 +347,7 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <tbody>
             <tr><td>Základná mzda</td><td class="num">{{ formatAmount(row.result.baseWage) }}</td></tr>
             <tr v-if="Number(row.input.extra)"><td>Odmeny a príplatky</td><td class="num">{{ formatAmount(row.input.extra) }}</td></tr>
+            <tr v-if="Number(row.result.surcharges)"><td>Mzdové zvýhodnenia (noc, víkend, sviatok)</td><td class="num">{{ formatAmount(row.result.surcharges) }}</td></tr>
             <tr v-if="Number(row.result.leave ?? row.input.leave)"><td>Náhrada mzdy</td><td class="num">{{ formatAmount(row.result.leave ?? row.input.leave) }}</td></tr>
             <tr class="sum"><td>Hrubá mzda</td><td class="num">{{ formatAmount(row.result.gross) }}</td></tr>
             <tr v-if="Number(row.result.sickPay)"><td>Náhrada príjmu pri PN</td><td class="num">{{ formatAmount(row.result.sickPay) }}</td></tr>

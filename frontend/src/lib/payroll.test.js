@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, attendanceNote, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
+  activeIn, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
 } from './payroll.js'
 
@@ -239,4 +239,29 @@ describe('dochádzka vo mzdách', () => {
     [[{ employee: { id: 1, hourly: true } }], {}, false],
     [[{ employee: { id: 1, hourly: true } }], null, false],
   ])('tlačidlo prevzatia hodín %#', (rows, att, out) => expect(hasAttendanceHours(rows, att)).toBe(out))
+  it.each([
+    ['zvýhodnenie z dochádzky', [{ employee: { id: 1, hourly: false }, input: {} }], { 1: { surcharge: { total: '12.62' } } }, true],
+    ['bez zvýhodnenia', [{ employee: { id: 1, hourly: false }, input: {} }], { 1: { surcharge: { total: '0' } } }, false],
+    ['skôr prevzaté zvýhodnenie sa dá vynulovať', [{ employee: { id: 1, hourly: false }, input: { surcharges: '12.62' } }], { 1: { surcharge: { total: '0' } } }, true],
+    ['bez dochádzky', [{ employee: { id: 1, hourly: false }, input: { surcharges: '12.62' } }], {}, false],
+  ])('prevzatie z dochádzky: %s', (_, rows, att, out) => expect(hasAttendanceHours(rows, att)).toBe(out))
+
+  it('zvýhodnenia z dochádzky: riadky a text', () => {
+    const att = { extra: { night: '6.00', saturday: '0', sunday: '0', holiday: '8.00' }, surcharge: { night: '12.62', saturday: '0', sunday: '0', holiday: '80.31', total: '92.93' } }
+    expect(surchargeLines(att)).toEqual({
+      lines: [
+        { label: 'noc', hours: '6,00', amount: '12.62' },
+        { label: 'sviatok', hours: '8,00', amount: '80.31' },
+      ],
+      total: '92.93',
+    })
+    expect(surchargeText(att)).toBe('noc 6,00 h = 12,62 €, sviatok 8,00 h = 80,31 €')
+    expect(surchargeLines(null)).toEqual({ lines: [], total: '0' })
+    expect(surchargeText({ hours: '8.00' })).toBe('')
+  })
+
+  it('zvýhodnenia vo formulári mzdy', () => {
+    expect(inputToForm({ employeeId: 1, surcharges: '103.45' }).surcharges).toBe('103,45')
+    expect(inputFromForm({ ...inputToForm({ employeeId: 1 }), surcharges: '103,45' }).surcharges).toBe('103.45')
+  })
 })

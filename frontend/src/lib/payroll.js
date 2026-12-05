@@ -1,7 +1,7 @@
 // Mzdy: číselníky, formulár zamestnanca a hľadanie. Všetky sumy (odvody,
 // daň, čistá mzda, súčty) počíta server — tu sa iba zobrazujú.
 import { matches, searchTerms } from './search.js'
-import { fromISODate, toISODate } from './format.js'
+import { formatAmount, fromISODate, toISODate } from './format.js'
 
 export const contracts = [
   { value: 'tpp', label: 'Pracovný pomer', short: 'PP' },
@@ -101,7 +101,7 @@ export function dec4(v) {
 /** Vstupy mesiaca z výplatnej listiny → formulár. */
 export function inputToForm(i) {
   return {
-    employeeId: i.employeeId, hours: amt(i.hours), base: amt(i.base), extra: amt(i.extra), leave: amt(i.leave), sickPay: amt(i.sickPay),
+    employeeId: i.employeeId, hours: amt(i.hours), base: amt(i.base), extra: amt(i.extra), surcharges: amt(i.surcharges), leave: amt(i.leave), sickPay: amt(i.sickPay),
     deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
     sick: (i.sick ?? []).map((s) => ({ start: s.start ? fromISODate(s.start) : null, end: s.end ? fromISODate(s.end) : null })),
   }
@@ -109,7 +109,7 @@ export function inputToForm(i) {
 
 export function inputFromForm(f) {
   return {
-    employeeId: f.employeeId, hours: num(f.hours), base: num(f.base), extra: num(f.extra), leave: num(f.leave), sickPay: num(f.sickPay),
+    employeeId: f.employeeId, hours: num(f.hours), base: num(f.base), extra: num(f.extra), surcharges: num(f.surcharges), leave: num(f.leave), sickPay: num(f.sickPay),
     deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
     sick: (f.sick ?? []).filter((s) => s.start || s.end).map((s) => ({ start: s.start ? toISODate(s.start) : '', end: s.end ? toISODate(s.end) : '' })),
   }
@@ -177,9 +177,35 @@ export function attendanceNote(att) {
   return { text: `Z dochádzky ${hours}`, usable: true }
 }
 
-/** Je na listine zamestnanec s hodinovou mzdou, ktorý má dochádzku? */
+/** Dá sa z dochádzky niečo prevziať? Hodiny pri hodinovej mzde, zvýhodnenia pri každom. */
 export function hasAttendanceHours(rows = [], attendance = {}) {
-  return rows.some((r) => r.employee.hourly && attendance?.[r.employee.id])
+  return rows.some((r) => {
+    const at = attendance?.[r.employee.id]
+    return !!at && (r.employee.hourly || Number(at.surcharge?.total) > 0 || Number(r.input?.surcharges) > 0)
+  })
+}
+
+const surchargeKinds = [
+  ['night', 'noc'],
+  ['saturday', 'sobota'],
+  ['sunday', 'nedeľa'],
+  ['holiday', 'sviatok'],
+]
+
+/** Mzdové zvýhodnenia z dochádzky (hodiny a sumy zo servera) → riadky na zobrazenie a suma spolu. */
+export function surchargeLines(att) {
+  if (!att?.surcharge || !att.extra) return { lines: [], total: '0' }
+  const lines = surchargeKinds
+    .filter(([k]) => Number(att.extra[k]) > 0)
+    .map(([k, label]) => ({ label, hours: String(att.extra[k]).replace('.', ','), amount: att.surcharge[k] }))
+  return { lines, total: att.surcharge.total ?? '0' }
+}
+
+/** „noc 6,00 h = 12,62 €, sviatok 8,00 h = 80,31 €“ */
+export function surchargeText(att) {
+  return surchargeLines(att)
+    .lines.map((l) => `${l.label} ${l.hours} h = ${formatAmount(l.amount)} €`)
+    .join(', ')
 }
 
 /** Zdravotné poisťovne zamestnancov na výplatnej listine (kódy, zoradené). */

@@ -930,6 +930,10 @@ type PayrollAttendance struct {
 	Hours    money.Dec `json:"hours"`    // odpracované hodiny (uzavreté zmeny), na 2 miesta
 	Problems int       `json:"problems"` // dni na kontrolu
 	Open     bool      `json:"open"`     // zmena práve trvá (nie je započítaná)
+	// Extra sú hodiny práce v noci, v sobotu, v nedeľu a vo sviatok a Surcharge
+	// najnižšie zákonné mzdové zvýhodnenia za ne (dopĺňa Payroll).
+	Extra     payroll.SurchargeHours `json:"extra"`
+	Surcharge payroll.Surcharge      `json:"surcharge"`
 }
 
 // attendanceHours prevedie minúty na hodiny na dve desatinné miesta.
@@ -947,7 +951,9 @@ func (a *App) payrollAttendance(ctx context.Context, cid int64, year, month int)
 	for _, r := range av.Rows {
 		// deň iba s neprítomnosťou nie je dochádzka — hodiny sa z neho neprenášajú
 		worked := false
-		pa := PayrollAttendance{Hours: attendanceHours(r.Minutes), Problems: r.Problems}
+		pa := PayrollAttendance{Hours: attendanceHours(r.Minutes), Problems: r.Problems, Extra: payroll.SurchargeHours{
+			Night: attendanceHours(r.NightMinutes), Saturday: attendanceHours(r.SaturdayMinutes),
+			Sunday: attendanceHours(r.SundayMinutes), Holiday: attendanceHours(r.HolidayMinutes)}}
 		for _, d := range r.Days {
 			pa.Open = pa.Open || d.Open
 			worked = worked || len(d.Events) > 0
@@ -960,9 +966,10 @@ func (a *App) payrollAttendance(ctx context.Context, cid int64, year, month int)
 	return out, nil
 }
 
-// PayrollHoursFromAttendance prevezme odpracované hodiny z dochádzky do
-// vstupov miezd zamestnancov s hodinovou mzdou. Zamestnanca s dňami na
-// kontrolu alebo s práve trvajúcou zmenou vynechá — hodiny by neboli úplné.
+// PayrollHoursFromAttendance prevezme z dochádzky do vstupov miezd odpracované
+// hodiny zamestnancov s hodinovou mzdou a mzdové zvýhodnenia za prácu v noci,
+// v sobotu, v nedeľu a vo sviatok. Zamestnanca s dňami na kontrolu alebo
+// s práve trvajúcou zmenou vynechá — údaje by neboli úplné.
 func (a *App) PayrollHoursFromAttendance(ctx context.Context, cid int64, year, month int) (PayrollView, error) {
 	v, err := a.Payroll(ctx, cid, year, month)
 	if err != nil {
@@ -979,23 +986,29 @@ func (a *App) PayrollHoursFromAttendance(ctx context.Context, cid int64, year, m
 	n := 0
 	for _, r := range v.Rows {
 		in := r.Input
-		if at, ok := v.Attendance[r.Employee.ID]; ok && r.Employee.Hourly {
+		// prevziať je čo: hodiny pri hodinovej mzde, zvýhodnenia z dochádzky,
+		// alebo vynulovať zvýhodnenia prevzaté skôr
+		at, ok := v.Attendance[r.Employee.ID]
+		if ok && (r.Employee.Hourly || !at.Surcharge.Total.IsZero() || !in.Surcharges.IsZero()) {
 			switch {
 			case at.Problems > 0:
 				skipped = append(skipped, r.Employee.Name()+" (dochádzka na kontrolu)")
 			case at.Open:
 				skipped = append(skipped, r.Employee.Name()+" (zmena ešte trvá)")
 			default:
-				in.Hours = at.Hours
+				if r.Employee.Hourly {
+					in.Hours = at.Hours
+				}
+				in.Surcharges = at.Surcharge.Total
 				n++
 			}
 		}
 		inputs = append(inputs, in)
 	}
 	if n == 0 {
-		msg := "Žiadny zamestnanec s hodinovou mzdou nemá v tomto mesiaci dochádzku"
+		msg := "V tomto mesiaci nie je z dochádzky čo prevziať — hodiny sa preberajú pri hodinovej mzde, zvýhodnenia za prácu v noci, cez víkend a vo sviatok"
 		if len(skipped) > 0 {
-			msg = "Hodiny sa nedali prevziať: " + strings.Join(skipped, ", ")
+			msg = "Z dochádzky sa nedalo prevziať: " + strings.Join(skipped, ", ")
 		}
 		return v, vErr("attendance", msg)
 	}

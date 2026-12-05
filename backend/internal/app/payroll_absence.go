@@ -142,7 +142,7 @@ func (h *payHistory) avgHourly(e payroll.Employee, y, m int, days *calendar.Days
 		if !ok {
 			continue
 		}
-		wage = wage.Add(r.BaseWage).Add(in.Extra)
+		wage = wage.Add(r.BaseWage).Add(in.Extra).Add(in.Surcharges)
 		if ce.Hourly {
 			hours = hours.Add(in.Hours)
 		} else if ce.Hours.Sign() > 0 {
