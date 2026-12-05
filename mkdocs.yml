@@ -74,6 +74,9 @@ nav:
   - E-shopy: eshopy/index.md
   - Mzdy:
       - mzdy/index.md
+      - mzdy/dovolenka-pn.md
+      - mzdy/uhrady-vykazy.md
+      - mzdy/rocne-zuctovanie.md
       - mzdy/dochadzka.md
   - Domácnosť: domacnost/index.md
   - Mobil: mobil/index.md
