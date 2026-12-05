@@ -288,6 +288,9 @@ export const api = {
   saveAttendanceEvent: (cid, year, month, id, body) =>
     request(id ? 'PUT' : 'POST', `/api/companies/${cid}/attendance/${year}/${month}/events${id ? `/${id}` : ''}`, body),
   deleteAttendanceEvent: (cid, year, month, id) => request('DELETE', `/api/companies/${cid}/attendance/${year}/${month}/events/${id}`),
+  saveAttendanceAbsence: (cid, year, month, id, body) =>
+    request(id ? 'PUT' : 'POST', `/api/companies/${cid}/attendance/${year}/${month}/absences${id ? `/${id}` : ''}`, body),
+  deleteAttendanceAbsence: (cid, year, month, id) => request('DELETE', `/api/companies/${cid}/attendance/${year}/${month}/absences/${id}`),
   saveAttendanceSettings: (cid, body) => request('PUT', `/api/companies/${cid}/attendance-settings`, body),
   setAttendancePIN: (cid, emp, pin) => request('PUT', `/api/companies/${cid}/attendance-pins/${emp}`, { pin }),
   setAttendanceWorkTime: (cid, emp, body) => request('PUT', `/api/companies/${cid}/attendance-worktime/${emp}`, body),

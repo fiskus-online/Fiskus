@@ -35,6 +35,8 @@ var attendanceMu sync.Mutex
 type attendanceMonth struct {
 	Next   int64              `json:"next"`
 	Events []attendance.Event `json:"events"`
+	// Absences sú neprítomnosti (lekár, služobná cesta…); číslujú sa spolu s udalosťami.
+	Absences []attendance.Absence `json:"absences,omitempty"`
 }
 
 type attendanceConfig struct {
@@ -139,15 +141,20 @@ type AttendanceRow struct {
 	FundMinutes int              `json:"fundMinutes"` // fond pracovného času (0 = neurčený)
 	// Podklad na mzdové zvýhodnenia: práca v noci, v sobotu, v nedeľu, vo
 	// sviatok a čas nad fond (o nadčase rozhoduje zamestnávateľ).
-	NightMinutes    int              `json:"nightMinutes"`
-	SaturdayMinutes int              `json:"saturdayMinutes"`
-	SundayMinutes   int              `json:"sundayMinutes"`
-	HolidayMinutes  int              `json:"holidayMinutes"`
-	OverMinutes     int              `json:"overMinutes"`
-	OutsideMinutes  int              `json:"outsideMinutes"` // mimo nastavenej pracovnej doby
-	Problems        int              `json:"problems"`
-	State           attendance.State `json:"state"`
-	Since           string           `json:"since"`
+	NightMinutes    int `json:"nightMinutes"`
+	SaturdayMinutes int `json:"saturdayMinutes"`
+	SundayMinutes   int `json:"sundayMinutes"`
+	HolidayMinutes  int `json:"holidayMinutes"`
+	OverMinutes     int `json:"overMinutes"`
+	OutsideMinutes  int `json:"outsideMinutes"` // mimo nastavenej pracovnej doby
+	// Neprítomnosti: ospravedlnené spolu (rátajú sa k odpracovanému času pri
+	// porovnaní s fondom), neospravedlnené a rozpis podľa dôvodu.
+	AbsenceMinutes   int              `json:"absenceMinutes"`
+	UnexcusedMinutes int              `json:"unexcusedMinutes"`
+	AbsenceByKind    map[string]int   `json:"absenceByKind"`
+	Problems         int              `json:"problems"`
+	State            attendance.State `json:"state"`
+	Since            string           `json:"since"`
 }
 
 // AttendanceView je dochádzka firmy za mesiac.
@@ -273,8 +280,16 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 		w := cfg.workOf(e.ID)
 		o.WorkFrom, o.WorkTo, o.BreakAt = w.From, w.To, w.BreakAt
 		r := attendanceResult(e.ID, prev, cur, ym, o)
-		row := AttendanceRow{Employee: e, Days: r.Days, State: r.State, Since: r.Since}
-		for _, d := range r.Days {
+		row := AttendanceRow{Employee: e, Days: withAbsences(r.Days, cur.Absences, e), State: r.State, Since: r.Since, AbsenceByKind: map[string]int{}}
+		for _, d := range row.Days {
+			for _, ab := range d.Absences {
+				row.AbsenceByKind[string(ab.Kind)] += ab.Length
+				if ab.Kind.Excused() {
+					row.AbsenceMinutes += ab.Length
+				} else {
+					row.UnexcusedMinutes += ab.Length
+				}
+			}
 			row.Minutes += d.Minutes
 			if d.Minutes > 0 {
 				row.WorkedDays++
@@ -288,8 +303,8 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 		}
 		if !e.Hourly && e.Hours.Sign() > 0 {
 			row.FundMinutes = int(fundHours(e, year, month, days, true).Raw() * 60 / 10000)
-			if row.Minutes > row.FundMinutes {
-				row.OverMinutes = row.Minutes - row.FundMinutes
+			if done := row.Minutes + row.AbsenceMinutes; done > row.FundMinutes {
+				row.OverMinutes = done - row.FundMinutes
 			}
 		}
 		v.Rows = append(v.Rows, row)
@@ -785,12 +800,15 @@ func (a *App) payrollAttendance(ctx context.Context, cid int64, year, month int)
 		return out, err
 	}
 	for _, r := range av.Rows {
-		if len(r.Days) == 0 {
-			continue
-		}
+		// deň iba s neprítomnosťou nie je dochádzka — hodiny sa z neho neprenášajú
+		worked := false
 		pa := PayrollAttendance{Hours: attendanceHours(r.Minutes), Problems: r.Problems}
 		for _, d := range r.Days {
 			pa.Open = pa.Open || d.Open
+			worked = worked || len(d.Events) > 0
+		}
+		if !worked {
+			continue
 		}
 		out[r.Employee.ID] = pa
 	}

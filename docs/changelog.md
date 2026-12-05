@@ -13,6 +13,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Dochádzka: neprítomnosť.** Vo výkaze zamestnanca sa zapíše dôvod
+  neprítomnosti (lekár, služobná cesta, dovolenka, PN, OČR, voľno,
+  neospravedlnená) na celý deň alebo na hodiny; ospravedlnená sa ráta do
+  rozdielu oproti fondu.
 - **Dochádzka: pracovná doba.** V nastavení dochádzky sa zadá pracovná
   doba od – do a čas prestávky; práca mimo pracovnej doby sa vo výkaze
   počíta zvlášť a automatická prestávka sa ráta od zadaného času.

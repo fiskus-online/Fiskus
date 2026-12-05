@@ -105,7 +105,10 @@ type Day struct {
 	// Outside je práca mimo nastavenej pracovnej doby (Options.WorkFrom – WorkTo).
 	Outside  int      `json:"outside"`
 	Problems []string `json:"problems"`
-	Events   []Event  `json:"events"`
+	Events   []Event  `json:"events"` // Absences sú neprítomnosti v tomto dni a AbsenceMinutes ich dĺžka spolu
+	// (dopĺňa aplikácia; Compute ich nepozná).
+	Absences       []Absence `json:"absences"`
+	AbsenceMinutes int       `json:"absenceMinutes"`
 }
 
 // Options riadia výpočet.

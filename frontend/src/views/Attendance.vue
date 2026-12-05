@@ -11,13 +11,14 @@ import InputIcon from 'primevue/inputicon'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
+import Checkbox from 'primevue/checkbox'
 import FormField from '../components/FormField.vue'
 import ExportButton from '../components/ExportButton.vue'
 import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
 import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
-import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
+import { absenceFromForm, absenceOptions, absenceText, absenceToForm, balance, clock, newAbsence, rowAbsences, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -60,17 +61,56 @@ const sheet = computed(() => (current.value ? monthSheet(current.value, year.val
 const form = ref(null)
 const errors = ref({})
 const busy = ref(false)
+// neprítomnosť (lekár, služobná cesta…): samostatný formulár vedľa udalostí
+const absForm = ref(null)
+const absErrors = ref({})
 function open(r) {
   currentId.value = r.employee.id
   form.value = null
+  absForm.value = null
 }
+function addAbsence(date) {
+  form.value = null
+  absForm.value = newAbsence(currentId.value, date ?? sheet.value.find((d) => !d.weekend)?.date ?? sheet.value[0]?.date)
+  absErrors.value = {}
+}
+function editAbsence(ab) {
+  if (!canWrite.value) return
+  form.value = null
+  absForm.value = absenceToForm(ab)
+  absErrors.value = {}
+}
+async function runAbsence(fn, done) {
+  busy.value = true
+  try {
+    view.value = await fn()
+    absForm.value = null
+    toast.add({ severity: 'success', summary: done, life: 2000 })
+  } catch (e) {
+    absErrors.value = e instanceof ApiError ? e.fieldMap() : {}
+    if (!Object.keys(absErrors.value).length) toast.add({ severity: 'error', summary: 'Neuložené', detail: e.message, life: 6000 })
+  } finally {
+    busy.value = false
+  }
+}
+function saveAbsence() {
+  const body = absenceFromForm(absForm.value)
+  if (!body) {
+    absErrors.value = { minutes: 'Zadajte dĺžku, napr. 2:30, alebo označte celý deň' }
+    return
+  }
+  runAbsence(() => api.saveAttendanceAbsence(session.companyId, year.value, month.value, absForm.value.id, body), 'Uložené')
+}
+const removeAbsence = () => runAbsence(() => api.deleteAttendanceAbsence(session.companyId, year.value, month.value, absForm.value.id), 'Zmazané')
 function add(date, day) {
+  absForm.value = null
   const kind = day?.open || (day?.events.length && day.events[day.events.length - 1].kind !== 'out') ? 'out' : 'in'
   form.value = newEvent(currentId.value, date, kind)
   errors.value = {}
 }
 function edit(e) {
   if (!canWrite.value) return
+  absForm.value = null
   form.value = eventToForm(e)
   errors.value = {}
 }
@@ -215,6 +255,7 @@ async function copyURL() {
             <th class="hide-m">Stav</th>
             <th class="num hide-m">Dni</th>
             <th class="num">Odpracované</th>
+            <th class="num hide-m">Neprítomnosť</th>
             <th class="num hide-m">Fond</th>
             <th class="num hide-m">Rozdiel</th>
             <th class="hide-m">Z toho</th>
@@ -232,6 +273,9 @@ async function copyURL() {
             <td class="hide-m"><span class="tag" :data-tone="stateInfo(r.state, r.since).tone"><span class="tag-text">{{ stateInfo(r.state, r.since).label }}</span></span></td>
             <td class="num hide-m">{{ r.workedDays }}</td>
             <td class="num strong">{{ clock(r.minutes) }}</td>
+            <td class="num hide-m" :title="rowAbsences(r).map((x) => `${x.label} ${clock(x.minutes)}`).join(', ')">
+              {{ r.absenceMinutes + r.unexcusedMinutes ? clock(r.absenceMinutes + r.unexcusedMinutes) : '' }}
+            </td>
             <td class="num hide-m">{{ r.fundMinutes ? clock(r.fundMinutes) : '' }}</td>
             <td class="num hide-m" :class="{ minus: balance(r) < 0 }">{{ balance(r) === null ? '' : clock(balance(r)) }}</td>
             <td class="hide-m extras">{{ extrasText(r) }}</td>
@@ -250,7 +294,9 @@ async function copyURL() {
           <span v-if="current.fundMinutes">Fond <strong>{{ clock(current.fundMinutes) }}</strong></span>
           <span v-if="current.fundMinutes" :class="{ minus: balance(current) < 0 }">Rozdiel <strong>{{ clock(balance(current)) }}</strong></span>
           <span v-for="x in rowExtras(current)" :key="x.label">{{ x.label }} <strong>{{ clock(x.minutes) }}</strong></span>
+          <span v-for="x in rowAbsences(current)" :key="x.kind" :class="{ minus: x.kind === 'unexcused' }">{{ x.label }} <strong>{{ clock(x.minutes) }}</strong></span>
           <div class="spacer" />
+          <Button v-if="canWrite" label="Neprítomnosť" icon="pi pi-calendar-minus" severity="secondary" size="small" outlined @click="addAbsence()" />
           <Button label="Tlač" icon="pi pi-print" severity="secondary" size="small" outlined @click="printSheets(current.employee.id)" />
           <ExportButton :name="`Dochádzka ${employeeName(current.employee)} ${periodLabel(year, month)}`" :columns="attendanceDayColumns" :rows="sheet" />
         </div>
@@ -267,6 +313,25 @@ async function copyURL() {
             <Button v-if="form.id" type="button" label="Zmazať" icon="pi pi-trash" severity="danger" text size="small" :disabled="busy" @click="remove" />
             <div class="spacer" />
             <Button type="button" label="Zrušiť" severity="secondary" text size="small" @click="form = null" />
+            <Button type="submit" label="Uložiť" icon="pi pi-check" size="small" :loading="busy" />
+          </div>
+        </form>
+
+        <form v-if="absForm" class="event" @submit.prevent="saveAbsence">
+          <strong>{{ absForm.id ? 'Úprava neprítomnosti' : 'Nová neprítomnosť' }}</strong>
+          <div class="event-grid">
+            <FormField label="Deň" :error="absErrors.date"><Select v-model="absForm.date" :options="dateOptions" option-label="label" option-value="value" size="small" fluid /></FormField>
+            <FormField label="Dôvod" :error="absErrors.kind"><Select v-model="absForm.kind" :options="absenceOptions" option-label="label" option-value="value" size="small" fluid /></FormField>
+            <FormField label="Dĺžka" :error="absErrors.minutes" :hint="absForm.whole ? 'denný pracovný čas' : 'napr. 2:30 alebo 2,5'">
+              <InputText v-model="absForm.length" size="small" inputmode="decimal" placeholder="h:mm" :disabled="absForm.whole" fluid />
+            </FormField>
+            <FormField label="Poznámka" :error="absErrors.note"><InputText v-model="absForm.note" size="small" fluid /></FormField>
+          </div>
+          <label class="switch"><Checkbox v-model="absForm.whole" binary /> Celý deň</label>
+          <div class="actions">
+            <Button v-if="absForm.id" type="button" label="Zmazať" icon="pi pi-trash" severity="danger" text size="small" :disabled="busy" @click="removeAbsence" />
+            <div class="spacer" />
+            <Button type="button" label="Zrušiť" severity="secondary" text size="small" @click="absForm = null" />
             <Button type="submit" label="Uložiť" icon="pi pi-check" size="small" :loading="busy" />
           </div>
         </form>
@@ -289,6 +354,10 @@ async function copyURL() {
                   <button v-for="e in d.day.events" :key="e.id" type="button" class="chip" :data-kind="e.kind" :class="{ manual: e.manual }"
                     :title="`${kindLabel(e.kind)}${e.manual ? ' — zapísané ručne' : ''}${e.note ? ' — ' + e.note : ''}`" :disabled="!canWrite" @click="edit(e)">
                     <span>{{ kindLabel(e.kind) }}</span> {{ e.at.slice(0, 10) === d.date ? timeOf(e.at) : `${shortDate(e.at)} ${timeOf(e.at)}` }}<i v-if="e.manual" class="pi pi-pencil" />
+                  </button>
+                  <button v-for="ab in d.day.absences ?? []" :key="`a${ab.id}`" type="button" class="chip absence" :data-kind="ab.kind"
+                    :title="`${absenceText(ab)}${ab.note ? ' — ' + ab.note : ''}`" :disabled="!canWrite" @click="editAbsence(ab)">
+                    {{ absenceText(ab) }}
                   </button>
                   <span v-if="d.day.open" class="tag" data-tone="paid"><span class="tag-text">zmena trvá</span></span>
                   <div v-if="extrasText(d.day)" class="sub extras">z toho {{ extrasText(d.day) }}</div>
@@ -607,6 +676,14 @@ th.num {
 .chip[data-kind='break'],
 .chip[data-kind='back'] {
   border-left: 3px solid var(--tone-draft);
+}
+.chip.absence {
+  border-left: 3px solid var(--ink-faint);
+  background: var(--paper, transparent);
+}
+.chip.absence[data-kind='unexcused'] {
+  border-left-color: var(--tone-overdue);
+  color: var(--tone-overdue);
 }
 .chip .pi {
   font-size: 0.65rem;
