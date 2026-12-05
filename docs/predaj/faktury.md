@@ -95,7 +95,8 @@ započíta.
 
 
 - **PAY by square** — QR kód na tlači aj v PDF, z hotových súm faktúry.
-- **E-mail** — PDF zo servera cez vlastný SMTP, história odoslaných e-mailov.
+- **E-mail** — PDF zo servera cez vlastný SMTP, história odoslaných e-mailov
+  (pozri [E-maily](emaily.md)).
 - **E-faktúra** — UBL 2.1 (Peppol BIS Billing 3.0), adresa `0245:DIČ`;
   odoslanie cez digitálneho poštára. Prijaté e-faktúry sa načítajú ako
   nákup.

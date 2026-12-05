@@ -44,4 +44,12 @@ tags: [predaj]
   href: ./cennik.md
   icon: tag
   text: Opakované položky faktúr; skladové položky majú kartu produktu.
+- title: Adresár
+  href: ./adresar.md
+  icon: users
+  text: Odberatelia a dodávatelia, údaje z registra, osoby, adresy a účty.
+- title: E-maily
+  href: ./emaily.md
+  icon: mail
+  text: Doklady e-mailom cez vlastný SMTP, texty správ a história.
 ```
