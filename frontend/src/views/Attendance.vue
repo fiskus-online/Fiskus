@@ -17,7 +17,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
 import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
-import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel } from '../lib/attendance.js'
+import { balance, clock, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,7 +51,7 @@ const hasDays = computed(() => printRows(view.value?.rows).length > 0)
 function printSheets(id) {
   router.push({ path: '/dochadzka/vykaz', query: { rok: year.value, mesiac: month.value, ...(id ? { id } : {}) } })
 }
-const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, workFrom: '', workTo: '', breakAt: '', hasPin: {} })
+const settings = computed(() => view.value?.settings ?? { terminal: false, path: '', autoBreak: false, workFrom: '', workTo: '', breakAt: '', work: {}, hasPin: {} })
 
 // ---- výkaz zamestnanca ----
 const currentId = ref(null)
@@ -117,8 +117,28 @@ async function saveWork() {
     workBusy.value = false
   }
 }
+// vlastná pracovná doba zamestnanca (prázdna = podľa firmy)
+const ownWork = ref({})
+const ownErrors = ref({})
+function resetOwn() {
+  ownWork.value = Object.fromEntries((view.value?.rows ?? []).map((r) => [r.employee.id, ownWorkForm(settings.value, r.employee.id)]))
+  ownErrors.value = {}
+}
+async function saveOwn(emp, clear = false) {
+  try {
+    const s = await api.setAttendanceWorkTime(session.companyId, emp.id, clear ? { workFrom: '', workTo: '', breakAt: '' } : workTimeInput(ownWork.value[emp.id]))
+    view.value = { ...view.value, settings: s }
+    ownWork.value[emp.id] = ownWorkForm(s, emp.id)
+    ownErrors.value[emp.id] = ''
+    toast.add({ severity: 'success', summary: s.work[emp.id] ? 'Pracovná doba zamestnanca uložená' : 'Platí pracovná doba firmy', detail: employeeName(emp), life: 2500 })
+    load()
+  } catch (e) {
+    ownErrors.value[emp.id] = e.fields?.[0]?.message ?? e.message
+  }
+}
 watch(setup, async (on) => {
   if (on) {
+    resetOwn()
     work.value = { workFrom: settings.value.workFrom, workTo: settings.value.workTo, breakAt: settings.value.breakAt }
     workErrors.value = {}
   }
@@ -283,7 +303,7 @@ async function copyURL() {
             </tr>
           </tbody>
         </table>
-        <p class="hint">Zmena patrí dňu, v ktorom sa začala; práca v noci (22:00 – 6:00), v sobotu, v nedeľu a vo sviatok sa ráta podľa skutočného času. <template v-if="workTimeLabel(settings)">Pracovná doba {{ workTimeLabel(settings) }}. </template><template v-if="settings.autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</template></p>
+        <p class="hint">Zmena patrí dňu, v ktorom sa začala; práca v noci (22:00 – 6:00), v sobotu, v nedeľu a vo sviatok sa ráta podľa skutočného času. <template v-if="workTimeLabel(workTimeOf(settings, current.employee.id))">Pracovná doba {{ workTimeLabel(workTimeOf(settings, current.employee.id)) }}. </template><template v-if="settings.autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</template></p>
       </div>
     </Dialog>
 
@@ -318,6 +338,20 @@ async function copyURL() {
           <Button type="submit" label="Uložiť" icon="pi pi-check" size="small" severity="secondary" outlined :loading="workBusy" />
         </form>
 
+        <h3>Pracovná doba zamestnanca</h3>
+        <p class="hint">Iba pre toho, kto pracuje inak ako firma (popoludňajšia zmena, kratší úväzok). Prázdne polia = pracovná doba firmy.</p>
+        <div v-for="r in view?.rows ?? []" :key="`w${r.employee.id}`" class="own-row">
+          <span class="pin-name">{{ employeeName(r.employee) }} <small v-if="!settings.work[r.employee.id] && workTimeLabel(settings)" class="muted">{{ workTimeLabel(settings) }}</small></span>
+          <template v-if="ownWork[r.employee.id]">
+            <InputText v-model="ownWork[r.employee.id].workFrom" size="small" inputmode="numeric" placeholder="od" :aria-label="`Pracovná doba od — ${employeeName(r.employee)}`" />
+            <InputText v-model="ownWork[r.employee.id].workTo" size="small" inputmode="numeric" placeholder="do" :aria-label="`Pracovná doba do — ${employeeName(r.employee)}`" />
+            <InputText v-model="ownWork[r.employee.id].breakAt" size="small" inputmode="numeric" placeholder="prestávka" :aria-label="`Prestávka o — ${employeeName(r.employee)}`" />
+          </template>
+          <Button label="Uložiť" size="small" severity="secondary" outlined @click="saveOwn(r.employee)" />
+          <Button v-if="settings.work[r.employee.id]" icon="pi pi-times" text rounded size="small" severity="secondary" :aria-label="`Zrušiť pracovnú dobu ${employeeName(r.employee)}`" @click="saveOwn(r.employee, true)" />
+          <small v-if="ownErrors[r.employee.id]" class="err">{{ ownErrors[r.employee.id] }}</small>
+        </div>
+
         <h3>PIN zamestnancov</h3>
         <p class="hint">PIN má 4 až 8 číslic. Fiškus ho neukladá čitateľne — zabudnutý PIN nastavíte nanovo.</p>
         <div v-for="r in view?.rows ?? []" :key="r.employee.id" class="pin-row">
@@ -333,6 +367,29 @@ async function copyURL() {
 </template>
 
 <style scoped>
+.own-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.6rem 4.6rem 6rem auto 2rem;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 0;
+}
+.own-row .err {
+  grid-column: 1 / -1;
+  color: var(--tone-overdue);
+}
+.own-row .muted {
+  color: var(--ink-faint);
+  margin-left: 4px;
+}
+@media (max-width: 600px) {
+  .own-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto 2rem;
+  }
+  .own-row .pin-name {
+    grid-column: 1 / -1;
+  }
+}
 .work {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 7rem)) auto;

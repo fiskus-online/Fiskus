@@ -9,7 +9,7 @@ import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { addressLines } from '../lib/parties.js'
 import { employeeName, periodLabel } from '../lib/payroll.js'
-import { balance, clock, dayNote, extrasText, monthSheet, printRows, rowExtras, shortDate, weekday, workTimeLabel } from '../lib/attendance.js'
+import { balance, clock, dayNote, extrasText, monthSheet, printRows, rowExtras, shortDate, weekday, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -115,7 +115,7 @@ const print = () => window.print()
       </table>
       <p class="legend">
         Časy sú v hodinách a minútach. Zmena patrí dňu, v ktorom sa začala. Noc je čas od 22:00 do 6:00.
-        <template v-if="workTimeLabel(view?.settings)">Pracovná doba {{ workTimeLabel(view.settings) }}.</template>
+        <template v-if="workTimeLabel(workTimeOf(view?.settings, r.employee.id))">Pracovná doba {{ workTimeLabel(workTimeOf(view.settings, r.employee.id)) }}.</template>
         <template v-if="autoBreak">A = prestávka 30 minút odpočítaná pri zmene nad 6 hodín.</template>
       </p>
       <footer class="sign">

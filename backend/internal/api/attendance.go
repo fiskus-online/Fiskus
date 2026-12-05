@@ -107,6 +107,30 @@ func (s *Server) putAttendancePIN(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, v)
 }
 
+// putAttendanceWorkTime: PUT …/attendance-worktime/{employee} — vlastná
+// pracovná doba zamestnanca (prázdna = podľa firmy)
+func (s *Server) putAttendanceWorkTime(w http.ResponseWriter, r *http.Request) {
+	cid, ok := s.company(w, r)
+	if !ok {
+		return
+	}
+	emp, err := strconv.ParseInt(r.PathValue("employee"), 10, 64)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "Neplatný zamestnanec", nil)
+		return
+	}
+	var in app.WorkTime
+	if !decode(w, r, &in) {
+		return
+	}
+	v, err := s.App.SetAttendanceWorkTime(r.Context(), cid, emp, in)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
+}
+
 // ---- terminál (bez prihlásenia, tajný odkaz) ----
 
 func (s *Server) failTerminal(w http.ResponseWriter, r *http.Request, err error) {

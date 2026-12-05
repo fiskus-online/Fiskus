@@ -139,3 +139,20 @@ export function workTimeInput(f) {
   const t = (v) => (String(v ?? '').trim() ? normalTime(v) || String(v).trim() : '')
   return { workFrom: t(f.workFrom), workTo: t(f.workTo), breakAt: t(f.breakAt) }
 }
+
+/** Pracovná doba zamestnanca: vlastná, inak firemná (rovnaké pravidlo ako na serveri). */
+export function workTimeOf(settings, employeeId) {
+  const own = settings?.work?.[employeeId] ?? {}
+  return {
+    workFrom: own.workFrom || settings?.workFrom || '',
+    workTo: own.workFrom ? own.workTo : settings?.workTo || '',
+    breakAt: own.breakAt || settings?.breakAt || '',
+    own: !!(own.workFrom || own.breakAt),
+  }
+}
+
+/** Formulár vlastnej pracovnej doby zamestnanca z nastavenia. */
+export function ownWorkForm(settings, employeeId) {
+  const own = settings?.work?.[employeeId] ?? {}
+  return { workFrom: own.workFrom ?? '', workTo: own.workTo ?? '', breakAt: own.breakAt ?? '' }
+}

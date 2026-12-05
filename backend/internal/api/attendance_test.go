@@ -26,6 +26,10 @@ func TestAttendanceAPI(t *testing.T) {
 		Terminal bool            `json:"terminal"`
 		Path     string          `json:"path"`
 		HasPIN   map[string]bool `json:"hasPin"`
+		Work     map[string]struct {
+			From string `json:"workFrom"`
+			To   string `json:"workTo"`
+		} `json:"work"`
 	}
 	e.do("PUT", base+"/attendance-settings", `{"terminal":true,"autoBreak":true}`, 200, &st)
 	if !st.Terminal || !strings.HasPrefix(st.Path, "/terminal/") {
@@ -35,6 +39,18 @@ func TestAttendanceAPI(t *testing.T) {
 	e.do("PUT", fmt.Sprintf("%s/attendance-pins/%d", base, emp.ID), `{"pin":"12"}`, 422, nil)
 	e.do("PUT", fmt.Sprintf("%s/attendance-pins/%d", base, emp.ID), `{"pin":"4821"}`, 200, &st)
 	e.do("PUT", base+"/attendance-pins/x", `{"pin":"4821"}`, 400, nil)
+	e.do("PUT", fmt.Sprintf("%s/attendance-worktime/%d", base, emp.ID), `{"workFrom":"13:00"}`, 422, nil)
+	e.do("PUT", fmt.Sprintf("%s/attendance-worktime/%d", base, emp.ID), `{"workFrom":"13:00","workTo":"18:00","breakAt":""}`, 200, &st)
+	if w := st.Work[fmt.Sprint(emp.ID)]; w.From != "13:00" || w.To != "18:00" {
+		t.Errorf("pracovná doba zamestnanca: %+v", st.Work)
+	}
+	st.Work = nil // dekodér by starý kľúč v mape nechal
+	e.do("PUT", fmt.Sprintf("%s/attendance-worktime/%d", base, emp.ID), `{}`, 200, &st)
+	if len(st.Work) != 0 {
+		t.Errorf("po zrušení: %+v", st.Work)
+	}
+	e.do("PUT", base+"/attendance-worktime/x", `{}`, 400, nil)
+	e.do("PUT", base+"/attendance-worktime/999999", `{}`, 422, nil)
 
 	// terminál zo siete: bez spárovania, iba s tajným odkazom
 	srv := &Server{App: e.app}
