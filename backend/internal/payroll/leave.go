@@ -62,3 +62,42 @@ func halfUp(d money.Dec) money.Dec {
 	}
 	return money.FromRaw(v)
 }
+
+// LeaveCut je krátenie dovolenky podľa § 109 Zákonníka práce (právo, nie
+// povinnosť zamestnávateľa): za prvých 100 zameškaných pracovných dní 1/12
+// dovolenky za kalendárny rok a za každých ďalších 21 dní ďalšia 1/12
+// (ods. 1; PN, rodičovská dovolenka a pod.), za každú neospravedlnene
+// zameškanú zmenu rate (1 – 2) dni (ods. 3). Pri pracovnom pomere počas
+// celého roka musí zostať aspoň týždeň dovolenky (ods. 4). Dvanástiny
+// zaokrúhľuje na pol dňa nadol, v prospech zamestnanca.
+func LeaveCut(weeks int, entitled money.Dec, wholeYear bool, missed int, unexcused money.Dec, rate int) money.Dec {
+	cut := money.Zero
+	if missed >= 100 {
+		twelfths := int64(1 + (missed-100)/21)
+		cut = halfDown(money.FromInt(int64(weeks*5)).MulRatio(money.FromInt(twelfths), money.FromInt(12)))
+	}
+	if unexcused.Sign() > 0 {
+		if rate < 1 {
+			rate = 1
+		}
+		cut = cut.Add(unexcused.Mul(money.FromInt(int64(rate))))
+	}
+	limit := entitled
+	if wholeYear {
+		limit = entitled.Sub(money.FromInt(5))
+	}
+	if limit.Sign() < 0 {
+		limit = money.Zero
+	}
+	if cut.Cmp(limit) > 0 {
+		cut = limit
+	}
+	return cut
+}
+
+// halfDown zaokrúhli dni na pol dňa nadol.
+func halfDown(d money.Dec) money.Dec {
+	const half = 5000
+	v := d.Raw()
+	return money.FromRaw(v - v%half)
+}

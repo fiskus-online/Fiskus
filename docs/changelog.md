@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Krátenie dovolenky.** V detaile dovolenky zamestnanca sa dá zapnúť
+  krátenie podľa § 109 Zákonníka práce: za zameškané pracovné dni (PN
+  z miezd alebo ručne zadaný počet) a za neospravedlnené zmeny.
 - **Opravný výkaz pre Sociálnu poisťovňu.** Tlačidlo Výkaz SP ponúka
   riadny aj opravný mesačný výkaz; opravný nahrádza pôvodne zaslaný.
 - **Výkazy zdravotných poisťovní.** Pri uzavretom mesiaci miezd stiahnete

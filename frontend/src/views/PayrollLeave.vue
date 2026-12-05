@@ -28,6 +28,10 @@ const years = [thisYear - 2, thisYear - 1, thisYear, thisYear + 1].map((y) => ({
 const view = ref(null)
 const loading = ref(true)
 const search = ref('')
+const rateOptions = [
+  { label: '1 deň', value: 1 },
+  { label: '2 dni', value: 2 },
+]
 const monthNames = ['jan', 'feb', 'mar', 'apr', 'máj', 'jún', 'júl', 'aug', 'sep', 'okt', 'nov', 'dec']
 
 async function load() {
@@ -90,7 +94,7 @@ const toPayroll = (m) => router.push({ path: '/mzdy', query: { rok: year.value, 
 
     <p class="info">
       Nárok podľa Zákonníka práce: 4 týždne, 5 týždňov od roku, v ktorom zamestnanec dovŕši 33 rokov, alebo ak sa trvalo stará o dieťa; pri časti roka
-      1/12 za každý celý mesiac. Čerpanie je z hodín dovolenky vo mzdách, nevyčerpaný zostatok prechádza do ďalšieho roka. Dni sú pri päťdňovom
+      1/12 za každý celý mesiac. Krátenie podľa § 109 nastavíte v detaile zamestnanca. Čerpanie je z hodín dovolenky vo mzdách, nevyčerpaný zostatok prechádza do ďalšieho roka. Dni sú pri päťdňovom
       pracovnom týždni.
     </p>
 
@@ -113,12 +117,12 @@ const toPayroll = (m) => router.push({ path: '/mzdy', query: { rok: year.value, 
               <div class="who">{{ employeeName(r.employee) }}</div>
               <div class="sub">{{ weeksLabel(r.weeks) }} · {{ leaveKindLabel(r.kind) }}</div>
             </td>
-            <td class="num hide-m">{{ leaveDays(r.entitled) }}</td>
+            <td class="num hide-m">{{ leaveDays(r.entitled) }}<span v-if="Number(r.cut)" class="sub"> −{{ leaveDays(r.cut) }}</span></td>
             <td class="num hide-m">{{ leaveDays(r.carry) }}<span v-if="r.setting.carrySet" class="sub"> ručne</span></td>
             <td class="num hide-m">{{ leaveDays(r.taken) }}</td>
             <td class="num strong" :class="{ minus: Number(r.remaining) < 0 }">
               {{ leaveDays(r.remaining) }} d
-              <div class="sub show-m">nárok {{ leaveDays(r.entitled) }} + {{ leaveDays(r.carry) }} − {{ leaveDays(r.taken) }}</div>
+              <div class="sub show-m">nárok {{ leaveDays(r.entitled) }}<template v-if="Number(r.cut)"> − {{ leaveDays(r.cut) }}</template> + {{ leaveDays(r.carry) }} − {{ leaveDays(r.taken) }}</div>
             </td>
           </tr>
         </tbody>
@@ -132,6 +136,7 @@ const toPayroll = (m) => router.push({ path: '/mzdy', query: { rok: year.value, 
           <tbody>
             <tr><td>Výmera</td><td class="num">{{ weeksLabel(current.weeks) }} ({{ leaveKindLabel(current.kind) }})</td></tr>
             <tr><td>Nárok za rok {{ year }}</td><td class="num">{{ leaveDays(current.entitled) }} d</td></tr>
+            <tr v-if="Number(current.cut)"><td>Krátenie (§ 109 ZP)<span v-if="current.missed" class="sub"> — {{ current.missed }} zameškaných dní</span></td><td class="num">−{{ leaveDays(current.cut) }} d</td></tr>
             <tr><td>Prenos z roku {{ year - 1 }}<span v-if="current.carryAuto" class="sub"> — zostatok z evidencie</span></td><td class="num">{{ leaveDays(current.carry) }} d</td></tr>
             <tr><td>Čerpané ({{ leaveDays(current.takenHours) }} h)</td><td class="num">−{{ leaveDays(current.taken) }} d</td></tr>
             <tr class="total"><td>Zostatok</td><td class="num" :class="{ minus: Number(current.remaining) < 0 }">{{ leaveDays(current.remaining) }} d</td></tr>
@@ -149,6 +154,19 @@ const toPayroll = (m) => router.push({ path: '/mzdy', query: { rok: year.value, 
             <FormField v-if="form.carrySet" label="Prenesené dni" :error="errors.carry" hint="napr. pri začatí evidencie vo Fiškuse"><InputText v-model="form.carry" size="small" inputmode="decimal" fluid :disabled="!canWrite" /></FormField>
             <FormField label="Poznámka" :span="form.carrySet ? 1 : 2"><InputText v-model="form.note" size="small" fluid :disabled="!canWrite" /></FormField>
           </div>
+          <fieldset class="cut" :disabled="!canWrite">
+            <legend>Krátenie dovolenky (§ 109 Zákonníka práce)</legend>
+            <label class="chk"><Checkbox v-model="form.cut" binary :disabled="!canWrite" /> Krátiť za zameškané pracovné dni (PN, rodičovská dovolenka)</label>
+            <p class="hint">Z miezd: {{ current.sickDays }} pracovných dní PN. Kráti sa od 100 zameškaných dní o 1/12, za každých ďalších 21 o ďalšiu 1/12. PN pre pracovný úraz sa nepočíta.</p>
+            <template v-if="form.cut">
+              <label class="chk"><Checkbox v-model="form.missedSet" binary :disabled="!canWrite" /> Zameškané dni zadám ručne</label>
+              <FormField v-if="form.missedSet" label="Zameškané pracovné dni" :error="errors.missed"><InputText v-model="form.missed" size="small" inputmode="numeric" fluid /></FormField>
+            </template>
+            <div class="form-grid two">
+              <FormField label="Neospravedlnené zmeny" :error="errors.unexcused" hint="časti zmien sa sčítajú"><InputText v-model="form.unexcused" size="small" inputmode="decimal" fluid /></FormField>
+              <FormField label="Krátiť za zmenu o" :error="errors.unexcusedRate"><Select v-model="form.unexcusedRate" :options="rateOptions" option-label="label" option-value="value" size="small" fluid /></FormField>
+            </div>
+          </fieldset>
           <div v-if="canWrite" class="actions"><Button type="submit" label="Uložiť" icon="pi pi-check" size="small" :loading="busy" /></div>
         </form>
       </div>
@@ -283,6 +301,22 @@ th.num {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.cut {
+  border: 1px solid var(--rule);
+  padding: 6px 8px 8px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cut legend {
+  padding: 0 4px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.cut .hint {
+  margin: 0;
 }
 .chk {
   display: flex;

@@ -198,8 +198,26 @@ export function weeksLabel(n) {
 }
 
 /** Ručný prenos a poznámka → formulár a späť. */
-export const leaveToForm = (s = {}) => ({ carrySet: !!s.carrySet, carry: s.carrySet ? leaveDays(s.carry) : '', note: s.note ?? '' })
-export const leaveFromForm = (f) => ({ carrySet: !!f.carrySet, carry: f.carrySet ? num(f.carry) : '0', note: f.note ?? '' })
+export const leaveToForm = (s = {}) => ({
+  carrySet: !!s.carrySet,
+  carry: s.carrySet ? leaveDays(s.carry) : '',
+  note: s.note ?? '',
+  cut: !!s.cut,
+  missedSet: !!s.missedSet,
+  missed: s.missedSet ? String(s.missed ?? 0) : '',
+  unexcused: Number(s.unexcused) ? leaveDays(s.unexcused) : '',
+  unexcusedRate: s.unexcusedRate || 1,
+})
+export const leaveFromForm = (f) => ({
+  carrySet: !!f.carrySet,
+  carry: f.carrySet ? num(f.carry) : '0',
+  note: f.note ?? '',
+  cut: !!f.cut,
+  missedSet: !!(f.cut && f.missedSet),
+  missed: f.cut && f.missedSet ? Math.trunc(Number(num(f.missed))) || 0 : 0,
+  unexcused: num(f.unexcused),
+  unexcusedRate: Number(num(f.unexcused)) ? Number(f.unexcusedRate) || 1 : 0,
+})
 
 /** Text výsledku ročného zúčtovania (suma zo servera: + zrazí, − vráti). */
 export function settlementOutcome(result) {

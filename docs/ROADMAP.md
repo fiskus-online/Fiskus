@@ -179,7 +179,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [ ] Mesačný prehľad a ročné hlásenie pre finančnú správu
 - [x] Priemerný zárobok (§ 134 ZP) a náhrada mzdy za dovolenku z hodín; náhrada príjmu pri PN (dni 1 – 14) z DVZ predchádzajúceho roka; krátenie mesačnej mzdy
 - [x] Evidencia dovoleniek: výmera (33 rokov, starostlivosť o dieťa), nárok za rok alebo pomerná časť, prenos, čerpanie z miezd, zostatok
-- [ ] Evidencia dochádzky, krátenie dovolenky
+- [x] Krátenie dovolenky (§ 109 ZP): zameškané pracovné dni (PN z miezd alebo ručne), neospravedlnené zmeny, minimum jeden týždeň
+- [ ] Evidencia dochádzky
 - [x] Zaúčtovanie miezd do podvojného účtovníctva: interný doklad za uzavretý mesiac (521, 527, 524 / 331, 336, 342, 379), kontrola, či doklad zodpovedá mzdám po otvorení mesiaca
 - [x] Príkazy na úhradu miezd: hromadný príkaz SEPA s výplatami, poistným Sociálnej poisťovni (VS, ŠS MM99RRRR, KS 3118), zdravotným poisťovniam a preddavkami dane (500259-OÚD, VS 1100MMRRRR)
 - [x] Zápis miezd do peňažného denníka: úhrady z banky a výplaty z pokladne sa spoznajú podľa uzavretých miezd a rozpíšu na mzdy (e3) a poistné zamestnávateľa (e4)

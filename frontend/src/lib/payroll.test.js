@@ -199,9 +199,24 @@ describe('dovolenky', () => {
   ])('výmera %i', (n, out) => expect(weeksLabel(n)).toBe(out))
   it('druh nároku a formulár prenosu', () => {
     expect(leaveKindLabel('pomerna')).toBe('pomerná časť')
-    expect(leaveToForm({ carrySet: true, carry: '2.50', note: 'x' })).toEqual({ carrySet: true, carry: '2,5', note: 'x' })
-    expect(leaveFromForm({ carrySet: true, carry: '2,5', note: 'x' })).toEqual({ carrySet: true, carry: '2.5', note: 'x' })
-    expect(leaveFromForm({ carrySet: false, carry: '7', note: '' })).toEqual({ carrySet: false, carry: '0', note: '' })
+    expect(leaveToForm({ carrySet: true, carry: '2.50', note: 'x' })).toMatchObject({ carrySet: true, carry: '2,5', note: 'x', cut: false, unexcused: '' })
+    expect(leaveFromForm({ carrySet: true, carry: '2,5', note: 'x' })).toMatchObject({ carrySet: true, carry: '2.5', note: 'x' })
+    expect(leaveFromForm({ carrySet: false, carry: '7', note: '' })).toMatchObject({ carrySet: false, carry: '0', note: '' })
+  })
+  it.each([
+    [{ cut: true, missedSet: true, missed: '121' }, { cut: true, missedSet: true, missed: 121, unexcused: '0', unexcusedRate: 0 }],
+    [{ cut: false, missedSet: true, missed: '121' }, { cut: false, missedSet: false, missed: 0 }],
+    [{ cut: true, missedSet: false, missed: '50' }, { cut: true, missedSet: false, missed: 0 }],
+    [{ unexcused: '1,5', unexcusedRate: 2 }, { unexcused: '1.5', unexcusedRate: 2 }],
+    [{ unexcused: '', unexcusedRate: 2 }, { unexcused: '0', unexcusedRate: 0 }],
+  ])('krátenie dovolenky vo formulári %j', (f, out) => {
+    expect(leaveFromForm(f)).toMatchObject(out)
+  })
+  it('krátenie zo servera do formulára', () => {
+    expect(leaveToForm({ cut: true, missedSet: true, missed: 121, unexcused: '1.50', unexcusedRate: 2 })).toMatchObject({
+      cut: true, missedSet: true, missed: '121', unexcused: '1,5', unexcusedRate: 2,
+    })
+    expect(leaveToForm({ cut: true })).toMatchObject({ missedSet: false, missed: '', unexcusedRate: 1 })
   })
   it('výmera dovolenky len pri pracovnom pomere', () => {
     expect(employeeFromForm({ contract: 'tpp', leaveWeeks: 6, childCare: true, children: [] })).toMatchObject({ leaveWeeks: 6, childCare: true })
