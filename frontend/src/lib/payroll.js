@@ -102,7 +102,7 @@ export function dec4(v) {
 export function inputToForm(i) {
   return {
     employeeId: i.employeeId, hours: amt(i.hours), base: amt(i.base), extra: amt(i.extra), surcharges: amt(i.surcharges), leave: amt(i.leave), sickPay: amt(i.sickPay),
-    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
+    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), overtimeHours: amt(i.overtimeHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
     sick: (i.sick ?? []).map((s) => ({ start: s.start ? fromISODate(s.start) : null, end: s.end ? fromISODate(s.end) : null })),
   }
 }
@@ -110,7 +110,7 @@ export function inputToForm(i) {
 export function inputFromForm(f) {
   return {
     employeeId: f.employeeId, hours: num(f.hours), base: num(f.base), extra: num(f.extra), surcharges: num(f.surcharges), leave: num(f.leave), sickPay: num(f.sickPay),
-    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
+    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), overtimeHours: num(f.overtimeHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
     sick: (f.sick ?? []).filter((s) => s.start || s.end).map((s) => ({ start: s.start ? toISODate(s.start) : '', end: s.end ? toISODate(s.end) : '' })),
   }
 }
@@ -382,3 +382,12 @@ export function attendanceManual(att) {
   if (Number(att?.paidHours) > 0) parts.push(`lekár a sprevádzanie ${hoursText(att.paidHours)}`)
   return parts.length ? `V dochádzke je aj ${parts.join(' a ')} — zadajte ${Number(att?.sickHours) > 0 ? 'PN' : 'náhradu mzdy'}${parts.length > 1 ? ' a náhradu mzdy' : ''} nižšie ručne` : ''
 }
+
+/** Čas nad fond z dochádzky ako návrh hodín nadčasu (mesačná mzda); bez neho null. */
+export function attendanceOvertime(att, employee) {
+  if (employee?.hourly || !(Number(att?.overHours) > 0)) return null
+  return { text: `V dochádzke je ${hoursText(att.overHours)} nad fond pracovného času`, value: String(att.overHours).replace('.', ',') }
+}
+
+/** Dohoda (DoPČ, DoVP, DoBPŠ): práca nadčas sa pri nej nevykonáva. */
+export const isAgreement = (contract) => ['dopc', 'dovp', 'dobps'].includes(contract)

@@ -116,8 +116,9 @@ príkaz alebo s jeho súhlasom).
 
 Zvýhodnenia za tieto hodiny prevezmete do miezd — pozri
 [Hodiny a zvýhodnenia do miezd](#hodiny-a-zvyhodnenia-do-miezd). Čas mimo
-pracovnej doby a čas nad fond sa do miezd neprenáša: mzdu za nadčas
-zadáte do poľa **Odmeny a príplatky**.
+pracovnej doby a čas nad fond sa do miezd sám neprenáša: detail mzdy
+čas nad fond ponúkne ako hodiny nadčasu — pozri
+[Práca nadčas](index.md#praca-nadcas).
 
 ## Neprítomnosť
 
