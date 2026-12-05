@@ -351,7 +351,11 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 	if err != nil {
 		return v, err
 	}
-	v.Rates = ratesView(rates)
+	compRules, err := a.payrollComp(ctx, cid)
+	if err != nil {
+		return v, err
+	}
+	v.Rates = ratesView(rates, compRules)
 	inputs := map[int64]payroll.Input{}
 	for _, in := range pm.Inputs {
 		inputs[in.EmployeeID] = in
@@ -374,13 +378,14 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 		}
 		p, _ := payroll.ParamsFor(year)
 		p.Rates = rates
+		p.Comp = compRules
 		ym := fmt.Sprintf("%04d-%02d", year, month)
 		settle, err := a.settlementInputs(ctx, cid, year, month)
 		if err != nil {
 			return v, err
 		}
 		hist := a.payHistory(ctx, cid)
-		comp := a.compTimes(ctx, cid, year, month)
+		comp := a.compTimes(ctx, cid, year, month, compRules.Months)
 		days := calendar.NewDays(a.legalParams().Holidays)
 		if v.Attendance, err = a.payrollAttendance(ctx, cid, year, month); err != nil {
 			return v, err
@@ -395,6 +400,10 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 			in.SettleTax, in.SettleBonus = settle[e.ID][0], settle[e.ID][1]
 			if in.Abs, err = hist.absence(e, in, year, month, p, days); err != nil {
 				return v, vErr("employee", e.Name()+": "+err.Error())
+			}
+			// čerpané náhradné voľno kráti mesačnú mzdu iba pri pravidle „mzda za nadčas hneď“
+			if compRules.PayNow {
+				in.Abs.CompOffHours = in.CompTakenHours
 			}
 			r, err := payroll.Compute(e, in, p, month)
 			if err != nil {

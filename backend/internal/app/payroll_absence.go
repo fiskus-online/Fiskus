@@ -319,7 +319,7 @@ func validateAbsence(i int, in payroll.Input, y, m int) []invoice.FieldError {
 	add := func(field, msg string) {
 		f = append(f, invoice.FieldError{Field: fmt.Sprintf("inputs.%d.%s", i, field), Message: msg})
 	}
-	for name, d := range map[string]money.Dec{"leaveHours": in.LeaveHours, "obstacleHours": in.ObstacleHours, "overtimeHours": in.OvertimeHours, "overtimeCompHours": in.OvertimeCompHours, "avgHourly": in.AvgHourly, "dvz": in.DVZ} {
+	for name, d := range map[string]money.Dec{"leaveHours": in.LeaveHours, "obstacleHours": in.ObstacleHours, "overtimeHours": in.OvertimeHours, "overtimeCompHours": in.OvertimeCompHours, "compTakenHours": in.CompTakenHours, "avgHourly": in.AvgHourly, "dvz": in.DVZ} {
 		if d.Sign() < 0 {
 			add(name, "Hodnota nemôže byť záporná")
 		}

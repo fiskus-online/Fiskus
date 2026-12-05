@@ -102,7 +102,7 @@ export function dec4(v) {
 export function inputToForm(i) {
   return {
     employeeId: i.employeeId, hours: amt(i.hours), base: amt(i.base), extra: amt(i.extra), surcharges: amt(i.surcharges), leave: amt(i.leave), sickPay: amt(i.sickPay),
-    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), obstacleHours: amt(i.obstacleHours), overtimeHours: amt(i.overtimeHours), overtimeCompHours: amt(i.overtimeCompHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
+    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), obstacleHours: amt(i.obstacleHours), overtimeHours: amt(i.overtimeHours), overtimeCompHours: amt(i.overtimeCompHours), compTakenHours: amt(i.compTakenHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
     sick: (i.sick ?? []).map((s) => ({ start: s.start ? fromISODate(s.start) : null, end: s.end ? fromISODate(s.end) : null })),
   }
 }
@@ -110,7 +110,7 @@ export function inputToForm(i) {
 export function inputFromForm(f) {
   return {
     employeeId: f.employeeId, hours: num(f.hours), base: num(f.base), extra: num(f.extra), surcharges: num(f.surcharges), leave: num(f.leave), sickPay: num(f.sickPay),
-    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), obstacleHours: num(f.obstacleHours), overtimeHours: num(f.overtimeHours), overtimeCompHours: num(f.overtimeCompHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
+    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), obstacleHours: num(f.obstacleHours), overtimeHours: num(f.overtimeHours), overtimeCompHours: num(f.overtimeCompHours), compTakenHours: num(f.compTakenHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
     sick: (f.sick ?? []).filter((s) => s.start || s.end).map((s) => ({ start: s.start ? toISODate(s.start) : '', end: s.end ? toISODate(s.end) : '' })),
   }
 }
@@ -178,7 +178,7 @@ export function attendanceNote(att) {
 }
 
 /** Dá sa z dochádzky niečo prevziať? Hodiny pri hodinovej mzde, zvýhodnenia a dovolenka pri každom. */
-export function hasAttendanceHours(rows = [], attendance = {}) {
+export function hasAttendanceHours(rows = [], attendance = {}, compPayNow = false) {
   return rows.some((r) => {
     const at = attendance?.[r.employee.id]
     return (
@@ -188,6 +188,7 @@ export function hasAttendanceHours(rows = [], attendance = {}) {
         Number(r.input?.surcharges) > 0 ||
         Number(at.leaveHours) > 0 ||
         at.sick?.length > 0 ||
+        (compPayNow && !r.employee.hourly && !isAgreement(r.employee.contract) && Number(at.compHours) > 0) ||
         (Number(at.paidHours) > 0 && !isAgreement(r.employee.contract)))
     )
   })
@@ -444,18 +445,30 @@ export const rateFields = [
 /** Sadzby zo servera → formulár (reťazce). */
 export function ratesToForm(rv = {}) {
   const r = rv.rates ?? {}
-  return Object.fromEntries(rateFields.map(([k]) => [k, r[k] ? String(r[k]) : '']))
+  return {
+    ...Object.fromEntries(rateFields.map(([k]) => [k, r[k] ? String(r[k]) : ''])),
+    compPayNow: !!rv.comp?.payNow,
+    compMonths: rv.comp?.months ? String(rv.comp.months) : '',
+  }
 }
+
+/** Voľby, kedy sa pri mesačnej mzde vyplatí mzda za nadčas kompenzovaný voľnom. */
+export const compPayOptions = [
+  { value: false, label: 'pri čerpaní voľna — mesačná mzda sa vtedy nekráti' },
+  { value: true, label: 'v mesiaci nadčasu — čerpané voľno je bez mzdy' },
+]
 
 /** Formulár → telo požiadavky; prázdne pole je 0 (zákonná sadzba), nečíslo ostáva na chybu servera. */
 export function ratesFromForm(f = {}) {
-  return Object.fromEntries(
-    rateFields.map(([k]) => {
-      const t = String(f[k] ?? '').trim().replace('%', '').trim()
-      if (!t) return [k, 0]
-      return [k, /^\d{1,4}$/.test(t) ? Number(t) : -1]
-    }),
-  )
+  const int = (v) => {
+    const t = String(v ?? '').trim().replace('%', '').trim()
+    if (!t) return 0
+    return /^\d{1,4}$/.test(t) ? Number(t) : -1
+  }
+  return {
+    ...Object.fromEntries(rateFields.map(([k]) => [k, int(f[k])])),
+    comp: { payNow: !!f.compPayNow, months: int(f.compMonths) },
+  }
 }
 
 /** Nápoveda pod poľom: „zákon 40 %, najmenej 35 %“ alebo „zákon najmenej 25 %“. */
@@ -498,9 +511,15 @@ export function compTimeNote(comp) {
   const base = `Náhradné voľno za nadčas: nárok ${hoursText(comp.earned)}, čerpané ${hoursText(comp.taken)}`
   if (!(Number(comp.left) > 0)) return { text: `${base} — vyčerpané`, warn: false }
   if (Number(comp.overdue) > 0) {
-    return { text: `${base}, ostáva ${hoursText(comp.left)} — z toho ${hoursText(comp.overdue)} po lehote 4 mesiacov, patrí za ne zvýhodnenie`, warn: true }
+    return { text: `${base}, ostáva ${hoursText(comp.left)} — z toho ${hoursText(comp.overdue)} po lehote ${monthsText(comp.months)}, patrí za ne zvýhodnenie`, warn: true }
   }
   return { text: `${base}, ostáva ${hoursText(comp.left)}${comp.due ? ` — vyčerpať do konca mesiaca ${ymLabel(comp.due)}` : ''}`, warn: false }
+}
+
+/** „4 mesiacov“, „1 mesiaca“ — lehota v 2. páde; bez údaja zákonné 4 mesiace. */
+export function monthsText(n) {
+  const m = Number(n) || 4
+  return `${m} ${m === 1 ? 'mesiaca' : 'mesiacov'}`
 }
 
 /** Hodiny nadčasu so mzdou na páske; staršie mesiace ich nemajú uložené (všetky hodiny nadčasu). */

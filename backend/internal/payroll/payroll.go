@@ -96,7 +96,9 @@ type Params struct {
 	MinHourly   money.Dec // minimálna hodinová mzda
 	// Rates sú sadzby mzdových zvýhodnení firmy; nulové = zákonné
 	// (dopĺňa aplikácia z nastavenia firmy).
-	Rates       Rates
+	Rates Rates
+	// Comp sú pravidlá firmy pre náhradné voľno za nadčas (z nastavenia firmy).
+	Comp        CompRules
 	SickPayDays int       // náhradu príjmu pri PN platí zamestnávateľ do tohto dňa
 	DVZMax      money.Dec // maximálny DVZ: 2 × priemerná mzda spred dvoch rokov × 12 / 365, nadol na 4 miesta
 	TaxParams   dpfo.Params
@@ -221,16 +223,19 @@ type Input struct {
 	// voľno (§ 121 ods. 3 ZP) — zvýhodnenie za ne nepatrí a pri mesačnej
 	// mzde sa mzda za ne nevypláca v mesiaci nadčasu, ale ostáva v čase
 	// čerpania voľna (mesačná mzda sa vtedy nekráti).
-	OvertimeCompHours money.Dec   `json:"overtimeCompHours"`
-	Leave             money.Dec   `json:"leave"`      // náhrada mzdy (dovolenka, sviatok, prekážky)
-	SickPay           money.Dec   `json:"sickPay"`    // náhrada príjmu pri PN (bez poistného)
-	Deduction         money.Dec   `json:"deduction"`  // zrážky z čistej mzdy
-	LeaveHours        money.Dec   `json:"leaveHours"` // hodiny dovolenky (pri hodinovej mzde aj sviatku) — náhrada z priemerného zárobku
-	Sick              []SickSpell `json:"sick"`       // dočasné pracovné neschopnosti zasahujúce do mesiaca
-	AvgHourly         money.Dec   `json:"avgHourly"`  // priemerný hodinový zárobok zadaný ručne (0 = vypočíta Fiškus)
-	DVZ               money.Dec   `json:"dvz"`        // denný vymeriavací základ zadaný ručne (0 = vypočíta Fiškus)
-	Abs               Absence     `json:"-"`          // dopĺňa aplikácia
-	Note              string      `json:"note"`
+	OvertimeCompHours money.Dec `json:"overtimeCompHours"`
+	// CompTakenHours je náhradné voľno čerpané v mesiaci. Mesačnú mzdu kráti
+	// iba pri pravidle firmy „mzda za nadčas hneď“ (CompRules.PayNow).
+	CompTakenHours money.Dec   `json:"compTakenHours"`
+	Leave          money.Dec   `json:"leave"`      // náhrada mzdy (dovolenka, sviatok, prekážky)
+	SickPay        money.Dec   `json:"sickPay"`    // náhrada príjmu pri PN (bez poistného)
+	Deduction      money.Dec   `json:"deduction"`  // zrážky z čistej mzdy
+	LeaveHours     money.Dec   `json:"leaveHours"` // hodiny dovolenky (pri hodinovej mzde aj sviatku) — náhrada z priemerného zárobku
+	Sick           []SickSpell `json:"sick"`       // dočasné pracovné neschopnosti zasahujúce do mesiaca
+	AvgHourly      money.Dec   `json:"avgHourly"`  // priemerný hodinový zárobok zadaný ručne (0 = vypočíta Fiškus)
+	DVZ            money.Dec   `json:"dvz"`        // denný vymeriavací základ zadaný ručne (0 = vypočíta Fiškus)
+	Abs            Absence     `json:"-"`          // dopĺňa aplikácia
+	Note           string      `json:"note"`
 	// ročné zúčtovanie za predchádzajúci rok (dopĺňa Fiškus z ročného zúčtovania):
 	// SettleTax + nedoplatok dane zrazí / − preplatok vráti;
 	// SettleBonus + daňový bonus doplatí / − vyberie

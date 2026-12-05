@@ -37,7 +37,7 @@ func TestCompBalance(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c := compBalance(months, tc.earned, tc.taken)
+			c := compBalance(months, tc.earned, tc.taken, payroll.CompMonths)
 			if !c.Earned.Equal(m.MustParse(tc.sumE)) || !c.Taken.Equal(m.MustParse(tc.sumT)) || !c.Left.Equal(m.MustParse(tc.left)) ||
 				!c.Overdue.Equal(m.MustParse(tc.over)) || c.Due != tc.due {
 				t.Errorf("%+v, chcem nárok %s, čerpané %s, ostáva %s, po lehote %s, do %q", c, tc.sumE, tc.sumT, tc.left, tc.over, tc.due)
@@ -102,5 +102,39 @@ func TestPayrollCompTime(t *testing.T) {
 	v, _ = a.Payroll(ctx, cid, 2027, 2)
 	if c := row(v).Comp; c == nil || !c.Overdue.Equal(m.MustParse("2")) || c.Due != "" {
 		t.Errorf("február: %+v", c)
+	}
+
+	// pravidlá firmy: lehota 6 mesiacov → vo februári ešte nie je po lehote
+	if _, err = a.SavePayrollRules(ctx, cid, payroll.Rates{}, &payroll.CompRules{Months: 40}); err == nil {
+		t.Error("lehota 40 mesiacov prešla")
+	}
+	rv, err := a.SavePayrollRules(ctx, cid, payroll.Rates{}, &payroll.CompRules{Months: 6, PayNow: true})
+	if err != nil || rv.Comp != (payroll.CompRules{Months: 6, PayNow: true}) {
+		t.Fatalf("uloženie pravidiel: %v, %+v", err, rv.Comp)
+	}
+	v, _ = a.Payroll(ctx, cid, 2027, 2)
+	if c := row(v).Comp; c == nil || !c.Overdue.IsZero() || c.Due != "2027-03" || c.Months != 6 || !v.Rates.Comp.PayNow {
+		t.Errorf("február pri lehote 6 mesiacov: %+v", c)
+	}
+	// mzda hneď: v septembri mzda za všetkých 10 h (1 740 / 176 × 10 = 98,86), zvýhodnenie stále za 2 h
+	v, _ = a.Payroll(ctx, cid, 2026, 9)
+	if r := row(v).Result; !r.OvertimeWage.Equal(m.MustParse("98.86")) || !r.OvertimePay.Equal(m.MustParse("5.02")) {
+		t.Errorf("mzda hneď: mzda %s, zvýhodnenie %s", r.OvertimeWage, r.OvertimePay)
+	}
+	// v októbri sa čerpaných 6 h prevezme z dochádzky a kráti mzdu: 1 740 × (176 − 6) / 176 = 1 680,68
+	v, err = a.PayrollHoursFromAttendance(ctx, cid, 2026, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := row(v); !r.Input.CompTakenHours.Equal(m.MustParse("6")) || !r.Result.BaseWage.Equal(m.MustParse("1680.68")) {
+		t.Errorf("október pri mzde hneď: čerpané %s, základná mzda %s", r.Input.CompTakenHours, r.Result.BaseWage)
+	}
+	// späť na zákonné pravidlo: mzda sa nekráti, hoci čerpanie ostalo zapísané
+	if _, err = a.SavePayrollRules(ctx, cid, payroll.Rates{}, &payroll.CompRules{}); err != nil {
+		t.Fatal(err)
+	}
+	v, _ = a.Payroll(ctx, cid, 2026, 10)
+	if r := row(v); !r.Result.BaseWage.Equal(m.MustParse("1740")) || v.Rates.Comp.Months != payroll.CompMonths {
+		t.Errorf("zákonné pravidlo: základná mzda %s, lehota %d", r.Result.BaseWage, v.Rates.Comp.Months)
 	}
 }

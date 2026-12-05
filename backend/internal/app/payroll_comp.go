@@ -9,12 +9,8 @@ import (
 	"github.com/fiskus-online/fiskus/backend/internal/payroll"
 )
 
-// CompDeadlineMonths: náhradné voľno za nadčas treba poskytnúť najneskôr do
-// uplynutia štyroch kalendárnych mesiacov po mesiaci nadčasu (§ 121 ods. 4
-// ZP), ak sa nedohodne iný termín; inak patrí zvýhodnenie (§ 121 ods. 5).
-const CompDeadlineMonths = 4
-
-// compHistoryMonths je, ako ďaleko dozadu sa sleduje náhradné voľno.
+// compHistoryMonths je, ako ďaleko dozadu sa sleduje náhradné voľno, navyše
+// k lehote na čerpanie.
 const compHistoryMonths = 24
 
 // CompTime je stav náhradného voľna za nadčas zamestnanca ku koncu mesiaca:
@@ -23,8 +19,11 @@ type CompTime struct {
 	Earned money.Dec `json:"earned"` // nárok za sledované obdobie
 	Taken  money.Dec `json:"taken"`  // čerpané (dochádzka, náhradné voľno)
 	Left   money.Dec `json:"left"`   // ostáva vyčerpať
-	// Overdue: z toho po lehote 4 mesiacov — patrí za ne zvýhodnenie
+	// Overdue: z toho po lehote (zákonná 4 mesiace alebo nastavená firmou,
+	// § 121 ods. 4 ZP) — patrí za ne zvýhodnenie (§ 121 ods. 5)
 	Overdue money.Dec `json:"overdue"`
+	// Months je lehota, podľa ktorej sa stav počítal.
+	Months int `json:"months"`
 	// Due je mesiac (RRRR-MM), do konca ktorého treba vyčerpať najstarší
 	// nevyčerpaný nárok; prázdne, ak nič neostáva alebo je už po lehote.
 	Due string `json:"due,omitempty"`
@@ -33,9 +32,9 @@ type CompTime struct {
 // compBalance spáruje nárok a čerpanie od najstaršieho mesiaca. earned
 // a taken sú hodiny po mesiacoch od najstaršieho po aktuálny (posledný
 // prvok); čerpanie sa odpočíta od najstaršieho nároku. Nárok starší ako
-// CompDeadlineMonths, ktorý ostal nevyčerpaný, je po lehote.
-func compBalance(months []string, earned, taken []money.Dec) CompTime {
-	var c CompTime
+// deadline mesiacov, ktorý ostal nevyčerpaný, je po lehote.
+func compBalance(months []string, earned, taken []money.Dec, deadline int) CompTime {
+	c := CompTime{Months: deadline}
 	left := make([]money.Dec, len(earned))
 	var pool money.Dec
 	for i := range earned {
@@ -58,10 +57,10 @@ func compBalance(months []string, earned, taken []money.Dec) CompTime {
 			continue
 		}
 		c.Left = c.Left.Add(l)
-		if last-i > CompDeadlineMonths {
+		if last-i > deadline {
 			c.Overdue = c.Overdue.Add(l)
 		} else if c.Due == "" && i < len(months) {
-			c.Due = shiftYM(months[i], CompDeadlineMonths)
+			c.Due = shiftYM(months[i], deadline)
 		}
 	}
 	return c
@@ -70,7 +69,7 @@ func compBalance(months []string, earned, taken []money.Dec) CompTime {
 // compTimes vráti funkciu, ktorá zistí stav náhradného voľna zamestnanca ku
 // koncu mesiaca; cur sú vstupy práve počítaného mesiaca (ešte neuložené).
 // Mesiace miezd a dochádzky načíta iba raz, až keď ich treba.
-func (a *App) compTimes(ctx context.Context, cid int64, year, month int) func(e payroll.Employee, cur payroll.Input) (*CompTime, error) {
+func (a *App) compTimes(ctx context.Context, cid int64, year, month, deadline int) func(e payroll.Employee, cur payroll.Input) (*CompTime, error) {
 	type monthData struct {
 		earned map[int64]money.Dec
 		abs    []attendance.Absence
@@ -80,7 +79,7 @@ func (a *App) compTimes(ctx context.Context, cid int64, year, month int) func(e 
 	loaded := false
 	load := func() error {
 		ym := ymOf(year, month)
-		for i := compHistoryMonths; i >= 0; i-- {
+		for i := compHistoryMonths + deadline; i >= 0; i-- {
 			months = append(months, shiftYM(ym, -i))
 		}
 		for _, mo := range months {
@@ -140,7 +139,7 @@ func (a *App) compTimes(ctx context.Context, cid int64, year, month int) func(e 
 		if !any {
 			return nil, nil
 		}
-		c := compBalance(months, earned, taken)
+		c := compBalance(months, earned, taken, deadline)
 		return &c, nil
 	}
 }

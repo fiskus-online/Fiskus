@@ -29,33 +29,41 @@ func applyOvertime(e Employee, in Input, p Params, r *Result) error {
 	if comp.Sign() < 0 || comp.Cmp(in.OvertimeHours) > 0 {
 		return fmt.Errorf("hodiny nadčasu za náhradné voľno nemôžu byť vyššie než hodiny nadčasu")
 	}
+	rules := p.Comp.Normal()
 	if comp.Sign() > 0 {
 		how := "mzda za ne je v čase čerpania voľna (mesačná mzda sa vtedy nekráti)"
-		if e.Hourly {
+		switch {
+		case e.Hourly:
 			how = "mzdu za ne má zamestnanec v odpracovaných hodinách"
+		case rules.PayNow:
+			how = "mzda za ne je vyplatená teraz a čerpané voľno bude bez mzdy"
 		}
-		r.Notes = append(r.Notes, fmt.Sprintf("Za %s h nadčasu je dohodnuté náhradné voľno — zvýhodnenie nepatrí, %s. Voľno treba poskytnúť do 4 mesiacov, inak zvýhodnenie patrí.",
-			comp.Display(), how))
+		r.Notes = append(r.Notes, fmt.Sprintf("Za %s h nadčasu je dohodnuté náhradné voľno — zvýhodnenie nepatrí, %s. Voľno treba poskytnúť do %d mesiacov, inak zvýhodnenie patrí.",
+			comp.Display(), how, rules.Months))
 	}
+	// zvýhodnenie patrí iba za hodiny bez náhradného voľna
 	paid := in.OvertimeHours.Sub(comp)
-	if paid.Sign() <= 0 {
-		return nil
+	if paid.Sign() > 0 {
+		avg, note := in.AvgHourly, "zadaný ručne"
+		if avg.IsZero() {
+			avg, note = in.Abs.AvgHourly, in.Abs.AvgNote
+		}
+		if avg.Sign() <= 0 {
+			return fmt.Errorf("chýba priemerný hodinový zárobok na zvýhodnenie za nadčas — zadajte ho ručne")
+		}
+		r.AvgHourly = avg
+		percent := p.Rates.Normal().Overtime
+		r.OvertimePercent = percent
+		r.OvertimePay = paid.Mul(avg).MulRatio(money.FromInt(int64(percent)), money.FromInt(100)).CeilCents()
+		r.Notes = append(r.Notes, fmt.Sprintf("Zvýhodnenie za nadčas %s h × %d %% z %s € (priemerný zárobok, %s) = %s €.",
+			paid.Display(), percent, Dec4(avg), note, r.OvertimePay.Display()))
 	}
-	avg, note := in.AvgHourly, "zadaný ručne"
-	if avg.IsZero() {
-		avg, note = in.Abs.AvgHourly, in.Abs.AvgNote
+	// mzda za nadčas: pri pravidle „vyplatiť hneď“ aj za hodiny za náhradné voľno
+	if rules.PayNow {
+		paid = in.OvertimeHours
 	}
-	if avg.Sign() <= 0 {
-		return fmt.Errorf("chýba priemerný hodinový zárobok na zvýhodnenie za nadčas — zadajte ho ručne")
-	}
-	r.AvgHourly = avg
-	percent := p.Rates.Normal().Overtime
-	r.OvertimePercent = percent
 	r.OvertimePaidHours = paid
-	r.OvertimePay = paid.Mul(avg).MulRatio(money.FromInt(int64(percent)), money.FromInt(100)).CeilCents()
-	r.Notes = append(r.Notes, fmt.Sprintf("Zvýhodnenie za nadčas %s h × %d %% z %s € (priemerný zárobok, %s) = %s €.",
-		paid.Display(), percent, Dec4(avg), note, r.OvertimePay.Display()))
-	if e.Hourly {
+	if e.Hourly || paid.Sign() <= 0 {
 		return nil
 	}
 	if in.Abs.FundHours.Sign() <= 0 {
