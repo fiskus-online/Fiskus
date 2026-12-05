@@ -200,10 +200,13 @@ func (e Employee) ActiveIn(ym string) bool {
 
 // Input sú údaje zamestnanca za mesiac.
 type Input struct {
-	EmployeeID int64       `json:"employeeId"`
-	Hours      money.Dec   `json:"hours"`      // odpracované hodiny (hodinová mzda)
-	Base       money.Dec   `json:"base"`       // základná mzda — iná ako podľa zmluvy (napr. časť mesiaca); 0 = podľa zmluvy
-	Extra      money.Dec   `json:"extra"`      // odmeny, prémie, príplatky
+	EmployeeID int64     `json:"employeeId"`
+	Hours      money.Dec `json:"hours"` // odpracované hodiny (hodinová mzda)
+	Base       money.Dec `json:"base"`  // základná mzda — iná ako podľa zmluvy (napr. časť mesiaca); 0 = podľa zmluvy
+	Extra      money.Dec `json:"extra"` // odmeny, prémie, príplatky
+	// Surcharges sú mzdové zvýhodnenia za nočnú prácu, sobotu, nedeľu a sviatok
+	// (z dochádzky alebo zadané ručne); sú súčasťou hrubej mzdy.
+	Surcharges money.Dec   `json:"surcharges"`
 	Leave      money.Dec   `json:"leave"`      // náhrada mzdy (dovolenka, sviatok, prekážky)
 	SickPay    money.Dec   `json:"sickPay"`    // náhrada príjmu pri PN (bez poistného)
 	Deduction  money.Dec   `json:"deduction"`  // zrážky z čistej mzdy
@@ -238,6 +241,7 @@ type Result struct {
 	Leave          money.Dec `json:"leave"`      // náhrada mzdy spolu
 	LeavePay       money.Dec `json:"leavePay"`   // z toho z priemerného zárobku
 	AvgHourly      money.Dec `json:"avgHourly"`  // použitý priemerný hodinový zárobok
+	Surcharges     money.Dec `json:"surcharges"` // mzdové zvýhodnenia (noc, sobota, nedeľa, sviatok) v hrubej mzde
 	SickDays       int       `json:"sickDays"`   // dni PN s náhradou od zamestnávateľa
 	DVZ            money.Dec `json:"dvz"`        // použitý denný vymeriavací základ
 	Income         money.Dec `json:"income"`     // zdaniteľný príjem (aj náhrada pri PN)
@@ -299,7 +303,8 @@ func Compute(e Employee, in Input, p Params, month int) (Result, error) {
 		return r, err
 	}
 	r.Leave = leave
-	r.Gross = r.BaseWage.Add(in.Extra).Add(leave)
+	r.Surcharges = in.Surcharges
+	r.Gross = r.BaseWage.Add(in.Extra).Add(in.Surcharges).Add(leave)
 	r.SickPay = in.SickPay.Add(in.Abs.SickPay)
 	r.Income = r.Gross.Add(r.SickPay)
 

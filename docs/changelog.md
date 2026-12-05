@@ -13,6 +13,11 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Mzdové zvýhodnenia z dochádzky.** Tlačidlo Z dochádzky vo mzdách
+  prevezme okrem hodín aj zvýhodnenia za prácu v noci (40 %), v sobotu
+  (50 %), v nedeľu (100 % minimálnej hodinovej mzdy) a vo sviatok (100 %
+  priemerného zárobku). Nové pole Mzdové zvýhodnenia má vlastný riadok na
+  výplatnej páske.
 - **Dochádzka: čip alebo karta.** Na termináli sa dá namiesto mena
   a PIN-u priložiť čip ku čítačke pripojenej k tabletu (USB alebo
   Bluetooth čítačka, ktorá píše ako klávesnica); príchod sa zapíše hneď.

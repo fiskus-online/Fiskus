@@ -62,7 +62,9 @@ mesiaca), odmeny, hodiny [dovolenky, dočasnú pracovnú neschopnosť](dovolenka
 náhrady a zrážky — a uvidíte celú výplatnú pásku.
 
 Ak používate [dochádzku](dochadzka.md), odpracované hodiny zamestnancov
-s hodinovou mzdou prevezmete tlačidlom **Hodiny z dochádzky**.
+s hodinovou mzdou a zvýhodnenia za prácu v noci, cez víkend a vo sviatok
+prevezmete tlačidlom **Z dochádzky** — pozri
+[Hodiny a zvýhodnenia do miezd](dochadzka.md#hodiny-a-zvyhodnenia-do-miezd).
 
 ![Výplatná listina za mesiac s odvodmi a daňou](../obrazky/mzdy.webp)
 *Výplatná listina za mesiac s odvodmi a daňou*
