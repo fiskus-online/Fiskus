@@ -361,3 +361,27 @@ func TestComputePlanCheck(t *testing.T) {
 		}
 	})
 }
+
+func TestComputePlanTolerance(t *testing.T) {
+	work := func(string) (string, string, string, bool) { return "06:00", "14:00", "", true }
+	tests := []struct {
+		name        string
+		tolerance   int
+		in, out     string
+		late, early int
+	}{
+		{"bez tolerancie sa hlási aj minúta", 0, "06:01", "13:59", 1, 1},
+		{"v tolerancii", 5, "06:05", "13:55", 0, 0},
+		{"presne na hranici tolerancie", 5, "06:05", "14:00", 0, 0},
+		{"nad toleranciu sa hlási celé meškanie", 5, "06:06", "13:54", 6, 6},
+		{"tolerancia platí zvlášť pre príchod a odchod", 10, "06:25", "13:52", 25, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			d := Compute([]Event{ev("2026-12-01T"+tt.in, In), ev("2026-12-01T"+tt.out, Out)}, Options{WorkOf: work, Tolerance: tt.tolerance}).Days[0]
+			if d.Late != tt.late || d.Early != tt.early {
+				t.Errorf("meškanie %d, skorší odchod %d; chcem %d a %d", d.Late, d.Early, tt.late, tt.early)
+			}
+		})
+	}
+}

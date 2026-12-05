@@ -1201,6 +1201,55 @@ func TestPayrollOvertime(t *testing.T) {
 	}
 }
 
+func TestAttendanceTolerance(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	a.Now = func() time.Time { return time.Date(2026, 12, 9, 12, 0, 0, 0, time.Local) }
+	emp, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Rita", LastName: "Striedavá", Contract: payroll.TPP, Insurer: "25",
+		Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	st, err := a.SaveAttendanceShifts(ctx, cid, []Shift{{Name: "Ranná", WorkTime: WorkTime{From: "06:00", To: "14:00"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.SaveAttendancePlan(ctx, cid, 2026, 12, PlanInput{EmployeeID: emp.ID, Days: map[string]int{"2026-12-01": st.Shifts[0].ID, "2026-12-02": st.Shifts[0].ID}}); err != nil {
+		t.Fatal(err)
+	}
+	for at, k := range map[string]attendance.Kind{"2026-12-01T06:04": attendance.In, "2026-12-01T14:00": attendance.Out, "2026-12-02T06:20": attendance.In, "2026-12-02T13:57": attendance.Out} {
+		if _, err := a.SaveAttendanceEvent(ctx, cid, 2026, 12, attendance.Event{EmployeeID: emp.ID, At: at, Kind: k}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n := func(i int) *int { return &i }
+	for _, bad := range []int{-1, MaxTolerance + 1} {
+		if _, err := a.SaveAttendanceSettings(ctx, cid, AttendanceSettingsInput{Tolerance: n(bad)}); err == nil {
+			t.Errorf("tolerancia %d prešla", bad)
+		}
+	}
+	steps := []struct {
+		name                string
+		tolerance           *int
+		want                int
+		lateDays, lateMin   int
+		earlyDays, earlyMin int
+	}{
+		{"bez tolerancie", nil, 0, 2, 24, 1, 3},
+		{"5 minút", n(5), 5, 1, 20, 0, 0},
+		{"uloženie bez tolerancie ju nemení", nil, 5, 1, 20, 0, 0},
+		{"30 minút", n(30), 30, 0, 0, 0, 0},
+		{"späť na nulu", n(0), 0, 2, 24, 1, 3},
+	}
+	for _, s := range steps {
+		set, err := a.SaveAttendanceSettings(ctx, cid, AttendanceSettingsInput{Tolerance: s.tolerance})
+		if err != nil || set.Tolerance != s.want {
+			t.Fatalf("%s: tolerancia %d, %v", s.name, set.Tolerance, err)
+		}
+		v, _ := a.Attendance(ctx, cid, 2026, 12)
+		if r := v.Rows[0]; r.LateDays != s.lateDays || r.LateMinutes != s.lateMin || r.EarlyDays != s.earlyDays || r.EarlyMinutes != s.earlyMin {
+			t.Errorf("%s: meškanie %d× %d min, skorší odchod %d× %d min", s.name, r.LateDays, r.LateMinutes, r.EarlyDays, r.EarlyMinutes)
+		}
+	}
+}
+
 func TestPayrollObstaclesFromAttendance(t *testing.T) {
 	a, c := newApp(t, edition.Desktop)
 	cid := c.ID

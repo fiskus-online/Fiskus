@@ -273,3 +273,10 @@ export function planSummary(row) {
   if (row.earlyDays > 0) out.push(`skorší odchod ${times(row.earlyDays)} (${clock(row.earlyMinutes)})`)
   return out.join(', ')
 }
+
+/** Tolerancia meškania z formulára → minúty; prázdne 0, neplatné -1 (server odmietne s hláškou). */
+export function toleranceInput(v) {
+  const t = String(v ?? '').trim()
+  if (!t) return 0
+  return /^\d{1,3}$/.test(t) ? Number(t) : -1
+}

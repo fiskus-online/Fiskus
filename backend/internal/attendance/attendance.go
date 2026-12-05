@@ -138,6 +138,9 @@ type Options struct {
 	// WorkOf vráti pracovnú dobu a čas prestávky pre zmenu, ktorá sa začala
 	// v deň date (rozpis zmien); ok = false znamená použiť WorkFrom, WorkTo a BreakAt.
 	WorkOf func(date string) (from, to, breakAt string, ok bool)
+	// Tolerance (minúty): meškanie alebo skorší odchod oproti rozpisu do tejto
+	// dĺžky vrátane sa nehlási; dlhšie sa hlási celé.
+	Tolerance int
 }
 
 // planned vráti začiatok a koniec zmeny naplánovanej na deň date; bez rozpisu ok = false.
@@ -369,7 +372,9 @@ func Compute(events []Event, o Options) Result {
 		// skorší odchod oproti rozpisu: rozhoduje posledný odchod dňa
 		d.Early = 0
 		if _, planEnd, ok := o.planned(cur.date); ok && end.Before(planEnd) {
-			d.Early = int(planEnd.Sub(end).Minutes())
+			if early := int(planEnd.Sub(end).Minutes()); early > o.Tolerance {
+				d.Early = early
+			}
 		}
 		if end.Format("2006-01-02") == cur.date {
 			d.Last = end.Format("15:04")
@@ -395,7 +400,9 @@ func Compute(events []Event, o Options) Result {
 			if d.First == "" {
 				d.First = t.Format("15:04")
 				if planStart, _, ok := o.planned(date); ok && t.After(planStart) {
-					d.Late = int(t.Sub(planStart).Minutes())
+					if late := int(t.Sub(planStart).Minutes()); late > o.Tolerance {
+						d.Late = late
+					}
 				}
 			}
 			res.State = Working
