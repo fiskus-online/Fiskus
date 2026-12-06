@@ -88,7 +88,7 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] E-faktúra: národné rozhranie SAPI-SK 1.0 (ePošťák, Verteco a ďalší prístupoví body): prihlásenie client_credentials, odoslanie s Idempotency-Key, schránka so stránkovaním, potvrdenie prevzatia, overenie spojenia
 - [x] E-faktúra: kontrola pravidiel u poštára pred odoslaním (SAPI-SK validate — neplatná sa neodošle), stav doručenia (ručne aj každú hodinu, nedoručenie do auditu)
 - [x] E-faktúra: vyúčtovanie zálohy — odpočet zálohy s dokladom k platbe ako záporný riadok po sadzbách (rekapitulácia so zostatkom DPH), záloha bez dokladu ako zaplatené vopred (PrepaidAmount)
-- [ ] E-faktúra: vlastná kontrola pravidiel Peppol bez poštára
+- [x] E-faktúra: vlastná kontrola hlavných pravidiel EN 16931 a Peppol bez poštára (povinné údaje, súčty BR-CO, rozpis DPH podľa kategórií, číselníky, R120) — pri vytvorení a odoslaní blokuje, pri prijatej upozorní; štát dodania pri dodaní do EÚ (BR-IC-12)
 
 ## Používatelia, práva a audit (pre účtovné kancelárie a poskytovateľov služieb)
 - [x] Používatelia a prihlasovanie v serverovom režime (heslo PBKDF2, relácia v HttpOnly cookie, limit pokusov, ochrana CSRF)

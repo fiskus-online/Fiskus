@@ -215,6 +215,14 @@ func Write(inv invoice.Invoice, s Seller) ([]byte, error) {
 	})
 	w.raw("<cac:Delivery>")
 	w.el("cbc:ActualDeliveryDate", firstNonEmpty(inv.DeliveryDate.String(), inv.IssueDate.String()))
+	// štát dodania: pri dodaní do iného členského štátu povinný (BR-IC-12)
+	to := firstNonEmpty(c.Country, "SK")
+	if d := inv.Delivery; d != nil && d.Country != "" {
+		to = d.Country
+	}
+	w.raw("<cac:DeliveryLocation><cac:Address><cac:Country>")
+	w.el("cbc:IdentificationCode", strings.ToUpper(to))
+	w.raw("</cac:Country></cac:Address></cac:DeliveryLocation>")
 	w.raw("</cac:Delivery>")
 	w.paymentMeans(inv, s, credit)
 

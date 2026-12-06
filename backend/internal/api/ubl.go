@@ -20,6 +20,9 @@ func failUBL(w http.ResponseWriter, err error) {
 		writeErr(w, http.StatusUnprocessableEntity, "E-faktúru nemožno vytvoriť", fields)
 		return
 	}
+	if writeRuleErr(w, err, "E-faktúra nespĺňa pravidlá Peppol — nevytvorila sa") {
+		return
+	}
 	fail(w, err)
 }
 
@@ -44,4 +47,18 @@ func (s *Server) importUBL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
+}
+
+// writeRuleErr: vlastná kontrola pravidiel našla chybu → 422, každé pravidlo zvlášť.
+func writeRuleErr(w http.ResponseWriter, err error, msg string) bool {
+	var re *ubl.RuleError
+	if !errors.As(err, &re) {
+		return false
+	}
+	fields := make([]invoice.FieldError, len(re.Findings))
+	for i, f := range re.Findings {
+		fields[i] = invoice.FieldError{Field: "einvoice", Message: f.Rule + ": " + f.Message}
+	}
+	writeErr(w, http.StatusUnprocessableEntity, msg, fields)
+	return true
 }

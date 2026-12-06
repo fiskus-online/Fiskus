@@ -123,10 +123,20 @@ spojenia) poštár nezdvojí.
 
 | Krok | Čo sa deje |
 |---|---|
-| Kontrola | ak ju poštár ponúka, skontroluje e-faktúru podľa pravidiel EN 16931 a Peppol; neplatná sa **neodošle** a pri faktúre uvidíte porušené pravidlá |
+| Vlastná kontrola | Fiškus e-faktúru pred stiahnutím aj odoslaním sám skontroluje podľa hlavných pravidiel EN 16931 a Peppol (povinné údaje, súčty, rozpis DPH, číselníky); neplatná sa **nevytvorí** a pri faktúre uvidíte číslo pravidla a čo nesedí |
+| Kontrola u poštára | ak ju poštár ponúka, skontroluje e-faktúru úplnou sadou pravidiel; neplatná sa **neodošle** a pri faktúre uvidíte porušené pravidlá |
 | Odoslanie | poštár potvrdí prevzatie |
 | Doručenie | Fiškus sa poštára pýta každú hodinu (30 dní); pri faktúre vidíte „doručená 4. 1. 2027“, alebo použite **Zistiť stav** |
 | Nedoručenie | príjemca nie je v sieti Peppol alebo doručenie zlyhalo — zapíše sa do auditu a faktúru treba poslať inak |
+
+Rovnakou kontrolou prejde aj **prijatá e-faktúra**: v schránke je pri nej
+počet porušených pravidiel a po načítaní ich vidíte nad konceptom prijatej
+faktúry (napríklad „BR-CO-16: Suma na úhradu je 1.00, ale suma s DPH po
+odpočítaní zaplateného dáva 221.40“). Faktúru môžete zapísať aj tak —
+upozornenie je podklad na reklamáciu u dodávateľa.
+
+Vlastná kontrola pokrýva pravidlá, ktoré sa najčastejšie porušujú; úplnú
+schematron validáciu robí prístupový bod poštára.
 
 :::warning[Výber poštára na portáli finančnej správy]
 Okrem nastavenia vo Fiškuse si poštára musíte vybrať aj na portáli finančnej
