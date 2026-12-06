@@ -13,13 +13,22 @@ import (
 
 func TestLedgerNotes(t *testing.T) {
 	a, c := newApp(t, edition.Desktop)
-	// mikro: bez prehľadu riadkov (poznámky sú pre vzor Úč POD)
+	// mikro: bez prehľadu riadkov (osnova Úč MÚJ 3-01 ho nevyžaduje)
 	n, err := a.LedgerNotesFor(ctx, c.ID, 2026)
 	if err != nil || n.Form != ledger.FormMicro || len(n.Rows) != 0 || n.Company.Name != c.Name || !strings.Contains(n.Basis, "31. 12. 2026") {
 		t.Fatalf("%+v %v", n, err)
 	}
 	if strings.Contains(n.DefaultPolicies, "Zásoby") {
 		t.Fatal("bez skladu sa zásoby v zásadách neuvádzajú")
+	}
+	// mikro účtovná jednotka (Úč MÚJ 3-01): vlastné body osnovy sa uložia a vrátia
+	micro := NotesInput{Employees: "1", PolicyChanges: "Bez zmien.", Subsidies: "Dotácia na mzdy sa účtuje do výnosov.",
+		OwnShares: "Spoločnosť nemá vlastné podiely.", PublicService: "Neposkytuje."}
+	if n, err = a.SaveLedgerNotes(ctx, c.ID, 2026, micro); err != nil || n.Form != ledger.FormMicro || n.Input != micro || len(n.Rows) != 0 {
+		t.Fatalf("poznámky mikro účtovnej jednotky: %+v %v", n.Input, err)
+	}
+	if !strings.Contains(n.DefaultPolicies, "odpisového plánu") {
+		t.Fatalf("zásady mikro účtovnej jednotky majú uviesť odpisový plán: %s", n.DefaultPolicies)
 	}
 	if err := a.SetStatementForm(ctx, c.ID, 2026, ledger.FormSmall); err != nil {
 		t.Fatal(err)
