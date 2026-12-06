@@ -417,10 +417,16 @@ export function addSickSpells(formSick = [], spells = []) {
  * Pri dohode náhrada mzdy nepatrí — iba text bez hodnoty. Bez záznamu null.
  */
 export function attendanceObstacle(att, employee) {
-  if (!(Number(att?.paidHours) > 0)) return null
+  if (!(Number(att?.paidHours) > 0)) {
+    // celé voľno v mesiaci je nad ročný limit: nie je čo prevziať, ale treba to vidieť
+    return Number(att?.unpaidHours) > 0
+      ? { text: `Lekár a sprevádzanie v dochádzke ${hoursText(att.unpaidHours)} — nad ročný limit 7 dní, bez náhrady mzdy`, value: '' }
+      : null
+  }
   const text = `Lekár a sprevádzanie v dochádzke ${hoursText(att.paidHours)}`
   if (isAgreement(employee?.contract)) return { text: `${text} — pri dohode bez náhrady mzdy`, value: '' }
-  return { text, value: String(att.paidHours).replace('.', ',') }
+  const over = Number(att.unpaidHours) > 0 ? `; ďalších ${hoursText(att.unpaidHours)} je nad ročný limit 7 dní — bez náhrady mzdy` : ''
+  return { text: text + over, value: String(att.paidHours).replace('.', ',') }
 }
 
 /** Čas nad fond z dochádzky ako návrh hodín nadčasu (mesačná mzda); bez neho null. */

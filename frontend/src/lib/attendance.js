@@ -280,3 +280,17 @@ export function toleranceInput(v) {
   if (!t) return 0
   return /^\d{1,3}$/.test(t) ? Number(t) : -1
 }
+
+/**
+ * Čerpanie ročného limitu plateného voľna (lekár, sprevádzanie): riadky
+ * „Lekár v roku 58:00 z 56:00 (7 dní)“; over = v mesiaci je čas nad limit.
+ */
+export function limitNotes(row) {
+  return (row?.limits ?? []).map((l) => {
+    const used = (l.beforeMinutes || 0) + (l.monthMinutes || 0)
+    const text = `${absenceKinds[l.kind] ?? l.kind} v roku ${clock(used)} z ${clock(l.limitMinutes)} (7 dní)`
+    return l.overMinutes > 0
+      ? { kind: l.kind, over: true, text: `${text} — ${clock(l.overMinutes)} bez náhrady mzdy` }
+      : { kind: l.kind, over: false, text }
+  })
+}

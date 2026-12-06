@@ -18,6 +18,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   zamestnanca sleduje nárok, čerpanie z dochádzky a lehotu. V Mzdy →
   Sadzby a pravidlá… si firma zvolí, či sa mzda za taký nadčas vyplatí
   pri čerpaní voľna alebo hneď, a lehotu čerpania (zákonné 4 mesiace).
+- **Dochádzka: ročný limit plateného voľna.** Fiškus sleduje 7 dní
+  v roku na lekára a 7 dní na sprevádzanie; čas nad limit označí ako
+  voľno bez náhrady mzdy a do miezd ho neprevezme.
 - **Mzdy: PN z dochádzky.** Celodenné PN zapísané v dochádzke sa
   prevezmú do miezd ako obdobia PN — víkend ani sviatok PN nepreruší
   a prvý deň sa nájde aj v predchádzajúcom mesiaci. PN upravené vo

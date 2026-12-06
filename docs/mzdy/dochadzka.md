@@ -163,6 +163,30 @@ Neprítomnosť v dochádzke je evidencia — mzdu sama nemení. Do miezd sa
 z nej dá prevziať dovolenka, lekár, služobná cesta a PN (pozri
 [Hodiny a zvýhodnenia do miezd](#hodiny-a-zvyhodnenia-do-miezd)).
 
+### Ročný limit plateného voľna
+
+Pracovné voľno s náhradou mzdy patrí zamestnancovi v pracovnom pomere
+najviac **7 dní v kalendárnom roku na lekára** a osobitne **7 dní na
+sprevádzanie** rodinného príslušníka (§ 141 Zákonníka práce). Fiškus
+čerpanie sčíta z dochádzky od januára:
+
+- deň je denný pracovný čas zamestnanca — pri 40 hodinách týždenne je
+  limit 56 hodín, pri polovičnom úväzku 28 hodín,
+- v detaile zamestnanca a na tlačenom výkaze je riadok napríklad
+  **Lekár v roku 50:00 z 56:00 (7 dní)**,
+- čo limit presiahne, je červené s dodatkom **bez náhrady mzdy** a do
+  miezd sa neprevezme; detail zamestnanca vo mzdách na to upozorní.
+
+Neprítomnosť nad limit sa dá zapísať — voľno zamestnancovi patrí, len bez
+náhrady mzdy. Či mu ju mzda kráti, zadáte vo mzdách inou základnou mzdou.
+
+Limit sa ráta len z toho, čo je v dochádzke: ak ste ju začali viesť
+v priebehu roka alebo zamestnanec čerpal voľno u predchádzajúceho
+zamestnávateľa, staršie čerpanie doplňte ako neprítomnosť v príslušnom
+mesiaci. Vyšší nárok (kolektívna zmluva, osamelý rodič dieťaťa do 15
+rokov, tehotenské prehliadky bez limitu) Fiškus nepozná — hodiny nad
+7 dní vtedy zadajte vo mzdách do poľa **Lekár, prekážky (hod.)** ručne.
+
 ## Pracovná doba
 
 V **Nastavení** dochádzky zadáte **pracovnú dobu** firmy — od, do a čas
@@ -348,7 +372,8 @@ služobnú cestu.
 **Lekár a sprevádzanie k lekárovi** sa prevezmú do poľa **Lekár,
 prekážky (hod.)** — patrí za ne náhrada mzdy z priemerného zárobku (pozri
 [Lekár a prekážky v práci](dovolenka-pn.md#lekar-a-prekazky-v-praci)). Pri
-dohode náhrada mzdy nepatrí, preto sa neprenášajú.
+dohode náhrada mzdy nepatrí, preto sa neprenášajú. Prevezmú sa iba
+hodiny v [ročnom limite 7 dní](#rocny-limit-plateneho-volna).
 
 #### PN z dochádzky
 
