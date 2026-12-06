@@ -181,7 +181,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Ročné zúčtovanie preddavkov na daň: výpočet zo súčtu uzavretých mesiacov, žiadosť, manžel/ka, III. pilier, iní zamestnávatelia, doklad na tlač
 - [x] Vrátenie preplatku a zrazenie nedoplatku z ročného zúčtovania vo mzde (január až apríl), odvod dane, zaúčtovanie, výplatná páska
 - [x] Potvrdenie o zdaniteľných príjmoch zo závislej činnosti (§ 39 ods. 5, POT395v26) na tlač
-- [ ] Mesačný prehľad a ročné hlásenie pre finančnú správu
+- [x] Mesačný prehľad o zrazených a odvedených preddavkoch na daň (PREHLADv26, XML): riadny a opravný, preddavky, ročné zúčtovanie, daňový bonus z preddavkov a z prostriedkov zamestnávateľa
+- [ ] Ročné hlásenie o vyúčtovaní dane pre finančnú správu; III. časť mesačného prehľadu (žiadosť o poukázanie bonusu)
 - [x] Priemerný zárobok (§ 134 ZP) a náhrada mzdy za dovolenku z hodín; náhrada príjmu pri PN (dni 1 – 14) z DVZ predchádzajúceho roka; krátenie mesačnej mzdy
 - [x] Evidencia dovoleniek: výmera (33 rokov, starostlivosť o dieťa), nárok za rok alebo pomerná časť, prenos, čerpanie z miezd, zostatok
 - [x] Krátenie dovolenky (§ 109 ZP): zameškané pracovné dni (PN z miezd alebo ručne), neospravedlnené zmeny, minimum jeden týždeň

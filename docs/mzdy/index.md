@@ -210,7 +210,7 @@ pracovný deň. Deň výplaty zadáte v **Platobných údajoch** v okne
 splnený, keď sú všetky jeho úhrady na bankovom výpise.
 
 :::info[Čo zatiaľ chýba]
-Mesačný prehľad a ročné hlásenie pre finančnú správu, registračné listy
+Ročné hlásenie pre finančnú správu, registračné listy
 pre Sociálnu poisťovňu a oznámenia zmien zdravotným poisťovniam. Pribudnú
 v ďalších verziách — dovtedy ich podáte na portáloch finančnej správy
 a poisťovní so sumami z výplatnej listiny a mzdového listu.

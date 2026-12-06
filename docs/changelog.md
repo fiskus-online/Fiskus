@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Mesačný prehľad pre daňový úrad.** Pri uzavretých mzdách stiahnete
+  Prehľad o zrazených a odvedených preddavkoch na daň (PREHLADv26) ako
+  XML — riadny aj opravný, s rekapituláciou daňového bonusu.
 - **E-faktúra: vlastná kontrola pravidiel.** Fiškus e-faktúru skontroluje
   podľa hlavných pravidiel EN 16931 a Peppol aj bez poštára — pri
   vytvorení, odoslaní aj pri prijatej (počet nálezov v schránke, znenie

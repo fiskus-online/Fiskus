@@ -21,7 +21,7 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatMoney } from '../lib/format.js'
 import { payrollColumns } from '../lib/columns.js'
-import { compTimeNote, monthsText, overtimePaidHours, addSickSpells, attendanceSick, attendanceObstacle, attendanceOvertime, isAgreement, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, overtimePercent, periodLabel, postingPairs, ratesSummary, settleLines, shiftMonth } from '../lib/payroll.js'
+import { prehladToast, compTimeNote, monthsText, overtimePaidHours, addSickSpells, attendanceSick, attendanceObstacle, attendanceOvertime, isAgreement, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractShort, dec4, employeeName, hasAttendanceHours, healthInsurersOf, inputFromForm, inputToForm, insurerLabel, overtimePercent, periodLabel, postingPairs, ratesSummary, settleLines, shiftMonth } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -124,6 +124,26 @@ const double = computed(() => session.company?.bookkeeping === 'double')
 const posting = ref(null)
 const postOpen = ref(false)
 const postBusy = ref(false)
+// mesačný prehľad o preddavkoch na daň pre daňový úrad (XML)
+const prehladBusy = ref(false)
+const prehladMenu = ref(null)
+const prehladItems = [
+  { label: 'Riadny prehľad', icon: 'pi pi-file-export', command: () => downloadPrehlad('R') },
+  { label: 'Opravný prehľad', icon: 'pi pi-replay', command: () => downloadPrehlad('O') },
+]
+async function downloadPrehlad(kind) {
+  prehladBusy.value = true
+  try {
+    const { blob, name } = await api.payrollPrehlad(session.companyId, year.value, month.value, kind)
+    const t = await api.payrollTaxReport(session.companyId, year.value, month.value)
+    saveBlob(blob, name)
+    toast.add({ severity: 'success', summary: 'Prehľad stiahnutý', detail: prehladToast(name, t), life: 10000 })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Prehľad sa nedá zostaviť', detail: e.message, life: 10000 })
+  } finally {
+    prehladBusy.value = false
+  }
+}
 // mesačný výkaz poistného pre Sociálnu poisťovňu (XML)
 const mvppBusy = ref(false)
 const mvppMenu = ref(null)
@@ -241,6 +261,9 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
       <div class="spacer" />
       <ExportButton v-if="rows.length" :name="`Mzdy ${periodLabel(year, month)}`" :columns="payrollColumns" :rows="rows" />
       <template v-if="view?.closed && rows.length && year >= 2026">
+        <Button label="Prehľad DÚ" icon="pi pi-angle-down" icon-pos="right" severity="secondary" size="small" outlined :loading="prehladBusy"
+          aria-haspopup="true" aria-controls="prehlad-menu" v-tooltip.bottom="'Prehľad o zrazených a odvedených preddavkoch na daň'" @click="(e) => prehladMenu.toggle(e)" />
+        <Menu id="prehlad-menu" ref="prehladMenu" :model="prehladItems" popup />
         <Button label="Výkaz SP" icon="pi pi-angle-down" icon-pos="right" severity="secondary" size="small" outlined :loading="mvppBusy"
           aria-haspopup="true" aria-controls="mvpp-menu" @click="(e) => mvppMenu.toggle(e)" />
         <Menu id="mvpp-menu" ref="mvppMenu" :model="mvppItems" popup />
