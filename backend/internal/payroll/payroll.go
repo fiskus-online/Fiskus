@@ -185,7 +185,12 @@ type Employee struct {
 	OOP        bool         `json:"oop"`        // uplatňuje odvodovú výnimku 200 € (dohoda dôchodcu, DoBPŠ)
 	ChildCare  bool         `json:"childCare"`  // trvalo sa stará o dieťa (5 týždňov dovolenky)
 	LeaveWeeks int          `json:"leaveWeeks"` // výmera dovolenky v týždňoch (0 = podľa zákona)
-	Note       string       `json:"note"`
+	// CareFrom–CareTo (RRRR-MM-DD) je obdobie starostlivosti o dieťa do 6 rokov
+	// (rodičovská dovolenka) — vylúčená doba v mesačnom výkaze SP; CareTo
+	// prázdne = trvá.
+	CareFrom string `json:"careFrom"`
+	CareTo   string `json:"careTo"`
+	Note     string `json:"note"`
 }
 
 // Name je meno na zoznamoch (priezvisko, meno).
@@ -218,6 +223,13 @@ type Input struct {
 	// zárobku (§ 141 ZP: vyšetrenie alebo ošetrenie, sprevádzanie rodinného
 	// príslušníka); nerátajú sa do čerpania dovolenky.
 	ObstacleHours money.Dec `json:"obstacleHours"`
+	// DowntimeHours sú hodiny, keď zamestnávateľ nemohol prideľovať prácu
+	// z vážnych prevádzkových dôvodov (§ 142 ods. 4 ZP); patrí za ne náhrada
+	// mzdy v dohodnutom percente priemerného zárobku (WageRules). Obdobie
+	// DowntimeFrom–DowntimeTo (RRRR-MM-DD) ide do mesačného výkazu SP.
+	DowntimeHours money.Dec `json:"downtimeHours"`
+	DowntimeFrom  string    `json:"downtimeFrom"`
+	DowntimeTo    string    `json:"downtimeTo"`
 	// OvertimeHours sú hodiny práce nadčas (§ 121 ZP): patrí za ne mzda
 	// a zvýhodnenie 25 % priemerného zárobku.
 	OvertimeHours money.Dec `json:"overtimeHours"`
@@ -263,6 +275,7 @@ type Result struct {
 	Leave        money.Dec `json:"leave"`        // náhrada mzdy spolu
 	LeavePay     money.Dec `json:"leavePay"`     // z toho z priemerného zárobku
 	ObstaclePay  money.Dec `json:"obstaclePay"`  // z toho za prekážky v práci (lekár, sprevádzanie)
+	DowntimePay  money.Dec `json:"downtimePay"`  // z toho pri vážnych prevádzkových dôvodoch (§ 142 ods. 4 ZP)
 	AvgHourly    money.Dec `json:"avgHourly"`    // použitý priemerný hodinový zárobok
 	Surcharges   money.Dec `json:"surcharges"`   // mzdové zvýhodnenia (noc, sobota, nedeľa, sviatok) v hrubej mzde
 	OvertimeWage money.Dec `json:"overtimeWage"` // mzda za hodiny nadčasu (mesačná mzda)
@@ -329,7 +342,7 @@ func Compute(e Employee, in Input, p Params, month int) (Result, error) {
 	default:
 		r.BaseWage = e.Wage
 	}
-	leave, err := applyAbsence(e, in, &r)
+	leave, err := applyAbsence(e, in, p.Rules, &r)
 	if err != nil {
 		return r, err
 	}

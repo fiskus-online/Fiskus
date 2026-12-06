@@ -147,7 +147,7 @@ func (h *payHistory) avgHourly(e payroll.Employee, y, m int, days *calendar.Days
 			hours = hours.Add(in.Hours)
 		} else if ce.Hours.Sign() > 0 {
 			// nadčas je odpracovaný čas navyše nad fond
-			w := fundHours(ce, py, mo, days, true).Sub(in.LeaveHours).Sub(in.ObstacleHours).Sub(sickHours(ce, in.Sick, py, mo, days)).Add(in.OvertimeHours)
+			w := fundHours(ce, py, mo, days, true).Sub(in.LeaveHours).Sub(in.ObstacleHours).Sub(in.DowntimeHours).Sub(sickHours(ce, in.Sick, py, mo, days)).Add(in.OvertimeHours)
 			if w.Sign() > 0 {
 				hours = hours.Add(w)
 			}
@@ -259,7 +259,7 @@ func (h *payHistory) absence(e payroll.Employee, in payroll.Input, y, m int, p p
 	if !e.Hourly && e.Hours.Sign() > 0 {
 		abs.FundHours = fundHours(e, y, m, days, false)
 	}
-	if (in.LeaveHours.Sign() > 0 || in.ObstacleHours.Sign() > 0 || in.OvertimeHours.Cmp(in.OvertimeCompHours) > 0) && in.AvgHourly.IsZero() {
+	if (in.LeaveHours.Sign() > 0 || in.ObstacleHours.Sign() > 0 || in.DowntimeHours.Sign() > 0 || in.OvertimeHours.Cmp(in.OvertimeCompHours) > 0) && in.AvgHourly.IsZero() {
 		avg, note, err := h.avgHourly(e, y, m, days)
 		if err != nil {
 			return abs, err
@@ -319,7 +319,7 @@ func validateAbsence(i int, in payroll.Input, y, m int) []invoice.FieldError {
 	add := func(field, msg string) {
 		f = append(f, invoice.FieldError{Field: fmt.Sprintf("inputs.%d.%s", i, field), Message: msg})
 	}
-	for name, d := range map[string]money.Dec{"leaveHours": in.LeaveHours, "obstacleHours": in.ObstacleHours, "overtimeHours": in.OvertimeHours, "overtimeCompHours": in.OvertimeCompHours, "compTakenHours": in.CompTakenHours, "avgHourly": in.AvgHourly, "dvz": in.DVZ} {
+	for name, d := range map[string]money.Dec{"leaveHours": in.LeaveHours, "obstacleHours": in.ObstacleHours, "downtimeHours": in.DowntimeHours, "overtimeHours": in.OvertimeHours, "overtimeCompHours": in.OvertimeCompHours, "compTakenHours": in.CompTakenHours, "avgHourly": in.AvgHourly, "dvz": in.DVZ} {
 		if d.Sign() < 0 {
 			add(name, "Hodnota nemôže byť záporná")
 		}
@@ -328,6 +328,21 @@ func validateAbsence(i int, in payroll.Input, y, m int) []invoice.FieldError {
 		add("overtimeCompHours", "Najviac toľko, koľko je hodín nadčasu")
 	}
 	first, last := monthBounds(y, m)
+	// vážne prevádzkové dôvody: obdobie v mesiaci je povinné (ide do výkazu SP)
+	if in.DowntimeHours.Sign() > 0 {
+		from, errF := invoice.ParseDate(in.DowntimeFrom)
+		to, errT := invoice.ParseDate(in.DowntimeTo)
+		switch {
+		case errF != nil || from.Before(first) || from.After(last):
+			add("downtimeFrom", "Zadajte prvý deň obdobia v tomto mesiaci")
+		case errT != nil || to.Before(first) || to.After(last):
+			add("downtimeTo", "Zadajte posledný deň obdobia v tomto mesiaci")
+		case to.Before(from):
+			add("downtimeTo", "Koniec obdobia je pred začiatkom")
+		}
+	} else if in.DowntimeFrom != "" || in.DowntimeTo != "" {
+		add("downtimeHours", "Zadajte hodiny, za ktoré patrí náhrada mzdy")
+	}
 	for j, s := range in.Sick {
 		start, err := invoice.ParseDate(s.Start)
 		if err != nil {

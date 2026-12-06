@@ -165,6 +165,15 @@ func validateEmployee(e *payroll.Employee) error {
 	if e.End != "" && (!validDate(e.End) || e.End < e.Start) {
 		add("end", "Koniec musí byť po nástupe")
 	}
+	// starostlivosť o dieťa (vylúčená doba vo výkaze SP)
+	switch {
+	case e.CareFrom == "" && e.CareTo != "":
+		add("careFrom", "Zadajte začiatok starostlivosti")
+	case e.CareFrom != "" && !validDate(e.CareFrom):
+		add("careFrom", "Neplatný dátum")
+	case e.CareTo != "" && (!validDate(e.CareTo) || e.CareTo < e.CareFrom):
+		add("careTo", "Koniec musí byť po začiatku")
+	}
 	if e.Wage.Sign() <= 0 {
 		add("wage", "Zadajte mzdu alebo odmenu")
 	}

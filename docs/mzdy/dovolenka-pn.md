@@ -83,6 +83,36 @@ mzdy pri nich nepatrí.
 Pre inú prekážku s náhradou v inej výške použite pole **Iná náhrada
 mzdy** (suma).
 
+## Vážne prevádzkové dôvody
+
+Ak zamestnávateľ nemôže zamestnancovi prideľovať prácu z vážnych
+prevádzkových dôvodov a má o tom písomnú dohodu so zástupcami
+zamestnancov, patrí zamestnancovi náhrada mzdy v dohodnutej sume,
+najmenej 60 % priemerného zárobku (§ 142 ods. 4 Zákonníka práce).
+
+Hodiny zadáte do poľa **Prevádzkové dôvody (hod.)** a doplníte obdobie
+**od – do** v danom mesiaci:
+
+- náhrada mzdy = hodiny × priemerný hodinový zárobok × percento,
+- mesačná mzda sa o tieto hodiny kráti rovnako ako pri dovolenke,
+- pri hodinovej mzde je náhrada navyše k odpracovaným hodinám,
+- pri dohodách sa pole neponúka.
+
+Percento nastavíte v **Mzdy → Sadzby a pravidlá… → Vážne prevádzkové
+dôvody**; predvolených je zákonných 60 %, najviac 100 %. Sumu náhrady
+a obdobie Fiškus uvedie v
+[mesačnom výkaze pre Sociálnu poisťovňu](uhrady-vykazy.md).
+
+Prekážku na strane zamestnávateľa bez takejto dohody (náhrada 100 %
+priemerného zárobku) zadajte do poľa **Lekár, prekážky (hod.)**.
+
+## Rodičovská dovolenka
+
+Na karte zamestnanca v pracovnom pomere sú polia **Rodičovská dovolenka
+od** a **do** — obdobie starostlivosti o dieťa do šiestich rokov. Koniec
+nechajte prázdny, kým starostlivosť trvá. Fiškus podľa nich vyplní
+vylúčenú dobu v mesačnom výkaze pre Sociálnu poisťovňu.
+
 ## Evidencia dovoleniek
 
 Menu **Mzdy → Dovolenky** ukazuje za zvolený rok pri každom zamestnancovi

@@ -111,7 +111,7 @@ func TestAttendanceDoctorLimit(t *testing.T) {
 		t.Error("limit pod zákonných 7 dní prešiel")
 	}
 	rv, err := a.SavePayrollRules(ctx, cid, PayrollRulesInput{Rules: &payroll.WageRules{DoctorDays: 8, OvertimeAvgFund: true}})
-	if err != nil || rv.Rules != (payroll.WageRules{DoctorDays: 8, EscortDays: 7, OvertimeAvgFund: true}) {
+	if err != nil || rv.Rules != (payroll.WageRules{DoctorDays: 8, EscortDays: 7, OvertimeAvgFund: true, DowntimePercent: 60}) {
 		t.Fatalf("uloženie pravidiel: %v, %+v", err, rv.Rules)
 	}
 	v, _ = a.Attendance(ctx, cid, 2026, 12)

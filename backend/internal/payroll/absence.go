@@ -93,7 +93,7 @@ func SickDayRates(index, maxDay int) int {
 
 // applyAbsence upraví základnú mzdu, náhradu mzdy a náhradu príjmu podľa
 // hodín dovolenky a PN.
-func applyAbsence(e Employee, in Input, r *Result) (leave money.Dec, err error) {
+func applyAbsence(e Employee, in Input, rules WageRules, r *Result) (leave money.Dec, err error) {
 	leave = in.Leave
 	a := in.Abs
 	if in.LeaveHours.Sign() > 0 {
@@ -130,9 +130,30 @@ func applyAbsence(e Employee, in Input, r *Result) (leave money.Dec, err error) 
 		r.Notes = append(r.Notes, fmt.Sprintf("Náhrada mzdy za prekážky v práci %s h × %s € (priemerný zárobok, %s) = %s €.",
 			in.ObstacleHours.Display(), Dec4(avg), note, pay.Display()))
 	}
+	// vážne prevádzkové dôvody (§ 142 ods. 4 ZP): náhrada mzdy v dohodnutom
+	// percente priemerného zárobku, najmenej 60 %
+	if in.DowntimeHours.Sign() > 0 {
+		if e.Contract.Agreement() {
+			return leave, fmt.Errorf("pri dohode náhrada mzdy z vážnych prevádzkových dôvodov nepatrí")
+		}
+		avg := in.AvgHourly
+		note := "zadaný ručne"
+		if avg.IsZero() {
+			avg, note = a.AvgHourly, a.AvgNote
+		}
+		if avg.Sign() <= 0 {
+			return leave, fmt.Errorf("chýba priemerný hodinový zárobok na náhradu mzdy — zadajte ho ručne")
+		}
+		pct := rules.Normal().DowntimePercent
+		pay := avg.Mul(in.DowntimeHours).MulRatio(money.FromInt(int64(pct)), money.FromInt(100)).RoundCents()
+		leave = leave.Add(pay)
+		r.AvgHourly, r.DowntimePay = avg, pay
+		r.Notes = append(r.Notes, fmt.Sprintf("Náhrada mzdy z vážnych prevádzkových dôvodov %s h × %s € × %d %% (priemerný zárobok, %s) = %s €.",
+			in.DowntimeHours.Display(), Dec4(avg), pct, note, pay.Display()))
+	}
 	// mesačná mzda patrí len za odpracovaný čas: dovolenka, prekážky v práci a PN ju krátia
 	if !e.Hourly && in.Base.IsZero() && a.FundHours.Sign() > 0 {
-		off := in.LeaveHours.Add(in.ObstacleHours).Add(a.SickHours).Add(a.CompOffHours)
+		off := in.LeaveHours.Add(in.ObstacleHours).Add(in.DowntimeHours).Add(a.SickHours).Add(a.CompOffHours)
 		if off.Sign() > 0 {
 			worked := maxDec(money.Zero, a.FundHours.Sub(off))
 			r.BaseWage = e.Wage.MulRatio(worked, a.FundHours).RoundCents()

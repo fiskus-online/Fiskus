@@ -16,6 +16,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 - **Mesačný prehľad pre daňový úrad.** Pri uzavretých mzdách stiahnete
   Prehľad o zrazených a odvedených preddavkoch na daň (PREHLADv26) ako
   XML — riadny aj opravný, s rekapituláciou daňového bonusu.
+- **Mesačný výkaz SP: vylúčené doby a prevádzkové dôvody.** Karta
+  zamestnanca má obdobie rodičovskej dovolenky, mzdy nové pole
+  Prevádzkové dôvody (hod.) s náhradou 60 – 100 % priemerného zárobku
+  (percento v Sadzbách a pravidlách). Oboje ide do XML výkazu.
 - **E-faktúra: vlastná kontrola pravidiel.** Fiškus e-faktúru skontroluje
   podľa hlavných pravidiel EN 16931 a Peppol aj bez poštára — pri
   vytvorení, odoslaní aj pri prijatej (počet nálezov v schránke, znenie

@@ -69,7 +69,7 @@ export function newEmployee(today = new Date()) {
   return {
     id: 0, firstName: '', lastName: '', title: '', rc: '', street: '', city: '', zip: '', iban: '', email: '', insurer: '25',
     contract: 'tpp', regular: true, start: `${y}-${m}-01`, end: '', position: '', hourly: false, wage: '', hours: '40',
-    nczd: true, bonus: false, children: [], pension: '', ztp: false, oop: false, note: '',
+    nczd: true, bonus: false, children: [], pension: '', ztp: false, oop: false, careFrom: '', careTo: '', note: '',
   }
 }
 
@@ -87,6 +87,8 @@ export function employeeFromForm(f) {
     regular: f.contract === 'tpp' ? true : !!f.regular,
     oop: oopAllowed(f) ? !!f.oop : false,
     childCare: f.contract === 'tpp' ? !!f.childCare : false,
+    careFrom: f.contract === 'tpp' ? f.careFrom || '' : '',
+    careTo: f.contract === 'tpp' && f.careFrom ? f.careTo || '' : '',
     leaveWeeks: f.contract === 'tpp' ? Number(f.leaveWeeks) || 0 : 0,
     children: f.bonus ? f.children : [],
   }
@@ -102,7 +104,7 @@ export function dec4(v) {
 export function inputToForm(i) {
   return {
     employeeId: i.employeeId, hours: amt(i.hours), base: amt(i.base), extra: amt(i.extra), surcharges: amt(i.surcharges), leave: amt(i.leave), sickPay: amt(i.sickPay),
-    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), obstacleHours: amt(i.obstacleHours), overtimeHours: amt(i.overtimeHours), overtimeCompHours: amt(i.overtimeCompHours), compTakenHours: amt(i.compTakenHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
+    deduction: amt(i.deduction), note: i.note ?? '', leaveHours: amt(i.leaveHours), obstacleHours: amt(i.obstacleHours), downtimeHours: amt(i.downtimeHours), downtimeFrom: i.downtimeFrom ? fromISODate(i.downtimeFrom) : null, downtimeTo: i.downtimeTo ? fromISODate(i.downtimeTo) : null, overtimeHours: amt(i.overtimeHours), overtimeCompHours: amt(i.overtimeCompHours), compTakenHours: amt(i.compTakenHours), avgHourly: amt(i.avgHourly), dvz: amt(i.dvz),
     sick: (i.sick ?? []).map((s) => ({ start: s.start ? fromISODate(s.start) : null, end: s.end ? fromISODate(s.end) : null })),
   }
 }
@@ -110,7 +112,7 @@ export function inputToForm(i) {
 export function inputFromForm(f) {
   return {
     employeeId: f.employeeId, hours: num(f.hours), base: num(f.base), extra: num(f.extra), surcharges: num(f.surcharges), leave: num(f.leave), sickPay: num(f.sickPay),
-    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), obstacleHours: num(f.obstacleHours), overtimeHours: num(f.overtimeHours), overtimeCompHours: num(f.overtimeCompHours), compTakenHours: num(f.compTakenHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
+    deduction: num(f.deduction), note: f.note, leaveHours: num(f.leaveHours), obstacleHours: num(f.obstacleHours), downtimeHours: num(f.downtimeHours), downtimeFrom: f.downtimeFrom ? toISODate(f.downtimeFrom) : '', downtimeTo: f.downtimeTo ? toISODate(f.downtimeTo) : '', overtimeHours: num(f.overtimeHours), overtimeCompHours: num(f.overtimeCompHours), compTakenHours: num(f.compTakenHours), avgHourly: num(f.avgHourly), dvz: num(f.dvz),
     sick: (f.sick ?? []).filter((s) => s.start || s.end).map((s) => ({ start: s.start ? toISODate(s.start) : '', end: s.end ? toISODate(s.end) : '' })),
   }
 }
@@ -459,6 +461,7 @@ export function ratesToForm(rv = {}) {
     roundNearest: !!rv.rules?.roundNearest,
     doctorDays: rv.rules?.doctorDays ? String(rv.rules.doctorDays) : '',
     escortDays: rv.rules?.escortDays ? String(rv.rules.escortDays) : '',
+    downtimePercent: rv.rules?.downtimePercent ? String(rv.rules.downtimePercent) : '',
   }
 }
 
@@ -490,7 +493,7 @@ export function ratesFromForm(f = {}) {
   return {
     ...Object.fromEntries(rateFields.map(([k]) => [k, int(f[k])])),
     comp: { payNow: !!f.compPayNow, months: int(f.compMonths) },
-    rules: { overtimeAvgFund: !!f.overtimeAvgFund, roundNearest: !!f.roundNearest, doctorDays: int(f.doctorDays), escortDays: int(f.escortDays) },
+    rules: { overtimeAvgFund: !!f.overtimeAvgFund, roundNearest: !!f.roundNearest, doctorDays: int(f.doctorDays), escortDays: int(f.escortDays), downtimePercent: int(f.downtimePercent) },
   }
 }
 
@@ -557,4 +560,10 @@ export function prehladToast(name, t) {
   if (Number(t.c)) parts.push(`z toho ${formatAmount(t.c)} € z vlastných prostriedkov — o vrátenie požiadajte v III. časti na portáli`)
   parts.push(`odvod ${formatAmount(t.r08)} €`)
   return `${name} načítajte na portáli finančnej správy (formulár PREHLADv26). ${parts.join(', ')}.`
+}
+
+/** Vylúčená doba (starostlivosť o dieťa) pri zamestnancovi: „od 26. 10. 2026, trvá“. */
+export function careText(e) {
+  if (!e?.careFrom) return ''
+  return `od ${formatDate(e.careFrom)}${e.careTo ? ` do ${formatDate(e.careTo)}` : ', trvá'}`
 }
