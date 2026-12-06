@@ -85,6 +85,11 @@ async function save() {
       <FormField label="Sprevádzanie (dni)" :error="fieldError('rules.escortDays')" hint="zákon 7">
         <InputText v-model="form.escortDays" size="small" inputmode="numeric" class="num" aria-label="Ročný limit plateného voľna na sprevádzanie v dňoch" />
       </FormField>
+      <h3 class="sub">Vážne prevádzkové dôvody</h3>
+      <FormField class="wide" label="Náhrada mzdy (% priemerného zárobku)" :error="fieldError('rules.downtimePercent')"
+        hint="zákon najmenej 60 %; podľa písomnej dohody so zástupcami zamestnancov">
+        <InputText v-model="form.downtimePercent" size="small" inputmode="numeric" class="num" placeholder="60" aria-label="Náhrada mzdy pri vážnych prevádzkových dôvodoch v percentách" />
+      </FormField>
       <p v-if="error" class="err-box">{{ error }}</p>
     </form>
     <template #footer>

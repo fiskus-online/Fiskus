@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, addSickSpells, attendanceSick, sickSpellText, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
+  activeIn, addSickSpells, attendanceSick, sickSpellText, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee, careText,
   oopAllowed, periodLabel, shiftMonth,
   compPayOptions, overtimeFundOptions, roundOptions, compTimeNote, monthsText, overtimePaidHours, overtimePercent, rateFields, rateHint, ratesFromForm, ratesSummary, ratesToForm,
 } from './payroll.js'
@@ -66,6 +66,32 @@ describe('mzdy', () => {
     const f = inputToForm({ employeeId: 3, hours: '12.5', extra: '0', sickPay: '40.00' })
     expect(f).toMatchObject({ hours: '12,5', extra: '', sickPay: '40,00' })
     expect(inputFromForm({ ...f, extra: '' })).toMatchObject({ employeeId: 3, hours: '12.5', extra: '0', sickPay: '40.00' })
+  })
+
+  it.each([
+    ['s obdobím', { downtimeHours: '16', downtimeFrom: '2026-10-05', downtimeTo: '2026-10-06' }, { downtimeHours: '16', downtimeFrom: '2026-10-05', downtimeTo: '2026-10-06' }],
+    ['bez prestoja', {}, { downtimeHours: '0', downtimeFrom: '', downtimeTo: '' }],
+  ])('náhrada mzdy z prevádzkových dôvodov tam a späť: %s', (_, input, want) => {
+    const f = inputToForm({ employeeId: 1, ...input })
+    expect(f.downtimeFrom === null || f.downtimeFrom instanceof Date).toBe(true)
+    expect(inputFromForm(f)).toMatchObject(want)
+  })
+
+  it.each([
+    [{ contract: 'tpp', careFrom: '2026-10-26', careTo: '' }, { careFrom: '2026-10-26', careTo: '' }],
+    [{ contract: 'tpp', careFrom: '', careTo: '2026-12-01' }, { careFrom: '', careTo: '' }],
+    [{ contract: 'dovp', careFrom: '2026-10-26', careTo: '2026-12-01' }, { careFrom: '', careTo: '' }],
+  ])('starostlivosť o dieťa v požiadavke %j', (f, want) => {
+    expect(employeeFromForm({ ...newEmployee(), wage: '1', ...f })).toMatchObject(want)
+  })
+
+  it.each([
+    [{ careFrom: '' }, ''],
+    [null, ''],
+    [{ careFrom: '2026-10-26', careTo: '' }, 'od 26. 10. 2026, trvá'],
+    [{ careFrom: '2026-10-05', careTo: '2026-10-20' }, 'od 5. 10. 2026 do 20. 10. 2026'],
+  ])('careText %j', (e, want) => {
+    expect(careText(e).replace(/\s/g, ' ')).toBe(want)
   })
 
   it.each([
@@ -338,15 +364,15 @@ describe('dochádzka vo mzdách', () => {
 describe('sadzby zvýhodnení', () => {
   const legal = { night: 40, saturday: 50, sunday: 100, overtime: 25 }
   const min = { night: 35, saturday: 45, sunday: 90, overtime: 25 }
-  const noRules = { overtimeAvgFund: false, roundNearest: false, doctorDays: '', escortDays: '' }
-  const zeroRules = { overtimeAvgFund: false, roundNearest: false, doctorDays: 0, escortDays: 0 }
+  const noRules = { overtimeAvgFund: false, roundNearest: false, doctorDays: '', escortDays: '', downtimePercent: '' }
+  const zeroRules = { overtimeAvgFund: false, roundNearest: false, doctorDays: 0, escortDays: 0, downtimePercent: 0 }
   it.each([
     ['zákonné sadzby', { rates: legal, comp: { payNow: false, months: 4 } }, { night: '40', saturday: '50', sunday: '100', overtime: '25', compPayNow: false, compMonths: '4', ...noRules }],
-    ['mzda za nadčas hneď a vlastné pravidlá', { rates: legal, comp: { payNow: true, months: 6 }, rules: { overtimeAvgFund: true, roundNearest: false, doctorDays: 10, escortDays: 7 } }, { night: '40', saturday: '50', sunday: '100', overtime: '25', compPayNow: true, compMonths: '6', overtimeAvgFund: true, roundNearest: false, doctorDays: '10', escortDays: '7' }],
+    ['mzda za nadčas hneď a vlastné pravidlá', { rates: legal, comp: { payNow: true, months: 6 }, rules: { overtimeAvgFund: true, roundNearest: false, doctorDays: 10, escortDays: 7, downtimePercent: 80 } }, { night: '40', saturday: '50', sunday: '100', overtime: '25', compPayNow: true, compMonths: '6', overtimeAvgFund: true, roundNearest: false, doctorDays: '10', escortDays: '7', downtimePercent: '80' }],
     ['bez údajov', undefined, { night: '', saturday: '', sunday: '', overtime: '', compPayNow: false, compMonths: '', ...noRules }],
   ])('formulár: %s', (_, rv, want) => expect(ratesToForm(rv)).toEqual(want))
   it.each([
-    ['čísla', { night: '50', saturday: ' 45 ', sunday: '100 %', overtime: '35', compPayNow: true, compMonths: '6', roundNearest: true, doctorDays: '10' }, { night: 50, saturday: 45, sunday: 100, overtime: 35, comp: { payNow: true, months: 6 }, rules: { overtimeAvgFund: false, roundNearest: true, doctorDays: 10, escortDays: 0 } }],
+    ['čísla', { night: '50', saturday: ' 45 ', sunday: '100 %', overtime: '35', compPayNow: true, compMonths: '6', roundNearest: true, doctorDays: '10', downtimePercent: '75' }, { night: 50, saturday: 45, sunday: 100, overtime: 35, comp: { payNow: true, months: 6 }, rules: { overtimeAvgFund: false, roundNearest: true, doctorDays: 10, escortDays: 0, downtimePercent: 75 } }],
     ['prázdne je zákonná sadzba', { night: '', overtime: '35' }, { night: 0, saturday: 0, sunday: 0, overtime: 35, comp: { payNow: false, months: 0 }, rules: zeroRules }],
     ['nečíslo nechá odmietnuť server', { night: 'veľa', saturday: '4,5', compMonths: 'rok' }, { night: -1, saturday: -1, sunday: 0, overtime: 0, comp: { payNow: false, months: -1 }, rules: zeroRules }],
   ])('požiadavka: %s', (_, f, want) => expect(ratesFromForm(f)).toEqual(want))

@@ -86,11 +86,12 @@ Sociálnej poisťovne.
 | počet hodín | hodinová mzda: hodiny z miezd; mesačná: pracovné dni × týždenný čas / 5; inak kód 999 |
 | deň výplaty, variabilný symbol, kto výkaz zostavil | z **Platobných údajov** v okne príkazu na úhradu |
 | rodné číslo | z karty zamestnanca |
+| vylúčená doba (starostlivosť o dieťa) | z polí Rodičovská dovolenka od – do na karte zamestnanca: v mesiaci začiatku iba OD, v mesiaci konca iba DO, medzi nimi „trvá“ |
+| náhrada mzdy z vážnych prevádzkových dôvodov | suma a obdobie zo vstupov mesiaca (pole Prevádzkové dôvody) |
 
-Ak niečo chýba, Fiškus výkaz nezostaví a napíše čo. Vylúčené doby
-starostlivosti o dieťa a náhradu mzdy z vážnych
-prevádzkových dôvodov zatiaľ nevyplní — v týchto prípadoch výkaz doplňte
-na portáli.
+Ak niečo chýba, Fiškus výkaz nezostaví a napíše čo. Počet dní štrajku
+a údaj o trénerovi zapísanom v registri výkaz nevypĺňa — v týchto
+prípadoch ho doplňte na portáli.
 
 ## Výkazy zdravotných poisťovní
 

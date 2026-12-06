@@ -363,6 +363,18 @@ const fmtClosed = (s) => (s ? new Date(s).toLocaleDateString('sk-SK') : '')
           <FormField v-if="!isAgreement(row.employee.contract)" label="Lekár, prekážky (hod.)" :error="errors.obstacleHours" hint="náhrada z priemerného zárobku">
             <InputText v-model="form.obstacleHours" size="small" inputmode="decimal" class="num" :disabled="!editable" />
           </FormField>
+          <FormField v-if="!isAgreement(row.employee.contract)" label="Prevádzkové dôvody (hod.)" :error="errors.downtimeHours"
+            :hint="`zamestnávateľ nemohol prideľovať prácu; náhrada ${view.rates?.rules?.downtimePercent ?? 60} % priemerného zárobku`">
+            <InputText v-model="form.downtimeHours" size="small" inputmode="decimal" class="num" :disabled="!editable" />
+          </FormField>
+          <template v-if="!isAgreement(row.employee.contract) && Number(String(form.downtimeHours).replace(',', '.')) > 0">
+            <FormField label="Prevádzkové dôvody od" :error="errors.downtimeFrom" hint="obdobie ide do výkazu SP">
+              <DatePicker v-model="form.downtimeFrom" date-format="d. m. yy" size="small" fluid :disabled="!editable" />
+            </FormField>
+            <FormField label="Prevádzkové dôvody do" :error="errors.downtimeTo">
+              <DatePicker v-model="form.downtimeTo" date-format="d. m. yy" size="small" fluid :disabled="!editable" />
+            </FormField>
+          </template>
           <FormField v-if="!isAgreement(row.employee.contract)" label="Nadčas (hod.)" :error="errors.overtimeHours" :hint="row.employee.hourly ? `zvýhodnenie ${view.rates?.rates?.overtime ?? 25} %; hodiny sú v odpracovaných` : `mzda a zvýhodnenie ${view.rates?.rates?.overtime ?? 25} %`">
             <InputText v-model="form.overtimeHours" size="small" inputmode="decimal" class="num" :disabled="!editable" />
           </FormField>

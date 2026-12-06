@@ -56,7 +56,7 @@ const busy = ref(false)
 function edit(e) {
   errors.value = {}
   const f = e ? employeeToForm(e) : newEmployee()
-  form.value = { ...f, startDate: fromISODate(f.start), endDate: f.end ? fromISODate(f.end) : null }
+  form.value = { ...f, startDate: fromISODate(f.start), endDate: f.end ? fromISODate(f.end) : null, careFromDate: f.careFrom ? fromISODate(f.careFrom) : null, careToDate: f.careTo ? fromISODate(f.careTo) : null }
 }
 const agreement = computed(() => form.value && form.value.contract !== 'tpp')
 function addChild() {
@@ -66,9 +66,11 @@ async function save() {
   busy.value = true
   try {
     const f = form.value
-    const body = employeeFromForm({ ...f, start: f.startDate ? toISODate(f.startDate) : '', end: f.endDate ? toISODate(f.endDate) : '' })
+    const body = employeeFromForm({ ...f, start: f.startDate ? toISODate(f.startDate) : '', end: f.endDate ? toISODate(f.endDate) : '', careFrom: f.careFromDate ? toISODate(f.careFromDate) : '', careTo: f.careToDate ? toISODate(f.careToDate) : '' })
     delete body.startDate
     delete body.endDate
+    delete body.careFromDate
+    delete body.careToDate
     await api.saveEmployee(session.companyId, body)
     toast.add({ severity: 'success', summary: f.id ? 'Zamestnanec uložený' : 'Zamestnanec pridaný', life: 2000 })
     form.value = null
@@ -169,6 +171,12 @@ function remove(e) {
             <InputNumber v-model="form.leaveWeeks" :min="4" :max="10" size="small" fluid input-class="num" />
           </FormField>
           <FormField label="Trvalo sa stará o dieťa" :span="2" hint="5 týždňov dovolenky aj pred 33. rokom"><ToggleSwitch v-model="form.childCare" /></FormField>
+          <FormField label="Rodičovská dovolenka od" :error="errors.careFrom" hint="starostlivosť o dieťa do 6 rokov — vylúčená doba vo výkaze SP">
+            <DatePicker v-model="form.careFromDate" date-format="d. m. yy" size="small" fluid show-clear />
+          </FormField>
+          <FormField label="Rodičovská dovolenka do" :error="errors.careTo" hint="prázdne = trvá">
+            <DatePicker v-model="form.careToDate" date-format="d. m. yy" size="small" fluid show-clear :disabled="!form.careFromDate" />
+          </FormField>
         </template>
         <FormField v-if="agreement && form.contract !== 'dobps'" label="Pravidelný mesačný príjem" :span="2" hint="dohoda na pravidelnú mesačnú odmenu — poistenie ako pri pracovnom pomere">
           <ToggleSwitch v-model="form.regular" />
