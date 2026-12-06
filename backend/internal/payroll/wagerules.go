@@ -28,7 +28,15 @@ type WageRules struct {
 	// sprevádzanie v dňoch; 0 = zákonných 7.
 	DoctorDays int `json:"doctorDays"`
 	EscortDays int `json:"escortDays"`
+	// DowntimePercent je náhrada mzdy pri vážnych prevádzkových dôvodoch
+	// (§ 142 ods. 4 ZP) v percentách priemerného zárobku podľa dohody so
+	// zástupcami zamestnancov; 0 = zákonných najmenej 60 %.
+	DowntimePercent int `json:"downtimePercent"`
 }
+
+// MinDowntimePercent je najnižšia náhrada mzdy pri vážnych prevádzkových
+// dôvodoch (§ 142 ods. 4 ZP).
+const MinDowntimePercent = 60
 
 // Normal doplní zákonné limity namiesto núl.
 func (w WageRules) Normal() WageRules {
@@ -37,6 +45,9 @@ func (w WageRules) Normal() WageRules {
 	}
 	if w.EscortDays == 0 {
 		w.EscortDays = PaidLeaveDays
+	}
+	if w.DowntimePercent == 0 {
+		w.DowntimePercent = MinDowntimePercent
 	}
 	return w
 }
@@ -48,6 +59,9 @@ func (w WageRules) Check() map[string]string {
 		if v != 0 && (v < PaidLeaveDays || v > MaxPaidLeaveDays) {
 			out[name] = fmt.Sprintf("Najmenej %d dní (zákon), najviac %d", PaidLeaveDays, MaxPaidLeaveDays)
 		}
+	}
+	if v := w.DowntimePercent; v != 0 && (v < MinDowntimePercent || v > 100) {
+		out["rules.downtimePercent"] = fmt.Sprintf("Najmenej %d %% (zákon), najviac 100 %%", MinDowntimePercent)
 	}
 	return out
 }

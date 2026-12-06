@@ -186,6 +186,37 @@ func mvppHours(e payroll.Employee, in payroll.Input, year, month int, days *cale
 	return amt(e.Hours.MulRatio(money.FromInt(int64(n)), money.FromInt(5)))
 }
 
+// mvppExcluded vráti atribúty vylúčenej doby (starostlivosť o dieťa) za
+// mesiac podľa poučenia: začiatok v mesiaci → iba OD; koniec v mesiaci →
+// iba DO; oboje v mesiaci → OD aj DO; začala skôr a neskončila → TRVÁ.
+func mvppExcluded(e payroll.Employee, year, month int) []xml.Attr {
+	from, err := invoice.ParseDate(e.CareFrom)
+	if err != nil {
+		return nil
+	}
+	first := invoice.NewDate(year, time.Month(month), 1)
+	last := invoice.NewDate(year, time.Month(month)+1, 0)
+	to, errTo := invoice.ParseDate(e.CareTo)
+	open := errTo != nil // bez konca = trvá
+	if from.After(last) || (!open && to.Before(first)) {
+		return nil
+	}
+	at := func(name, val string) xml.Attr { return xml.Attr{Name: xml.Name{Local: name}, Value: val} }
+	var out []xml.Attr
+	starts := !from.Before(first)
+	ends := !open && !to.After(last)
+	if starts {
+		out = append(out, at("vylucDobyObdobieOd", skDate(from)))
+	}
+	if ends {
+		out = append(out, at("vylucDobyObdobieDo", skDate(to)))
+	}
+	if !starts && !ends {
+		out = append(out, at("vylucDobyTrva", "true"))
+	}
+	return out
+}
+
 func withinEmployment(e payroll.Employee, d invoice.Date) bool {
 	s := d.String()
 	return (e.Start == "" || e.Start <= s) && (e.End == "" || e.End >= s)
@@ -312,6 +343,18 @@ func (a *App) PayrollMVPP(ctx context.Context, cid int64, year, month int, kind 
 			attrs = append(attrs, at("vzPfp", amt(x.Base)), at("pfpZamtel", amt(x.Employer)))
 		}
 		attrs = append(attrs, at("pocetHodin", mvppHours(e, r.Input, year, month, days)))
+		attrs = append(attrs, mvppExcluded(e, year, month)...)
+		// náhrada mzdy z vážnych prevádzkových dôvodov (§ 142 ods. 4 ZP)
+		if res.DowntimePay.Sign() > 0 {
+			from, errF := invoice.ParseDate(r.Input.DowntimeFrom)
+			to, errT := invoice.ParseDate(r.Input.DowntimeTo)
+			if errF != nil || errT != nil {
+				probs = append(probs, e.Name()+": chýba obdobie náhrady mzdy z vážnych prevádzkových dôvodov.")
+			} else {
+				attrs = append(attrs, at("sumaVyplNahradyMzdy", amt(res.DowntimePay)),
+					at("obdobieVyplNahradyMzdyOd", skDate(from)), at("obdobieVyplNahradyMzdyDo", skDate(to)))
+			}
+		}
 		doc.Priloha.Zamestnanci = append(doc.Priloha.Zamestnanci, mvppEmployee{Attrs: attrs})
 	}
 	if len(v.Rows) == 0 && v.Closed {

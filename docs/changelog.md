@@ -13,6 +13,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Mesačný výkaz SP: vylúčené doby a prevádzkové dôvody.** Karta
+  zamestnanca má obdobie rodičovskej dovolenky, mzdy nové pole
+  Prevádzkové dôvody (hod.) s náhradou 60 – 100 % priemerného zárobku
+  (percento v Sadzbách a pravidlách). Oboje ide do XML výkazu.
 - **E-faktúra: vlastná kontrola pravidiel.** Fiškus e-faktúru skontroluje
   podľa hlavných pravidiel EN 16931 a Peppol aj bez poštára — pri
   vytvorení, odoslaní aj pri prijatej (počet nálezov v schránke, znenie
