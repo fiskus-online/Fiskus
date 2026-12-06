@@ -114,7 +114,19 @@ type Customs struct {
 	// (fakturuje bez DPH); ImportNumber jej číslo.
 	ImportID     int64  `json:"importId,omitempty"`
 	ImportNumber string `json:"importNumber,omitempty"`
+	// SelfAssessed: daň pri dovoze sa neplatí colnému úradu, ale uvádza sa
+	// v daňovom priznaní (samozdanenie podľa § 84a ods. 3 zákona o DPH —
+	// platiteľ so statusom schváleného hospodárskeho subjektu, dovoz od
+	// 1. 7. 2025). Colnému úradu sa platí iba clo.
+	SelfAssessed bool `json:"selfAssessed,omitempty"`
 }
+
+// SelfAssessStart je deň, od ktorého sa uplatňuje samozdanenie pri dovoze
+// (§ 85l zákona o DPH: daňová povinnosť vznikla po 30. júni 2025).
+var SelfAssessStart = invoice.NewDate(2025, 7, 1)
+
+// SelfImport povie, či ide o dovoz s daňou uvedenou v priznaní (§ 84a ods. 3).
+func (p *Purchase) SelfImport() bool { return p.Customs != nil && p.Customs.SelfAssessed }
 
 // ExpenseKind je druh výdavku v peňažnom denníku (opatrenie MF SR
 // č. MF/27076/2007-74, § 4 ods. 6 písm. e a g).
@@ -250,6 +262,10 @@ func (p *Purchase) Normalize() []Warning {
 		p.Customs.Duty = p.Customs.Duty.RoundCents()
 		p.Currency, p.ReverseCharge, p.SupplyKind = "", false, invoice.SupplyGoods
 		s.Total = s.VAT.Add(p.Customs.Duty)
+		if p.Customs.SelfAssessed {
+			// samozdanenie (§ 84a ods. 3): daň ide do priznania, colnému úradu iba clo
+			s.Total = p.Customs.Duty
+		}
 	} else if p.ReverseCharge || p.Import() {
 		// dodávateľovi platíme bez DPH: DPH je samozdanenie alebo ju pri
 		// dovoze platíme colnému úradu
@@ -393,6 +409,15 @@ func (p *Purchase) Validate() error {
 		}
 		if neg {
 			add("rates", "Rozhodnutie colného úradu má kladné sumy")
+		}
+		if c.SelfAssessed {
+			date := p.DeliveryDate
+			if date.IsZero() {
+				date = p.IssueDate
+			}
+			if !date.IsZero() && date.Before(SelfAssessStart) {
+				add("customs.selfAssessed", "Samozdanenie pri dovoze platí až pre dovoz od 1. 7. 2025")
+			}
 		}
 	}
 	if hasVAT && !p.NoDeduction && s.ICDPH == "" && !p.Import() && p.Customs == nil {

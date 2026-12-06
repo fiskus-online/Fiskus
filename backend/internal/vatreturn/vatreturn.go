@@ -253,9 +253,12 @@ var (
 	reverseRows     = map[vat.Rate]rowPair{19: {"r09", "r10"}, 5: {"r09a", "r10a"}, 23: {"r09b", "r10b"}}
 	triangularRows  = map[vat.Rate]rowPair{19: {"r11", "r12"}, 5: {"r11a", "r12a"}, 23: {"r11b", "r12b"}}
 	importRow       = map[vat.Rate]string{19: "r22", 5: "r22a", 23: "r23"}
-	deductRows      = map[vat.Rate]string{19: "r18", 5: "r18a", 23: "r19"}
-	domesticRow     = map[vat.Rate]string{19: "r20", 5: "r20a", 23: "r21"}
-	taxRows         = []string{"r02", "r02a", "r04", "r06", "r06a", "r08", "r10", "r10a", "r10b", "r12", "r12a", "r12b", "r12c", "r12d", "r12e", "r16"}
+	// dovoz s daňou uvedenou v priznaní (§ 84a ods. 3): základ, daň a „z toho“ pri odpočte
+	selfImportRows   = map[vat.Rate]rowPair{19: {"r11c", "r12c"}, 5: {"r11d", "r12d"}, 23: {"r11e", "r12e"}}
+	selfImportDeduct = map[vat.Rate]string{19: "r23a", 5: "r23b", 23: "r23c"}
+	deductRows       = map[vat.Rate]string{19: "r18", 5: "r18a", 23: "r19"}
+	domesticRow      = map[vat.Rate]string{19: "r20", 5: "r20a", 23: "r21"}
+	taxRows          = []string{"r02", "r02a", "r04", "r06", "r06a", "r08", "r10", "r10a", "r10b", "r12", "r12a", "r12b", "r12c", "r12d", "r12e", "r16"}
 )
 
 // Reduced vráti true pre zníženú sadzbu (v D.2 sa sčítavajú spolu).
@@ -387,6 +390,14 @@ func Compute(in Input) Return {
 		if p.DeliveryDate.After(when) {
 			when = p.DeliveryDate
 		}
+		if p.SelfImport() {
+			// samozdanenie pri dovoze: daň aj odpočet patria do obdobia vzniku
+			// daňovej povinnosti (deň prepustenia tovaru), nie prijatia dokladu
+			when = p.DeliveryDate
+			if when.IsZero() {
+				when = p.IssueDate
+			}
+		}
 		if !in.Period.Contains(when) {
 			continue
 		}
@@ -404,6 +415,13 @@ func Compute(in Input) Return {
 				ret.Purchase++
 			}
 			continue
+		case p.SelfImport():
+			// dovoz s daňou uvedenou v priznaní (§ 84a ods. 3): r. 11c – 12e,
+			// odpočet r. 18 – 19, z toho r. 23a – 23c; do KV nepatrí
+			if ret.addSelfImport(p, tax, add) {
+				ret.Purchase++
+			}
+			continue
 		case p.Customs != nil:
 			// rozhodnutie colného úradu: DPH pri dovoze (r. 18 – 19 a 22 – 23)
 			if ret.addImport(p, tax, add) {
@@ -414,7 +432,7 @@ func Compute(in Input) Return {
 			continue // DPH je na rozhodnutí colného úradu
 		case foreign(s.Country) && p.SupplyKind == invoice.SupplyGoods && !party.IsEU(s.Country):
 			if p.ReverseCharge {
-				warn(doc, "purchase", p.ID, "Dovoz s uplatnením dane v priznaní (§ 84a ods. 3, r. 11c – 12e) zatiaľ nie je podporovaný — doplňte ručne")
+				warn(doc, "purchase", p.ID, "Dovoz z tretej krajiny nie je prenesenie daňovej povinnosti. Ak daň pri dovoze uvádzate v priznaní (§ 84a ods. 3), zaevidujte colné vyhlásenie ako „Rozhodnutie colného úradu“ a označte „Daň uvádzam v priznaní“; na faktúre dodávateľa prenesenie zrušte")
 			} else if ret.addImport(p, tax, add) {
 				ret.Purchase++
 			}
@@ -765,6 +783,35 @@ func (ret *Return) addA2Credit(inv invoice.Invoice, warn func(doc, kind string, 
 		}
 		ret.KV.C1 = append(ret.KV.C1, g.line)
 	}
+}
+
+// addSelfImport zaradí dovoz tovaru, pri ktorom platiteľ daň vypočíta a uvedie
+// v priznaní (§ 84a ods. 3 zákona o DPH): základ do r. 11c – 11e, daň do
+// r. 12c – 12e a odpočítanú daň do r. 18 – 19, z toho r. 23a – 23c. Daň sa
+// priznáva aj bez nároku na odpočet. V kontrolnom výkaze sa neuvádza.
+func (ret *Return) addSelfImport(p purchase.Purchase, tax purchase.Amounts, add func(string, money.Dec)) bool {
+	any := false
+	for _, r := range tax.Rates {
+		if r.Rate == 0 || (r.Base.IsZero() && r.VAT.IsZero()) {
+			continue
+		}
+		rows, ok := selfImportRows[r.Rate]
+		if !ok {
+			ret.Warnings = append(ret.Warnings, Warning{p.Number, "purchase", p.ID, fmt.Sprintf("Sadzba %d %% nepatrí do tlačiva DPHv25", r.Rate)})
+			continue
+		}
+		add(rows.base, r.Base)
+		add(rows.tax, r.VAT)
+		any = true
+		if p.NoDeduction {
+			continue
+		}
+		if deducted := p.DeductOf(r.VAT); !deducted.IsZero() {
+			add(deductRows[r.Rate], deducted)
+			add(selfImportDeduct[r.Rate], deducted)
+		}
+	}
+	return any
 }
 
 // addImport zaradí dovoz tovaru z tretej krajiny: DPH zaplatená colnému
