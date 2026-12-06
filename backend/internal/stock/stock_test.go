@@ -1,6 +1,7 @@
 package stock
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/fiskus-online/fiskus/backend/internal/invoice"
@@ -171,5 +172,96 @@ func TestDocPurchase(t *testing.T) {
 		if got := tt.d.Purchase(); got != tt.want {
 			t.Errorf("%s: %d, chcem %d", tt.name, got, tt.want)
 		}
+	}
+}
+
+func TestExtraCosts(t *testing.T) {
+	d := func(s string) money.Dec { return money.MustParse(s) }
+	line := func(item int64, qty, cost string) Line {
+		return Line{ItemID: item, Quantity: d(qty), UnitCost: d(cost)}
+	}
+	tests := []struct {
+		name   string
+		doc    Doc
+		extras []string // podiely riadkov
+		totals []string // hodnota riadkov vrátane podielu
+		by     ExtraBy
+		field  string // očakávaná chyba poľa
+	}{
+		{name: "bez vedľajších nákladov",
+			doc:    Doc{Kind: Receipt, Lines: []Line{line(1, "10", "5")}},
+			extras: []string{"0"}, totals: []string{"50"}},
+		// 100 + 300 = 400; clo a doprava 60 → 15 a 45
+		{name: "podľa hodnoty",
+			doc:    Doc{Kind: Receipt, Extra: d("60"), Lines: []Line{line(1, "10", "10"), line(2, "100", "3")}},
+			extras: []string{"15", "45"}, totals: []string{"115", "345"}, by: ExtraByValue},
+		// 10 ks a 100 ks → 60 × 10/110 = 5,45 a 54,55
+		{name: "podľa množstva",
+			doc:    Doc{Kind: Receipt, Extra: d("60"), ExtraBy: ExtraByQuantity, Lines: []Line{line(1, "10", "10"), line(2, "100", "3")}},
+			extras: []string{"5.45", "54.55"}, totals: []string{"105.45", "354.55"}, by: ExtraByQuantity},
+		// tri rovnaké riadky a 10 €: 3,33 + 3,33 + 3,33 = 9,99; cent navyše dostane prvý
+		{name: "zvyšok po zaokrúhlení",
+			doc:    Doc{Kind: Receipt, Extra: d("10"), Lines: []Line{line(1, "1", "20"), line(2, "1", "20"), line(3, "1", "20")}},
+			extras: []string{"3.34", "3.33", "3.33"}, totals: []string{"23.34", "23.33", "23.33"}, by: ExtraByValue},
+		// vzorky zadarmo: hodnota nulová, rozpočíta sa podľa množstva
+		{name: "nulová hodnota",
+			doc:    Doc{Kind: Receipt, Extra: d("12"), Lines: []Line{line(1, "1", "0"), line(2, "3", "0")}},
+			extras: []string{"3", "9"}, totals: []string{"3", "9"}, by: ExtraByValue},
+		{name: "výdajka vedľajšie náklady nemá",
+			doc:    Doc{Kind: Issue, Extra: d("60"), ExtraBy: ExtraByQuantity, Lines: []Line{line(1, "10", "0")}},
+			extras: []string{"0"}, totals: []string{"0"}},
+		{name: "vrátenie od odberateľa ich nemá",
+			doc:    Doc{Kind: Receipt, Return: true, Extra: d("60"), Lines: []Line{line(1, "10", "0")}},
+			extras: []string{"0"}, totals: []string{"0"}},
+		{name: "záporné", doc: Doc{Kind: Receipt, Extra: d("-1"), Lines: []Line{line(1, "1", "1")}}, field: "extra"},
+		{name: "neznámy kľúč", doc: Doc{Kind: Receipt, Extra: d("5"), ExtraBy: "weight", Lines: []Line{line(1, "1", "1")}}, field: "extraBy"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			doc := tt.doc
+			doc.Date, doc.Warehouse = invoice.MustDate("2026-03-01"), "HL"
+			err := doc.Validate()
+			if tt.field != "" {
+				var ve *invoice.ValidationError
+				if !errors.As(err, &ve) || ve.Fields[0].Field != tt.field {
+					t.Fatalf("chyba = %v, chcem pole %s", err, tt.field)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if doc.ExtraBy != tt.by {
+				t.Errorf("kľúč %q, chcem %q", doc.ExtraBy, tt.by)
+			}
+			sum := money.Zero
+			for i, l := range doc.Lines {
+				if !l.Extra.Equal(d(tt.extras[i])) || !l.Total.Equal(d(tt.totals[i])) {
+					t.Errorf("riadok %d: podiel %s, hodnota %s; chcem %s a %s", i, l.Extra, l.Total, tt.extras[i], tt.totals[i])
+				}
+				sum = sum.Add(l.Extra)
+			}
+			if !sum.Equal(doc.Extra) {
+				t.Errorf("súčet podielov %s ≠ vedľajšie náklady %s", sum, doc.Extra)
+			}
+		})
+	}
+
+	// ocenenie: príjem 10 ks po 10 € + 15 € vedľajších nákladov → priemerná cena 11,50
+	rc := Doc{ID: 1, Kind: Receipt, Date: invoice.MustDate("2026-03-01"), Warehouse: "HL", Extra: d("15"), Lines: []Line{line(1, "10", "10")}}
+	is := Doc{ID: 2, Kind: Issue, Date: invoice.MustDate("2026-03-02"), Warehouse: "HL", Lines: []Line{line(1, "4", "0")}}
+	for _, x := range []*Doc{&rc, &is} {
+		if err := x.Validate(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cards, docs, _ := Valuate([]Doc{rc, is}, Average)
+	c := cards[Key{"HL", 1}]
+	if !c.AvgCost.Equal(d("11.5")) || !c.Value.Equal(d("69")) || !docs[1].Lines[0].Total.Equal(d("46")) || !docs[0].Total.Equal(d("115")) {
+		t.Errorf("ocenenie: priemer %s, hodnota %s, výdaj %s, príjemka %s", c.AvgCost, c.Value, docs[1].Lines[0].Total, docs[0].Total)
+	}
+	// opätovná kontrola dokladu podiely nezdvojí
+	if err := rc.Validate(); err != nil || !rc.Lines[0].Total.Equal(d("115")) {
+		t.Errorf("druhá kontrola: %v, hodnota %s", err, rc.Lines[0].Total)
 	}
 }

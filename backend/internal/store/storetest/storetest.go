@@ -1993,6 +1993,9 @@ func Run(t *testing.T, newStore Factory) {
 		}
 		d2 := mk("VY2026001", stock.Issue, "2026-03-02")
 		d1 := mk("PR2026001", stock.Receipt, "2026-03-01")
+		// vedľajšie náklady obstarania a podiel riadku sa musia zachovať
+		d1.Extra, d1.ExtraBy = m.MustParse("12.5"), stock.ExtraByQuantity
+		d1.Lines[0].Extra, d1.Lines[0].Total = m.MustParse("12.5"), m.MustParse("97.5")
 		for _, d := range []*stock.Doc{d2, d1} {
 			if err := s.SaveStockDoc(ctx, a.ID, d); err != nil || d.ID == 0 || d.CompanyID != a.ID {
 				t.Fatalf("uloženie: %v %+v", err, d)

@@ -1,5 +1,6 @@
 // Sklad: zobrazenie kariet a dokladov, filtre. Ocenenie počíta server.
 import { inPicked } from './filters.js'
+import { formatAmount } from './format.js'
 import { matches, searchTerms } from './search.js'
 
 export const kindLabels = { receipt: 'Príjemka', issue: 'Výdajka', count: 'Inventúrny rozdiel', transfer: 'Presun' }
@@ -57,4 +58,33 @@ export function receiptLink(f) {
   if (f.kind !== 'receipt' || f.return) return f.linkKind === 'porder' ? { linkKind: 'porder', linkId: f.linkId } : {}
   if (f.linkKind === 'porder') return { linkKind: 'porder', linkId: f.linkId, purchaseId: f.purchase || 0 }
   return f.purchase ? { linkKind: 'purchase', linkId: f.purchase } : {}
+}
+
+// ----- vedľajšie náklady obstarania príjemky (clo, doprava) -----
+
+/** Podľa čoho sa vedľajšie náklady rozpočítajú na riadky. */
+export const extraByOptions = [
+  { value: 'value', label: 'podľa hodnoty riadku' },
+  { value: 'quantity', label: 'podľa množstva' },
+]
+
+/** Vedľajšie náklady sa zadávajú iba pri príjemke od dodávateľa. */
+export const hasExtra = (f) => f?.kind === 'receipt' && !f.return
+
+/** Polia dokladu pre API: suma s čiarkou → bodka; mimo príjemky nič. */
+export function extraPayload(f) {
+  if (!hasExtra(f)) return {}
+  const extra = String(f.extra ?? '').replace(/\s/g, '').replace(',', '.') || '0'
+  return { extra, extraBy: Number(extra) > 0 ? f.extraBy || 'value' : '' }
+}
+
+/** Doklad zo servera → polia formulára. */
+export function extraForm(d) {
+  return { extra: Number(d?.extra) ? formatAmount(d.extra) : '', extraBy: d?.extraBy || 'value' }
+}
+
+/** Riadok uloženej príjemky s vedľajšími nákladmi: „+ 15,00 € vedľajšie náklady = 115,00 €“ (sumy zo servera). */
+export function extraLineText(l) {
+  if (!(Number(l?.extra) > 0)) return ''
+  return `+ ${formatAmount(l.extra)} € vedľajšie náklady = ${formatAmount(l.total)} €`
 }

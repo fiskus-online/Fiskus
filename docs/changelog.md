@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Sklad: vedľajšie náklady obstarania.** Pri príjemke zadáte clo,
+  dopravu a ďalšie náklady jednou sumou; Fiškus ich rozpočíta na riadky
+  podľa hodnoty alebo množstva a zvýši o ne ocenenie zásob.
 - **DPH: dovoz s daňou uvedenou v priznaní (§ 84a).** Colné vyhlásenie
   s voľbou Daň uvádzam v priznaní ide do r. 11c – 12e a odpočet do
   r. 23a – 23c; colnému úradu sa platí iba clo. Pre platiteľov so

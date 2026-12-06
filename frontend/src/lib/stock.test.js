@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiLines, docLabel, docRows, filterCards, filterDocs, needsCost, receiptLink, receiptPurchase } from './stock.js'
+import { extraByOptions, extraForm, extraLineText, extraPayload, hasExtra, apiLines, docLabel, docRows, filterCards, filterDocs, needsCost, receiptLink, receiptPurchase } from './stock.js'
 
 const cards = [
   { warehouse: 'HL', itemId: 1, code: 'R24', name: 'Relé 24 V', kind: 'goods', low: true },
@@ -54,3 +54,27 @@ describe('väzba príjemky na prijatú faktúru', () => {
   })
 })
 
+
+describe('vedľajšie náklady obstarania', () => {
+  it.each([
+    ['príjemka', { kind: 'receipt', return: false }, true],
+    ['vrátenie od odberateľa', { kind: 'receipt', return: true }, false],
+    ['výdajka', { kind: 'issue' }, false],
+    ['bez dokladu', null, false],
+  ])('zadávajú sa: %s', (_, f, out) => expect(hasExtra(f)).toBe(out))
+
+  it.each([
+    ['suma s čiarkou', { kind: 'receipt', extra: '1 060,5', extraBy: 'quantity' }, { extra: '1060.5', extraBy: 'quantity' }],
+    ['predvolený kľúč', { kind: 'receipt', extra: '60' }, { extra: '60', extraBy: 'value' }],
+    ['prázdne', { kind: 'receipt', extra: '', extraBy: 'quantity' }, { extra: '0', extraBy: '' }],
+    ['výdajka nič neposiela', { kind: 'issue', extra: '60' }, {}],
+  ])('požiadavka: %s', (_, f, out) => expect(extraPayload(f)).toEqual(out))
+
+  it('formulár a riadok', () => {
+    expect(extraForm({ extra: '60.00', extraBy: 'quantity' })).toEqual({ extra: '60,00', extraBy: 'quantity' })
+    expect(extraForm()).toEqual({ extra: '', extraBy: 'value' })
+    expect(extraLineText({ extra: '15.00', total: '115.00' })).toBe('+ 15,00 € vedľajšie náklady = 115,00 €')
+    expect(extraLineText({ extra: '0.00', total: '100.00' })).toBe('')
+    expect(extraByOptions.map((o) => o.value)).toEqual(['value', 'quantity'])
+  })
+})
