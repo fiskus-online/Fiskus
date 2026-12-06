@@ -191,6 +191,20 @@ type Return struct {
 	Coef *CoefAdjustment `json:"coef,omitempty"`
 	// Adjustments sú úpravy odpočítanej dane zahrnuté v r. 18 – 19.
 	Adjustments []DeductionAdjustment `json:"adjustments,omitempty"`
+	// PrivateUse je daň zo súkromného použitia vozidiel s plným odpočtom
+	// (§ 9 ods. 2) zahrnutá v r. 01 – 04 a v KV D.2.
+	PrivateUse []PrivateUse `json:"privateUse,omitempty"`
+}
+
+// PrivateUse je dodanie služby podľa § 9 ods. 2 zákona o DPH (použitie
+// majetku s odpočítanou daňou na iný účel ako na podnikanie): základ dane
+// sú náklady na službu (§ 22 ods. 5).
+type PrivateUse struct {
+	Label string    `json:"label"`
+	Rate  vat.Rate  `json:"rate"`
+	Base  money.Dec `json:"base"`
+	Tax   money.Dec `json:"tax"`
+	Note  string    `json:"note"`
 }
 
 // Turnover sú plnenia bez dane pre koeficient (§ 50 ods. 2): s nárokom na
@@ -232,6 +246,9 @@ type Input struct {
 	// Adjustments sú úpravy odpočítanej dane pri investičnom majetku
 	// (§ 54d, § 85n ods. 10) — iba v poslednom období roka.
 	Adjustments []DeductionAdjustment
+	// PrivateUse je daň zo súkromného použitia vozidiel s plným odpočtom
+	// za toto obdobie (pripraví aplikácia z knihy jázd).
+	PrivateUse []PrivateUse
 }
 
 // DeductionAdjustment je úprava odpočítanej dane (Tax kladná = dodatočne
@@ -505,6 +522,26 @@ func Compute(in Input) Return {
 
 	ret.addLateAcquisitionCredits(in)
 	ret.addCash(in, add, warn)
+
+	// súkromné použitie vozidiel s plným odpočtom (§ 9 ods. 2): daň na výstupe
+	// v r. 01 – 04 podľa sadzby, v KV súhrnne v D.2 (bez faktúry)
+	for _, u := range in.PrivateUse {
+		rows, ok := outputRows[u.Rate]
+		if !ok {
+			warn("", "vehicle", 0, fmt.Sprintf("Súkromné použitie vozidla (%s): sadzba %d %% nepatrí do tlačiva", u.Label, u.Rate))
+			continue
+		}
+		add(rows.base, u.Base)
+		add(rows.tax, u.Tax)
+		if reduced(u.Rate) {
+			ret.KV.D2.BaseReduced = ret.KV.D2.BaseReduced.Add(u.Base)
+			ret.KV.D2.VATReduced = ret.KV.D2.VATReduced.Add(u.Tax)
+		} else {
+			ret.KV.D2.Base = ret.KV.D2.Base.Add(u.Base)
+			ret.KV.D2.VAT = ret.KV.D2.VAT.Add(u.Tax)
+		}
+		ret.PrivateUse = append(ret.PrivateUse, u)
+	}
 
 	// súčty
 	var r17 money.Dec

@@ -13,6 +13,12 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Kniha jázd: DPH zo súkromných jázd.** Pri vozidle s plným odpočtom
+  DPH zapnete zdanenie súkromných jázd (§ 9 ods. 2): priznanie každé
+  obdobie vypočíta daň z nákladov na vozidlo podľa podielu súkromných
+  kilometrov (r. 03 – 04, KV D.2).
+- **Kniha jázd: oprava.** Úprava existujúceho vozidla sa neuložila
+  (chyba „Neplatné JSON dáta“); nové vozidlo sa pridať dalo.
 - **Sklad: vedľajšie náklady obstarania.** Pri príjemke zadáte clo,
   dopravu a ďalšie náklady jednou sumou; Fiškus ich rozpočíta na riadky
   podľa hodnoty alebo množstva a zvýši o ne ocenenie zásob.

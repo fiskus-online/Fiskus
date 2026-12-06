@@ -26,7 +26,7 @@ import { formatAmount, formatDate, formatMoney, fromISODate, toISODate } from '.
 import { fiskusGridTheme, skGridLocale, gridRows } from '../lib/grid.js'
 import { fuelColumns, tripColumns } from '../lib/columns.js'
 import {
-  blankTrip, categories, filterFuel, filterTrips, fuelKinds, fuelUnit, limitedVAT, logbookPosting, methodHint, methodOptions, ownerships, vatHint, vatReasons,
+  blankTrip, categories, filterFuel, filterTrips, fuelKinds, fuelUnit, limitedVAT, logbookPosting, methodHint, methodOptions, ownerships, vatHint, vatReasons, canTaxPrivate, privateAcqForm, privateAcqOptions, privateAcqPayload, privateVatHint, vehiclePayload,
   purposeSuggestions, returnTrip, tripKinds, tripRoute, tripTime, vehicleLabel,
 } from '../lib/logbook.js'
 
@@ -284,9 +284,9 @@ const assets = ref([])
 async function openVehicle(v) {
   errors.value = {}
   const x = v ?? { id: 0, name: '', plate: '', moto: false, fuel: 'diesel', consumption: null, ownership: 'business', method: 'log', assetId: 0, driver: '', odometer: null,
-    odometerDate: todayISO, archived: false, note: '', category: 'M1', vin: '', fullVat: false, vatReason: 'exclusive', notified: '', fullVatFrom: 0, acquiredVat: '' }
+    odometerDate: todayISO, archived: false, note: '', category: 'M1', vin: '', fullVat: false, vatReason: 'exclusive', notified: '', fullVatFrom: 0, acquiredVat: '', privateVat: false, privateAcq: 'five' }
   vehForm.value = { ...x, fullVatFrom: x.fullVatFrom || null, acquiredVat: Number(x.acquiredVat) ? Number(x.acquiredVat) : null, consumption: x.consumption == null ? null : Number(x.consumption), odometerDate: x.odometerDate ? fromISODate(x.odometerDate) : null,
-    assetId: x.assetId || null, notified: x.notified ? fromISODate(x.notified) : null, vatReason: x.vatReason || 'exclusive' }
+    assetId: x.assetId || null, notified: x.notified ? fromISODate(x.notified) : null, vatReason: x.vatReason || 'exclusive', privateVat: !!x.privateVat, privateAcq: privateAcqForm(x.privateAcq) }
   try {
     const reg = await api.assets(session.companyId, year.value)
     assets.value = reg.items.filter((a) => a.kind === 'tangible').map((a) => ({ value: a.id, label: `${a.number} ${a.name}` }))
@@ -299,9 +299,10 @@ async function saveVehicle() {
   try {
     const f = vehForm.value
     const saved = await api.saveVehicle(session.companyId, {
-      ...f, consumption: String(f.consumption ?? 0), odometer: f.odometer || 0, odometerDate: f.odometerDate ? toISODate(f.odometerDate) : '', assetId: f.assetId || 0,
+      ...vehiclePayload(f), consumption: String(f.consumption ?? 0), odometer: f.odometer || 0, odometerDate: f.odometerDate ? toISODate(f.odometerDate) : '', assetId: f.assetId || 0,
       notified: f.notified ? toISODate(f.notified) : '', fullVatFrom: f.fullVat ? f.fullVatFrom || 0 : 0,
       acquiredVat: f.acquiredVat == null ? '0' : String(f.acquiredVat),
+      privateVat: canTaxPrivate(f) && !!f.privateVat, privateAcq: privateAcqPayload(f),
     })
     toast.add({ severity: 'success', summary: f.id ? 'Vozidlo uložené' : 'Vozidlo pridané', life: 2500 })
     vehForm.value = null
@@ -662,11 +663,19 @@ onBeforeUnmount(() => {
             <InputNumber v-model="vehForm.fullVatFrom" :use-grouping="false" :min="2026" :max="2040" size="small" fluid placeholder="od kúpy" />
           </FormField>
         </template>
-        <FormField v-if="limitedVAT(vehForm.category) && vehForm.assetId" label="DPH z obstarania vozidla" :error="errors.acquiredVat"
-          hint="pre úpravu odpočtu; prázdne = z prijatej faktúry v registri majetku">
+        <FormField v-if="(limitedVAT(vehForm.category) || vehForm.privateVat) && vehForm.assetId" label="DPH z obstarania vozidla" :error="errors.acquiredVat"
+          hint="pre úpravu odpočtu a zdanenie súkromných jázd; prázdne = z prijatej faktúry v registri majetku">
           <InputNumber v-model="vehForm.acquiredVat" fluid mode="decimal" :min-fraction-digits="2" :max-fraction-digits="2" locale="sk-SK" suffix=" €" size="small" placeholder="z faktúry" />
         </FormField>
         <p class="method span2">{{ vatHint(vehForm) }}</p>
+        <template v-if="canTaxPrivate(vehForm)">
+          <label class="check-row span2"><Checkbox v-model="vehForm.privateVat" binary /><span>Zdaňovať súkromné jazdy v priznaní k DPH (§ 9 ods. 2)</span></label>
+          <small v-if="errors.privateVat" class="err span2">{{ errors.privateVat }}</small>
+          <FormField v-if="vehForm.privateVat" label="Rátať aj obstarávaciu cenu" class="span2" :error="errors.privateAcq">
+            <Select v-model="vehForm.privateAcq" :options="privateAcqOptions" option-label="label" option-value="value" size="small" fluid aria-label="Rátať do základu dane obstarávaciu cenu vozidla" />
+          </FormField>
+          <p class="method span2">{{ privateVatHint(vehForm) }}</p>
+        </template>
         <FormField label="Stav tachometra na začiatku" :error="errors.odometer">
           <InputNumber v-model="vehForm.odometer" :use-grouping="false" size="small" suffix=" km" />
         </FormField>

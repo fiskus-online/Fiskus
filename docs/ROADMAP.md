@@ -144,7 +144,7 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Tlačivá: vyplnenie a tlač bez firmy, ukladanie a zaúčtovanie ako účtovný doklad, vzory a vlastné tlačivá
 - [x] Kniha jázd: import jázd zo záznamu GPS (GPX, CSV) s pomenovanými miestami
 - [x] Úprava odpočtu pri osobnom aute s 50 % odpočtom (§ 85n ods. 10, § 54d, príloha č. 1): predaj do 5 rokov a prechod na výlučne podnikanie od roka, r. 19 v poslednom období roka
-- [ ] Kniha jázd: zdanenie súkromného použitia vozidla s plným odpočtom (§ 9 ods. 2, základ = náklady na službu)
+- [x] Kniha jázd: zdanenie súkromného použitia vozidla s plným odpočtom (§ 9 ods. 2) — voľba pri vozidle, základ = náklady s plne odpočítanou DPH a 1/60 obstarávacej ceny mesačne × podiel súkromných km, r. 03 – 04 a KV D.2, upozornenie pri vypnutej voľbe
 
 ## Prenos dát z iných programov
 - [x] POHODA (XML export, aj Windows-1250): adresár, zásoby do cenníka, vydané faktúry a dobropisy s pôvodnými číslami a úhradami, prijaté faktúry; náhľad pred prenosom, opakovaný prenos nevytvorí duplicity, číselný rad pokračuje za prenesenými číslami

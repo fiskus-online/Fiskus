@@ -2,7 +2,7 @@
 // počíta server (internal/logbook), tu sa iba zobrazujú.
 import { inPicked } from './filters.js'
 import { matches, searchTerms } from './search.js'
-import { formatDate } from './format.js'
+import { formatAmount, formatDate } from './format.js'
 
 export const fuelKinds = [
   { value: 'diesel', label: 'Nafta', unit: 'l' },
@@ -172,4 +172,43 @@ export function addPlace(places, point, name, radius = 300) {
   const n = (name || '').trim()
   if (!n || !point) return places
   return [...places.filter((p) => !(Math.abs(p.lat - point[0]) < 1e-5 && Math.abs(p.lon - point[1]) < 1e-5)), { name: n, lat: point[0], lon: point[1], radius }]
+}
+
+// ----- zdanenie súkromných jázd vozidla s plným odpočtom DPH (§ 9 ods. 2) -----
+
+/** Či sa do základu dane ráta obstarávacia cena vozidla (vo formulári 'five', na serveri prázdna hodnota). */
+export const privateAcqOptions = [
+  { value: 'five', label: 'áno — 1/60 mesačne počas 5 rokov od kúpy' },
+  { value: 'none', label: 'nie — daň z kúpy som neodpočítal alebo je vozidlo prenajaté' },
+]
+
+/** Zdanenie súkromných jázd sa ponúka pri vozidle firmy s knihou jázd (nie pri súkromnom a pri paušále). */
+export function canTaxPrivate(v) {
+  return !!v && v.ownership !== 'private' && v.method === 'log'
+}
+
+/** Voľba obstarávacej ceny: server → formulár a späť. */
+export const privateAcqForm = (v) => (v === 'none' ? 'none' : 'five')
+export const privateAcqPayload = (f) => (f?.privateVat && f.privateAcq === 'none' ? 'none' : '')
+
+/** Vysvetlenie pod voľbou zdanenia súkromných jázd. */
+export function privateVatHint(v) {
+  if (!v?.privateVat) {
+    return 'Ak ste si z vozidla a z nákladov naň odpočítali celú DPH a jazdíte ním aj súkromne, súkromné použitie sa má zdaniť (§ 9 ods. 2 zákona o DPH). Pri odpočte obmedzenom na 50 % sa nezdaňuje.'
+  }
+  const acq = v.privateAcq === 'none' ? '' : ' a 1/60 obstarávacej ceny za každý mesiac počas 5 rokov'
+  return `V každom priznaní k DPH pribudne daň zo súkromných jázd: náklady na vozidlo s plne odpočítanou DPH${acq}, vynásobené podielom súkromných kilometrov z knihy jázd. Je v riadkoch 03 – 04 a v kontrolnom výkaze v časti D.2.`
+}
+
+/** Riadok v priznaní k DPH: „Dodávka (BB100AA): základ 120,00 €, daň 27,60 € — súkromne 200 z 1000 km …“ */
+export function privateUseText(u) {
+  return `${u.label}: základ ${formatAmount(u.base)} €, daň ${formatAmount(u.tax)} € (${u.rate} %) — ${u.note}`
+}
+
+/** Údaje, ktoré server k vozidlu iba dopĺňa na zobrazenie (app.VehicleInfo). */
+const vehicleViewOnly = ['lastOdometer', 'trips', 'fuels', 'assetName']
+
+/** Vozidlo z formulára pre API: bez údajov iba na zobrazenie — neznáme pole by server odmietol. */
+export function vehiclePayload(f) {
+  return Object.fromEntries(Object.entries(f ?? {}).filter(([k]) => !vehicleViewOnly.includes(k)))
 }

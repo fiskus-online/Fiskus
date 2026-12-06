@@ -88,7 +88,12 @@ func (a *App) VATReturnWith(ctx context.Context, companyID int64, period string,
 			adj = append(adj, vatreturn.DeductionAdjustment{Label: x.Vehicle, Rate: x.Rate, Tax: x.Tax, Reason: x.Reason})
 		}
 	}
-	r := vatreturn.Compute(vatreturn.Input{Period: p, Invoices: invs, Purchases: purs, CashDocs: cashDocs, ExcessCarried: excess, Coef: coef, Adjustments: adj})
+	private, privateWarns, err := a.vehiclePrivateUse(ctx, companyID, p, purs, cashDocs)
+	if err != nil {
+		return vatreturn.Return{}, c, err
+	}
+	r := vatreturn.Compute(vatreturn.Input{Period: p, Invoices: invs, Purchases: purs, CashDocs: cashDocs, ExcessCarried: excess, Coef: coef, Adjustments: adj, PrivateUse: private})
+	r.Warnings = append(r.Warnings, privateWarns...)
 	if err := r.Apply(o); err != nil {
 		return r, c, &invoice.ValidationError{Fields: []invoice.FieldError{{Field: "kind", Message: err.Error()}}}
 	}
