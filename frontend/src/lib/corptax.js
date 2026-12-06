@@ -79,3 +79,32 @@ export function usedText(u) {
   const left = Number(u.left) > 0 ? `, zostáva ${formatAmount(u.left)} € (najneskôr za rok ${u.last})` : ''
   return `${u.year}: použité ${formatAmount(u.used)} €${left}`
 }
+
+/** Čo zostalo z výpočtu minulého roka (návrh na prevzatie). */
+export function prevText(prev) {
+  if (!prev) return ''
+  const sum = (a) => a.reduce((t, c) => t + Number(c.left), 0)
+  const parts = []
+  if (prev.losses.length) parts.push(`neodpočítaná strata ${formatAmount(sum(prev.losses).toFixed(2))} €`)
+  if (prev.credits.length) parts.push(`minimálna daň na zápočet ${formatAmount(sum(prev.credits).toFixed(2))} €`)
+  return `Z výpočtu za rok ${prev.year} zostáva: ${parts.join(', ')}.`
+}
+
+/** Prevezme straty a minimálnu daň z minulého roka do formulára (nahradí zadané). */
+export function applyPrev(form, prev) {
+  const rows = (a) => a.map((c) => ({ year: c.year, left: Number(c.left) })).sort((x, y) => y.year - x.year)
+  return { ...form, losses: rows(prev.losses), credits: rows(prev.credits) }
+}
+
+/** Je vo formulári to isté, čo navrhuje minulý rok? (návrh sa už neponúka) */
+export function prevApplied(form, prev) {
+  const same = (rows, carry) =>
+    rows.filter((r) => r.left).length === carry.length && carry.every((c) => rows.some((r) => r.year === c.year && Number(r.left) === Number(c.left)))
+  return same(form.losses, prev.losses) && same(form.credits, prev.credits)
+}
+
+/** Stav zaúčtovania dane. */
+export function postedText(ct) {
+  if (!ct.posted) return ''
+  return `Daň ${formatAmount(ct.postedAmount)} € je zaúčtovaná dokladom ${ct.posted} (591/341).`
+}

@@ -18,6 +18,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   vlastné úpravy základu dane, odpočet straty, sadzba 10/21/24 %,
   minimálna daň a jej zápočet, preddavky a daň na úhradu. Mikrodaňovníka
   a výnimky z minimálnej dane si nastavíte.
+- **Daň z príjmov PO: zaúčtovanie a prenos.** Tlačidlo Zaúčtovať daň
+  vytvorí interný doklad 591/341 k 31. 12. Neodpočítanú stratu
+  a minimálnu daň na zápočet prevezmete z výpočtu minulého roka.
 - **Závierka: poznámky mikro účtovnej jednotky.** Karta Poznámky má
   osnovu Úč MÚJ 3-01 (čl. I – III) pre závierku mikro účtovnej jednotky;
   doteraz boli poznámky iba pre malú (Úč POD 3-01).

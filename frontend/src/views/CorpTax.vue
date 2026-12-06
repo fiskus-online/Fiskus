@@ -12,7 +12,7 @@ import FormField from '../components/FormField.vue'
 import { api, ApiError } from '../lib/api.js'
 import { session, can } from '../lib/session.js'
 import { formatAmount } from '../lib/format.js'
-import { advanceText, carryYears, corpTaxForm, corpTaxPayload, microOptions, minTaxOptions, nextCarryYear, usedText } from '../lib/corptax.js'
+import { advanceText, applyPrev, carryYears, corpTaxForm, corpTaxPayload, microOptions, minTaxOptions, nextCarryYear, postedText, prevApplied, prevText, usedText } from '../lib/corptax.js'
 
 const toast = useToast()
 const canWrite = computed(() => can('ledger.write'))
@@ -53,12 +53,13 @@ function addCarry(list, count) {
   if (y !== null) list.push({ year: y, left: null })
 }
 
-async function save() {
+async function save(quiet = false) {
   busy.value = true
   try {
     fill(await api.saveCorpTax(session.companyId, year.value, corpTaxPayload(form.value)))
     errors.value = {}
-    toast.add({ severity: 'success', summary: 'Údaje uložené, daň prepočítaná', life: 2500 })
+    if (!quiet) toast.add({ severity: 'success', summary: 'Údaje uložené, daň prepočítaná', life: 2500 })
+    return true
   } catch (e) {
     if (e instanceof ApiError && e.fields.length) {
       errors.value = e.fieldMap()
@@ -66,6 +67,25 @@ async function save() {
     } else {
       toast.add({ severity: 'error', summary: 'Uloženie zlyhalo', detail: e.message, life: 6000 })
     }
+    return false
+  } finally {
+    busy.value = false
+  }
+}
+const offerPrev = computed(() => ct.value?.prev && !prevApplied(form.value, ct.value.prev))
+function takePrev() {
+  form.value = applyPrev(form.value, ct.value.prev)
+}
+
+// zaúčtovanie dane: najprv uloží úpravy, aby sa účtovala prepočítaná daň
+async function post() {
+  if (!(await save(true))) return
+  busy.value = true
+  try {
+    fill(await api.postCorpTax(session.companyId, year.value))
+    toast.add({ severity: 'success', summary: 'Daň zaúčtovaná', detail: postedText(ct.value), life: 5000 })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Daň sa nezaúčtovala', detail: e.message, life: 6000 })
   } finally {
     busy.value = false
   }
@@ -107,6 +127,7 @@ const print = () => window.print()
             {{ ct.micro ? 'Mikrodaňovník' : 'Nie je mikrodaňovník' }} · sadzba {{ ct.rate }} % podľa zdaniteľných príjmov.
             {{ advanceText(ct.advance, year) }}
           </p>
+          <p v-if="ct.posted" class="posted"><i class="pi pi-check-circle" aria-hidden="true" /> {{ postedText(ct) }}</p>
           <ul v-if="used" class="used">
             <li v-for="u in ct.lossUsed" :key="'l' + u.year">Strata {{ usedText(u) }}</li>
             <li v-for="u in ct.credits" :key="'c' + u.year">Minimálna daň {{ usedText(u) }}</li>
@@ -163,6 +184,10 @@ const print = () => window.print()
               Stratu možno odpočítavať {{ ct.params.lossYears }} rokov. Mikrodaňovník do výšky základu dane, ostatní najviac do polovice. Zadajte
               neodpočítaný zostatok straty z každého roka.
             </p>
+            <p v-if="offerPrev" class="prev">
+              {{ prevText(ct.prev) }}
+              <Button v-if="canWrite" :label="`Prevziať z roku ${ct.prev.year}`" icon="pi pi-download" size="small" severity="secondary" outlined @click="takePrev" />
+            </p>
             <div v-for="(l, i) in form.losses" :key="i" class="item carry">
               <FormField label="Rok" :error="err(`losses.${i}.year`)">
                 <Select v-model="l.year" :options="lossYears" option-label="label" option-value="value" size="small" :disabled="!canWrite" />
@@ -217,7 +242,9 @@ const print = () => window.print()
           </fieldset>
 
           <div v-if="canWrite" class="actions">
-            <Button label="Uložiť a prepočítať" icon="pi pi-check" size="small" :loading="busy" @click="save" />
+            <Button :label="ct.posted ? 'Zaúčtovať daň znova' : 'Zaúčtovať daň'" icon="pi pi-book" size="small" severity="secondary" outlined :loading="busy"
+              :disabled="Number(ct.due) <= 0" @click="post" />
+            <Button label="Uložiť a prepočítať" icon="pi pi-check" size="small" :loading="busy" @click="save()" />
           </div>
         </div>
       </div>
@@ -390,6 +417,23 @@ const print = () => window.print()
 .actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.posted {
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--blue-deep);
+}
+.prev {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  background: var(--blue-wash);
+  font-size: var(--fs-sm);
 }
 @media (max-width: 980px) {
   .body {
