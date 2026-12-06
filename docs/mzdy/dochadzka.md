@@ -39,7 +39,7 @@ K tabletu môžete pripojiť čítačku čipov alebo kariet (RFID) cez USB alebo
 Bluetooth — takú, ktorá sa správa ako klávesnica: načítaný kód „napíše“
 a potvrdí Enterom. Rovnako funguje ručná čítačka čiarových a QR kódov.
 
-1. V **Nastavení** dochádzky, časť **Čip alebo karta**, kliknite do poľa
+1. V **Nastavení** dochádzky, časť **Čip, karta alebo QR kód**, kliknite do poľa
    zamestnanca a priložte jeho čip k čítačke. Kód sa vyplní a uloží.
    Fiškus kód neukladá čitateľne; jeden čip môže mať iba jeden
    zamestnanec.
@@ -54,9 +54,37 @@ a PIN-om. Zamestnanec, ktorý má iba čip, má pri mene napísané „iba
 5 minút sa prikladanie čipov na 5 minút zablokuje. Stratený čip zrušíte
 krížikom pri zamestnancovi.
 
-Kamera tabletu sa na čítanie QR kódov nepoužíva — prehliadač ju bez
-zabezpečeného spojenia (HTTPS) nesprístupní, a nainštalovaný Fiškus beží
-v domácej sieti bez neho.
+### QR kód a kamera tabletu
+
+Bez čítačky sa zamestnanec môže preukázať QR kódom, ktorý ukáže kamere
+tabletu:
+
+1. V **Nastavení** dochádzky, časť **Čip, karta alebo QR kód**, kliknite
+   pri zamestnancovi na **QR kód**. Fiškus vytvorí náhodný kód a ukáže ho
+   — **iba raz**. Tlačidlom **Stiahnuť QR kód** ho uložte a vytlačte,
+   napríklad na kartičku alebo nálepku na telefón.
+2. Na termináli zamestnanec ťukne na **Načítať QR kód** a ukáže kód
+   kamere. Ďalej je to rovnaké ako pri čipe: kto nie je v práci, má hneď
+   zapísaný **Príchod**, inak vyberie, čo zapisuje.
+
+Kamera sa po načítaní kódu alebo po 30 sekundách sama vypne. Tlačidlo
+**Druhá kamera** prepne medzi prednou a zadnou. Obraz z kamery sa
+spracuje v tablete a nikam sa neposiela ani neukladá; na server ide iba
+prečítaný kód.
+
+Zamestnanec má vždy jeden kód: nový QR kód nahradí doterajší čip alebo QR
+kód a naopak. Stratený kód zrušíte krížikom alebo vytvorením nového. Kto
+má kód v ruke, zapíše dochádzku za zamestnanca — zaobchádzajte s ním ako
+s kľúčom. Platia rovnaké ochrany ako pri čipe (blokovanie po 20
+neznámych kódoch).
+
+!!! warning "Kamera funguje iba cez HTTPS"
+    Prehliadač pustí stránku ku kamere len pri zabezpečenom spojení.
+    Tlačidlo **Načítať QR kód** sa preto zobrazí iba vtedy, keď terminál
+    otvárate na adrese `https://…` — teda pri Fiškuse na serveri
+    s certifikátom. Nainštalovaný Fiškus v domácej sieti beží na adrese
+    `http://…`, tam tlačidlo nie je; použite ručnú čítačku QR kódov
+    pripojenú k tabletu (číta ten istý vytlačený kód), čip alebo PIN.
 
 **Nainštalovaný Fiškus (počítač):** tablet sa pripája na počítač v tej
 istej sieti. Zapnite **Nastavenia → Mobil v sieti**; odkaz na terminál sa

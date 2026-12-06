@@ -18,6 +18,8 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { attendanceColumns, attendanceDayColumns } from '../lib/columns.js'
 import { employeeName, periodLabel, shiftMonth } from '../lib/payroll.js'
+import { saveBlob } from '../lib/export.js'
+import { qrFileName, qrSvg } from '../lib/qrcam.js'
 import { toleranceInput, planNotes, planSummary, bulkPlan, plannedShift, shiftLabel, shiftOf, shiftOptions, shiftsFromForm, shiftsToForm, absenceFromForm, absenceOptions, absenceText, absenceToForm, limitNotes, balance, clock, newAbsence, rowAbsences, eventFromForm, eventToForm, filterAttendance, kindLabel, kindOptions, extrasText, monthSheet, newEvent, ownWorkForm, printRows, rowExtras, shortDate, stateInfo, timeOf, weekday, workTimeInput, workTimeLabel, workTimeOf } from '../lib/attendance.js'
 
 const route = useRoute()
@@ -290,6 +292,25 @@ async function setCard(emp, code) {
     cardErrors.value[emp.id] = e.fields?.[0]?.message ?? e.message
   }
 }
+// QR kód zamestnanca: server vygeneruje kód a vráti ho iba raz — tu sa ukáže a dá stiahnuť
+const qr = ref(null) // { name, svg, file }
+const qrBusy = ref(0)
+async function newQR(emp) {
+  qrBusy.value = emp.id
+  try {
+    const res = await api.newAttendanceQR(session.companyId, emp.id)
+    view.value = { ...view.value, settings: res.settings }
+    cardErrors.value[emp.id] = ''
+    qr.value = { name: employeeName(emp), svg: await qrSvg(res.code), file: qrFileName(employeeName(emp)) }
+  } catch (e) {
+    cardErrors.value[emp.id] = e.fields?.[0]?.message ?? e.message
+  } finally {
+    qrBusy.value = 0
+  }
+}
+function downloadQR() {
+  saveBlob(new Blob([qr.value.svg], { type: 'image/svg+xml' }), qr.value.file)
+}
 async function copyURL() {
   try {
     await navigator.clipboard.writeText(terminalURL.value)
@@ -556,25 +577,53 @@ async function copyURL() {
           <small v-if="pinErrors[r.employee.id]" class="err">{{ pinErrors[r.employee.id] }}</small>
         </div>
       
-        <h3>Čip alebo karta</h3>
+        <h3>Čip, karta alebo QR kód</h3>
         <p class="hint">
           Namiesto mena a PIN-u môže zamestnanec priložiť čip alebo kartu k čítačke pripojenej k tabletu (USB alebo Bluetooth čítačka, ktorá píše ako klávesnica).
           Kliknite do poľa zamestnanca a priložte jeho čip — kód sa vyplní sám. Fiškus ho neukladá čitateľne.
+          Bez čítačky stačí <strong>QR kód</strong>: vytlačte ho zamestnancovi a ten ho ukáže kamere tabletu. Kamera funguje iba vtedy, keď terminál otvárate cez HTTPS.
+          Zamestnanec má vždy jeden kód — nový čip alebo QR kód nahradí predchádzajúci.
         </p>
-        <div v-for="r in view?.rows ?? []" :key="`c${r.employee.id}`" class="pin-row">
+        <div v-for="r in view?.rows ?? []" :key="`c${r.employee.id}`" class="pin-row card-row">
           <span class="pin-name">{{ employeeName(r.employee) }} <i v-if="settings.hasCard[r.employee.id]" class="pi pi-check-circle ok" title="Čip je priradený" /></span>
           <InputText v-model="cards[r.employee.id]" size="small" maxlength="64" autocomplete="off" :placeholder="settings.hasCard[r.employee.id] ? 'nový čip' : 'priložte čip'"
             :aria-label="`Čip ${employeeName(r.employee)}`" @keydown.enter.prevent="cards[r.employee.id] && setCard(r.employee, cards[r.employee.id])" />
           <Button label="Priradiť" size="small" severity="secondary" outlined :disabled="!cards[r.employee.id]" @click="setCard(r.employee, cards[r.employee.id])" />
+          <Button label="QR kód" icon="pi pi-qrcode" size="small" severity="secondary" outlined :loading="qrBusy === r.employee.id"
+            :title="settings.hasCard[r.employee.id] ? 'Vytvorí nový QR kód — doterajší čip alebo QR kód prestane platiť' : 'Vytvorí QR kód, ktorým sa zamestnanec preukáže kamere tabletu'" @click="newQR(r.employee)" />
           <Button v-if="settings.hasCard[r.employee.id]" icon="pi pi-times" text rounded size="small" severity="secondary" :aria-label="`Zrušiť čip ${employeeName(r.employee)}`" @click="setCard(r.employee, '')" />
           <small v-if="cardErrors[r.employee.id]" class="err">{{ cardErrors[r.employee.id] }}</small>
         </div>
       </div>
     </Dialog>
+
+    <Dialog :visible="!!qr" modal :header="`QR kód — ${qr?.name ?? ''}`" :style="{ width: '24rem', maxWidth: '96vw' }" @update:visible="(v) => !v && (qr = null)">
+      <template v-if="qr">
+        <!-- eslint-disable-next-line vue/no-v-html — SVG z knižnice qrcode, obsahom je kód vygenerovaný serverom -->
+        <div class="qr-box" v-html="qr.svg" />
+        <p class="hint">
+          Kód sa zobrazí iba teraz — stiahnite ho a vytlačte (napríklad na kartičku). Kto ho má, zapíše dochádzku za zamestnanca, preto ho neposielajte ďalej.
+          Pri strate vytvorte nový; starý tým prestane platiť.
+        </p>
+      </template>
+      <template #footer>
+        <Button label="Zavrieť" text size="small" @click="qr = null" />
+        <Button label="Stiahnuť QR kód" icon="pi pi-download" size="small" @click="downloadQR" />
+      </template>
+    </Dialog>
   </section>
 </template>
 
 <style scoped>
+.qr-box {
+  width: min(100%, 16rem);
+  margin: 0 auto 12px;
+}
+.qr-box :deep(svg) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
 .tolerance {
   display: grid;
   grid-template-columns: minmax(0, 16rem) auto;
@@ -911,6 +960,15 @@ th.num {
   align-items: center;
   gap: 6px;
 }
+.pin-row.card-row {
+  grid-template-columns: 1fr 7rem auto auto 2rem;
+}
+.card-row .err {
+  grid-column: 1 / -1;
+}
+.card-row :deep(.p-button-label) {
+  white-space: nowrap;
+}
 .pin-name {
   font-size: var(--fs-sm);
   min-width: 0;
@@ -943,6 +1001,13 @@ th.num {
   }
   .pin-row {
     grid-template-columns: 1fr 5.5rem auto 2rem;
+  }
+  .pin-row.card-row {
+    grid-template-columns: 1fr auto auto 2rem;
+    margin-bottom: 6px;
+  }
+  .card-row .pin-name {
+    grid-column: 1 / -1;
   }
 }
 </style>

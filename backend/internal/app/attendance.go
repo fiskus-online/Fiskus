@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base32"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -706,6 +707,31 @@ const (
 // SetAttendanceCard priradí zamestnancovi čip alebo kartu na terminál;
 // prázdny kód priradenie zruší. Kód sa neukladá čitateľne.
 func (a *App) SetAttendanceCard(ctx context.Context, cid, emp int64, code string) (AttendanceSettings, error) {
+	return a.setAttendanceCard(ctx, cid, emp, code, "Čip")
+}
+
+// qrCardPrefix odlišuje kód vygenerovaný pre QR kód zamestnanca.
+const qrCardPrefix = "FQ-"
+
+// NewAttendanceQR vygeneruje zamestnancovi náhodný kód na QR kód, ktorým sa
+// preukáže kamere terminálu, a priradí mu ho namiesto doterajšieho čipu
+// alebo QR kódu. Kód sa vracia iba raz — ukladá sa len jeho odtlačok.
+func (a *App) NewAttendanceQR(ctx context.Context, cid, emp int64) (string, AttendanceSettings, error) {
+	raw := make([]byte, 15)
+	if _, err := rand.Read(raw); err != nil {
+		return "", AttendanceSettings{}, err
+	}
+	code := qrCardPrefix + base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(raw)
+	s, err := a.setAttendanceCard(ctx, cid, emp, code, "QR kód")
+	if err != nil {
+		return "", s, err
+	}
+	return code, s, nil
+}
+
+// setAttendanceCard priradí alebo zruší kód zamestnanca; what je názov do
+// auditu („Čip“, „QR kód“).
+func (a *App) setAttendanceCard(ctx context.Context, cid, emp int64, code, what string) (AttendanceSettings, error) {
 	if err := a.requireBusiness(ctx, cid, auth.PermLedgerWrite); err != nil {
 		return AttendanceSettings{}, err
 	}
@@ -733,10 +759,10 @@ func (a *App) SetAttendanceCard(ctx context.Context, cid, emp int64, code string
 		}
 	}
 	key := strconv.FormatInt(emp, 10)
-	summary := "Čip na dochádzkový terminál priradený: "
+	summary := what + " na dochádzkový terminál priradený: "
 	if code == "" {
 		delete(c.Cards, key)
-		summary = "Čip na dochádzkový terminál zrušený: "
+		summary = "Čip alebo QR kód na dochádzkový terminál zrušený: "
 	} else {
 		h := cardHash(c.Salt, code)
 		for k, other := range c.Cards {
