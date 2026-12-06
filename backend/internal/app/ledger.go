@@ -593,6 +593,14 @@ func (a *App) ledgerSources(ctx context.Context, companyID int64, year int, p *p
 			}
 			non := s.VAT.Sub(deduct)
 			switch {
+			case pu.SelfImport():
+				// dovoz s daňou uvedenou v priznaní (§ 84a): colnému úradu iba clo
+				// (D 379), daň MD 343 / D 343; neodpočítaná časť je náklad
+				p.set(key, chart.Amounts{Total: s.Total, Base: pu.Customs.Duty, Self: deduct})
+				if p.reverse == nil {
+					p.reverse = map[string]money.Dec{}
+				}
+				p.reverse[key] = non
 			case pu.Customs != nil:
 				// rozhodnutie colného úradu: clo do obstarávacej ceny, DPH na odpočet, D 379
 				p.set(key, chart.Amounts{Total: s.Total, Base: pu.Customs.Duty, VAT: deduct, VATNon: non})
@@ -815,6 +823,9 @@ func abs(d money.Dec) money.Dec {
 // 112); bez príjemky je to materiál priamo do spotreby (501). Faktúra
 // s tovarom aj materiálom sa zaúčtuje ručne (bez návrhu).
 func purchaseTemplate(p *purchase.Purchase, kinds map[stock.ItemKind]bool) (code, problem string) {
+	if p.SelfImport() {
+		return "FP-CLO-SAMO", ""
+	}
 	if p.Customs != nil {
 		return "FP-CLO", ""
 	}

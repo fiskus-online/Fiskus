@@ -24,7 +24,7 @@ import { fillFromRegistry, fillFromVIES } from '../lib/registry.js'
 import { formatAmount, formatDate, formatMoney, fromISODate, parseNumber, paymentSource, purchaseStatusOf, toISODate } from '../lib/format.js'
 import { takePurchaseDraft } from '../lib/drafts.js'
 import { currencyOptions, isForeignCurrency, rateHint, rateText } from '../lib/fx.js'
-import { customsForm, customsPayload, importCandidates } from '../lib/customs.js'
+import { customsForm, customsPayLabel, customsPayload, importCandidates, vatLabel } from '../lib/customs.js'
 
 // neplatiteľ DPH si daň neodpočítava — údaje o odpočte sa neukazujú
 const vatPayer = computed(() => !!session.company?.vatPayer)
@@ -297,7 +297,7 @@ async function loadImports() {
   }
 }
 function setCustoms(on) {
-  p.value.customs = on ? { duty: '', importId: 0, importNumber: '' } : null
+  p.value.customs = on ? { duty: '', importId: 0, importNumber: '', selfAssessed: false } : null
   if (on) {
     p.value.reverseCharge = false
     loadImports()
@@ -498,6 +498,15 @@ watch(() => !!p.value?.customs, (on) => on && !imports.value.length && loadImpor
                   :placeholder="p.customs.importNumber || 'nepriradená'" :disabled="locked" aria-label="Faktúra za dovezený tovar"
                   @update:model-value="set(p.customs, 'importId')($event || 0)" />
               </FormField>
+              <label class="check wide">
+                <Checkbox :model-value="!!p.customs.selfAssessed" binary :disabled="locked" @update:model-value="set(p.customs, 'selfAssessed')($event)" />
+                <span>Daň uvádzam v priznaní (samozdanenie pri dovoze, § 84a) — colnému úradu platím iba clo</span>
+              </label>
+              <small v-if="fieldError('customs.selfAssessed')" class="err wide">{{ fieldError('customs.selfAssessed') }}</small>
+              <p v-if="p.customs.selfAssessed" class="help wide">
+                Platí iba pre platiteľa so statusom schváleného hospodárskeho subjektu (SHS) a dovoz od 1. 7. 2025. Dátum dodania je deň prepustenia tovaru —
+                podľa neho ide daň do priznania (r. 11c – 12e, odpočet r. 23a – 23c). V kontrolnom výkaze sa neuvádza.
+              </p>
             </div>
             <label v-if="!p.customs" class="check">
               <Checkbox :model-value="p.reverseCharge" binary :disabled="locked" @update:model-value="set(p, 'reverseCharge')($event)" />
@@ -556,14 +565,14 @@ watch(() => !!p.value?.customs, (on) => on && !imports.value.length && loadImpor
         <h2>Súhrn</h2>
         <dl>
           <dt>Základ dane</dt><dd class="num">{{ formatAmount(summary.base) }}</dd>
-          <dt>{{ p.reverseCharge ? 'DPH (samozdanenie)' : p.customs ? 'DPH pri dovoze' : 'DPH' }}</dt><dd class="num">{{ formatAmount(summary.vat) }}</dd>
+          <dt>{{ vatLabel(p) }}</dt><dd class="num">{{ formatAmount(summary.vat) }}</dd>
           <template v-if="p.customs"><dt>Clo</dt><dd class="num">{{ formatAmount(p.customs.duty || '0') }}</dd></template>
           <template v-if="!foreign && vatPayer">
             <dt>Odpočet DPH<template v-if="p.deductPercent && !p.noDeduction"> ({{ p.deductPercent }} %)</template><template v-if="p.mixed && !p.noDeduction"> (koeficient {{ p.coef }} %)</template></dt><dd class="num">{{ p.noDeduction ? 'neuplatňuje sa' : formatAmount(p.deducted ?? summary.vat) }}</dd>
           </template>
         </dl>
         <div class="payable">
-          <span>{{ p.customs ? 'Na úhradu colnému úradu' : 'Na úhradu' }}</span>
+          <span>{{ customsPayLabel(p) }}</span>
           <strong class="num">{{ formatMoney(summary.total, p.currency || 'EUR') }}</strong>
         </div>
         <div v-if="p.payments?.length" class="payments">
@@ -918,6 +927,12 @@ watch(() => !!p.value?.customs, (on) => on && !imports.value.length && loadImpor
   .body {
     padding: 10px 10px 24px;
   }
+}
+.customs .wide {
+  grid-column: 1 / -1;
+}
+.customs .err {
+  color: var(--tone-overdue);
 }
 .customs {
   display: grid;
