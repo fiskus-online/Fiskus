@@ -73,6 +73,8 @@ type InternalDoc struct {
 	Dep bool `json:"dep,omitempty"`
 	// Payroll: mzdy za mesiac RRRR-MM (vytvára Fiškus).
 	Payroll string `json:"payroll,omitempty"`
+	// Tax: splatná daň z príjmov právnickej osoby za rok (vytvára Fiškus).
+	Tax bool `json:"tax,omitempty"`
 }
 
 // LedgerBook je účtovný denník a hlavná kniha za rok.
@@ -1033,7 +1035,7 @@ func (a *App) SaveInternal(ctx context.Context, companyID int64, year int, doc I
 				if strings.TrimSpace(doc.Number) == "" {
 					doc.Number = d.Internal[i].Number
 				}
-				doc.FX, doc.Dep, doc.Payroll = d.Internal[i].FX, d.Internal[i].Dep, d.Internal[i].Payroll
+				doc.FX, doc.Dep, doc.Payroll, doc.Tax = d.Internal[i].FX, d.Internal[i].Dep, d.Internal[i].Payroll, d.Internal[i].Tax
 				d.Internal[i] = doc
 				return "Upravený interný doklad " + doc.Number + ": " + doc.Text, nil
 			}

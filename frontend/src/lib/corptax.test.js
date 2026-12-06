@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceText, carryYears, corpTaxForm, corpTaxPayload, nextCarryYear, usedText } from './corptax.js'
+import { advanceText, applyPrev, carryYears, corpTaxForm, corpTaxPayload, nextCarryYear, postedText, prevApplied, prevText, usedText } from './corptax.js'
 
 describe('corpTaxForm a corpTaxPayload', () => {
   it.each([
@@ -68,5 +68,39 @@ describe('advanceText', () => {
     [{ kind: 'month', amount: '2000' }, 'V roku 2027 sa platia preddavky 2 000,00 € mesačne.'],
   ])('%#', (a, want) => {
     expect(advanceText(a, 2026).replace(/\s/g, ' ')).toBe(want)
+  })
+})
+
+describe('prenos z minulého roka', () => {
+  const prev = { year: 2025, losses: [{ year: 2024, left: '500.00' }, { year: 2025, left: '2000.00' }], credits: [{ year: 2025, left: '340.00' }] }
+  it.each([
+    [prev, 'Z výpočtu za rok 2025 zostáva: neodpočítaná strata 2 500,00 €, minimálna daň na zápočet 340,00 €.'],
+    [{ year: 2025, losses: [], credits: [{ year: 2025, left: '340.00' }] }, 'Z výpočtu za rok 2025 zostáva: minimálna daň na zápočet 340,00 €.'],
+    [null, ''],
+  ])('text %#', (p, want) => {
+    expect(prevText(p).replace(/\s/g, ' ')).toBe(want)
+  })
+  it('prevzatie nahradí zadané riadky, najnovší rok prvý', () => {
+    const f = applyPrev({ ...corpTaxForm({}), losses: [{ year: 2023, left: 1 }], prepaid: 5 }, prev)
+    expect(f.losses).toEqual([{ year: 2025, left: 2000 }, { year: 2024, left: 500 }])
+    expect(f.credits).toEqual([{ year: 2025, left: 340 }])
+    expect(f.prepaid).toBe(5)
+    expect(prevApplied(f, prev)).toBe(true)
+  })
+  it.each([
+    [{ losses: [], credits: [] }, false],
+    [{ losses: [{ year: 2024, left: 500 }, { year: 2025, left: 2000 }], credits: [{ year: 2025, left: 340 }, { year: 2024, left: null }] }, true],
+    [{ losses: [{ year: 2024, left: 500 }, { year: 2025, left: 1999 }], credits: [{ year: 2025, left: 340 }] }, false],
+  ])('už prevzaté %#', (f, want) => {
+    expect(prevApplied(f, prev)).toBe(want)
+  })
+})
+
+describe('postedText', () => {
+  it.each([
+    [{ posted: '', postedAmount: '0' }, ''],
+    [{ posted: 'ID2026004', postedAmount: '1260' }, 'Daň 1 260,00 € je zaúčtovaná dokladom ID2026004 (591/341).'],
+  ])('%#', (ct, want) => {
+    expect(postedText(ct).replace(/\s/g, ' ')).toBe(want)
   })
 })

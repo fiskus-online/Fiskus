@@ -18,6 +18,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   vlastné úpravy základu dane, odpočet straty, sadzba 10/21/24 %,
   minimálna daň a jej zápočet, preddavky a daň na úhradu. Mikrodaňovníka
   a výnimky z minimálnej dane si nastavíte.
+- **Daň z príjmov PO: zaúčtovanie a prenos.** Tlačidlo Zaúčtovať daň
+  vytvorí interný doklad 591/341 k 31. 12. Neodpočítanú stratu
+  a minimálnu daň na zápočet prevezmete z výpočtu minulého roka.
 - **Kniha jázd: DPH zo súkromných jázd.** Pri vozidle s plným odpočtom
   DPH zapnete zdanenie súkromných jázd (§ 9 ods. 2): priznanie každé
   obdobie vypočíta daň z nákladov na vozidlo podľa podielu súkromných

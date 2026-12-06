@@ -83,3 +83,105 @@ func TestCorpTax(t *testing.T) {
 		t.Fatalf("rok bez sadzieb: %v", err)
 	}
 }
+
+func TestCarryFrom(t *testing.T) {
+	d := m.MustParse
+	tests := []struct {
+		name            string
+		prev            dppo.Result
+		losses, credits []dppo.Carry
+	}{
+		{"nič nezostalo", dppo.Result{Base: d("100")}, []dppo.Carry{}, []dppo.Carry{}},
+		{"zostatok straty a nová minimálna daň", dppo.Result{Base: d("100"), NewCredit: d("240"),
+			LossUsed: []dppo.Used{{Year: 2021, Used: d("10"), Left: d("90"), Last: 2026}, {Year: 2024, Used: d("0"), Left: d("500"), Last: 2029}, {Year: 2023, Left: d("0"), Last: 2028}}},
+			[]dppo.Carry{{Year: 2024, Left: d("500")}}, []dppo.Carry{{Year: 2026, Left: d("240")}}},
+		{"nová strata a zostatok zápočtu", dppo.Result{Base: d("-3000"), NewCredit: d("960"),
+			Credits: []dppo.Used{{Year: 2025, Left: d("100"), Last: 2028}, {Year: 2023, Left: d("50"), Last: 2026}}},
+			[]dppo.Carry{{Year: 2026, Left: d("3000")}}, []dppo.Carry{{Year: 2025, Left: d("100")}, {Year: 2026, Left: d("960")}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := carryFrom(tt.prev, 2027)
+			if c.Year != 2026 || len(c.Losses) != len(tt.losses) || len(c.Credits) != len(tt.credits) {
+				t.Fatalf("%+v", c)
+			}
+			for i := range tt.losses {
+				if c.Losses[i].Year != tt.losses[i].Year || !c.Losses[i].Left.Equal(tt.losses[i].Left) {
+					t.Fatalf("straty %+v", c.Losses)
+				}
+			}
+			for i := range tt.credits {
+				if c.Credits[i].Year != tt.credits[i].Year || !c.Credits[i].Left.Equal(tt.credits[i].Left) {
+					t.Fatalf("zápočty %+v", c.Credits)
+				}
+			}
+		})
+	}
+}
+
+func TestPostCorpTaxAndPrev(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	post := func(year int, date string, lines []ledger.Line) {
+		t.Helper()
+		if _, err := a.SaveInternal(ctx, c.ID, year, InternalDoc{Date: invoice.MustDate(date), Text: "Doklad", Lines: lines}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 2025: strata 2 000 pri výnosoch 1 000 → minimálna daň 340
+	post(2025, "2025-06-30", []ledger.Line{{Account: "311", Debit: m.MustParse("1000")}, {Account: "602", Credit: m.MustParse("1000")}})
+	post(2025, "2025-06-30", []ledger.Line{{Account: "518", Debit: m.MustParse("3000")}, {Account: "321", Credit: m.MustParse("3000")}})
+	// 2026: zisk 20 000
+	post(2026, "2026-06-30", []ledger.Line{{Account: "311", Debit: m.MustParse("20000")}, {Account: "602", Credit: m.MustParse("20000")}})
+
+	// minulý rok nie je uložený → žiadny návrh
+	if ct, err := a.CorpTaxFor(ctx, c.ID, 2026); err != nil || ct.Prev != nil {
+		t.Fatalf("%+v %v", ct.Prev, err)
+	}
+	if _, err := a.SaveCorpTax(ctx, c.ID, 2025, dppo.Input{}); err != nil {
+		t.Fatal(err)
+	}
+	ct, err := a.CorpTaxFor(ctx, c.ID, 2026)
+	if err != nil || ct.Prev == nil || ct.Prev.Year != 2025 || len(ct.Prev.Losses) != 1 || !ct.Prev.Losses[0].Left.Equal(m.MustParse("2000")) ||
+		len(ct.Prev.Credits) != 1 || !ct.Prev.Credits[0].Left.Equal(m.MustParse("340")) {
+		t.Fatalf("%+v %v", ct.Prev, err)
+	}
+
+	// zaúčtovanie 2025: minimálna daň 340 na 591/341
+	ct, err = a.PostCorpTax(ctx, c.ID, 2025)
+	if err != nil || ct.Posted == "" || !ct.PostedAmount.Equal(m.MustParse("340")) || !ct.TaxPosted.Equal(m.MustParse("340")) || !ct.Input.Result.Equal(m.MustParse("-2000")) {
+		t.Fatalf("%+v %v", ct, err)
+	}
+	book, _ := a.Ledger(ctx, c.ID, 2025)
+	bal := map[string]m.Dec{}
+	for _, t := range book.Accounts {
+		bal[t.Account] = t.Closing
+	}
+	if !bal["591"].Equal(m.MustParse("340")) || !bal["341"].Equal(m.MustParse("-340")) {
+		t.Fatalf("591 %s 341 %s", bal["591"], bal["341"])
+	}
+	// zmena výpočtu → poznámka; nové zaúčtovanie doklad nahradí
+	num := ct.Posted
+	if ct, err = a.SaveCorpTax(ctx, c.ID, 2025, dppo.Input{MinTax: dppo.MinTaxHalf}); err != nil || len(ct.Notes) < 2 {
+		t.Fatalf("%v %v", ct.Notes, err)
+	}
+	if ct, err = a.PostCorpTax(ctx, c.ID, 2025); err != nil || ct.Posted != num || !ct.PostedAmount.Equal(m.MustParse("170")) {
+		t.Fatalf("%s %s %v", ct.Posted, ct.PostedAmount, err)
+	}
+	d, _ := a.loadLedger(ctx, c.ID, 2025)
+	n := 0
+	for _, x := range d.Internal {
+		if x.Tax {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("dokladov dane %d", n)
+	}
+	// nulová daň sa neúčtuje
+	if _, err := a.SaveCorpTax(ctx, c.ID, 2025, dppo.Input{MinTax: dppo.MinTaxNone}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.PostCorpTax(ctx, c.ID, 2025); !fieldErr(err, "due") {
+		t.Fatalf("chyba %v", err)
+	}
+}

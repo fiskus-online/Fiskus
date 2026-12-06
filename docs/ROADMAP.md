@@ -127,7 +127,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Poznámky k účtovnej závierke malej účtovnej jednotky (Úč POD 3-01) s návrhom zásad a prehľadom čísel
 - [ ] Závierka ďalej: uloženie do RÚZ, poznámky mikro účtovnej jednotky
 - [x] Daň z príjmov právnickej osoby — výpočet: výsledok hospodárenia a nedaňové účty z hlavnej knihy, úpravy základu dane, odpočet straty (mikrodaňovník / polovica základu), sadzba 10/21/24 %, minimálna daň a zápočet, preddavky; mikrodaňovník a výnimky z minimálnej dane ako nastavenie
-- [ ] Daňové priznanie PO ďalej: XML pre formulár DPPO, zaúčtovanie dane 591/341, prenos strát a minimálnej dane z minulého roka
+- [x] Daň z príjmov PO: zaúčtovanie splatnej dane interným dokladom 591/341 (opakované zaúčtovanie doklad nahradí, upozornenie na rozdiel), prevzatie neodpočítanej straty a minimálnej dane z výpočtu minulého roka
+- [ ] Daňové priznanie PO ďalej: XML pre formulár DPPO
 - [ ] Daňové priznanie FO typ A
 
 ## Etapa 3 — sklad a majetok

@@ -115,3 +115,20 @@ func (s *Server) putCorpTax(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+func (s *Server) postCorpTax(w http.ResponseWriter, r *http.Request) {
+	cid, ok := s.company(w, r)
+	if !ok {
+		return
+	}
+	year, ok := taxYear(w, r)
+	if !ok {
+		return
+	}
+	out, err := s.App.PostCorpTax(r.Context(), cid, year)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}

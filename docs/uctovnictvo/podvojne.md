@@ -208,9 +208,19 @@ portáli finančnej správy. Výpočet ide v tomto poradí:
 
 Úpravy sa ukladajú pre firmu a rok. **Tlačiť** vytlačí samotný výpočet.
 
+**Prenos z minulého roka.** Ak máte uložený výpočet za minulý rok a zostala
+z neho neodpočítaná strata alebo minimálna daň na zápočet, Fiškus to
+ukáže a tlačidlom **Prevziať z roku …** doplní riadky do formulára. Sumy
+môžete pred uložením upraviť.
+
+**Zaúčtovať daň** vytvorí interný doklad k 31. 12. so zápisom 591/341 na
+sumu dane za rok. Ďalšie zaúčtovanie doklad nahradí. Ak sa výpočet po
+zaúčtovaní zmení, obrazovka na rozdiel upozorní. Zaplatené preddavky
+a úhradu dane účtujete z banky na účet 341.
+
 :::note[Obmedzenia]
 Výpočet je pre zdaňovacie obdobie kalendárny rok 2025 a 2026. XML na
-načítanie do formulára a zaúčtovanie dane (591/341) zatiaľ robíte ručne.
+načítanie do formulára DPPO zatiaľ nie je.
 :::
 
 :::tip[Úloha: od faktúry k súvahe]
