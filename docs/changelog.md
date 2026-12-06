@@ -21,6 +21,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 - **Daň z príjmov PO: zaúčtovanie a prenos.** Tlačidlo Zaúčtovať daň
   vytvorí interný doklad 591/341 k 31. 12. Neodpočítanú stratu
   a minimálnu daň na zápočet prevezmete z výpočtu minulého roka.
+- **Závierka: poznámky mikro účtovnej jednotky.** Karta Poznámky má
+  osnovu Úč MÚJ 3-01 (čl. I – III) pre závierku mikro účtovnej jednotky;
+  doteraz boli poznámky iba pre malú (Úč POD 3-01).
 - **Kniha jázd: DPH zo súkromných jázd.** Pri vozidle s plným odpočtom
   DPH zapnete zdanenie súkromných jázd (§ 9 ods. 2): priznanie každé
   obdobie vypočíta daň z nákladov na vozidlo podľa podielu súkromných

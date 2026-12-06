@@ -125,7 +125,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Uzávierka roka v podvojnom účtovníctve: kontroly (zaúčtované doklady, vyrovnaná hlavná kniha), uzamknutie dokladov aj zápisov hlavnej knihy, súhrn výnosov, nákladov a VH, prenos počiatočných stavov do ďalšieho roka, otvorenie s dôvodom
 - [x] Závierka malej účtovnej jednotky (Úč POD 1-01 a 2-01) podľa šablóny RÚZ, vzor zvolený pre každý rok
 - [x] Poznámky k účtovnej závierke malej účtovnej jednotky (Úč POD 3-01) s návrhom zásad a prehľadom čísel
-- [ ] Závierka ďalej: uloženie do RÚZ, poznámky mikro účtovnej jednotky
+- [x] Poznámky k účtovnej závierke mikro účtovnej jednotky (Úč MÚJ 3-01, čl. I – III) na karte Poznámky podľa zvoleného vzoru závierky
+- [ ] Závierka ďalej: uloženie do RÚZ
 - [x] Daň z príjmov právnickej osoby — výpočet: výsledok hospodárenia a nedaňové účty z hlavnej knihy, úpravy základu dane, odpočet straty (mikrodaňovník / polovica základu), sadzba 10/21/24 %, minimálna daň a zápočet, preddavky; mikrodaňovník a výnimky z minimálnej dane ako nastavenie
 - [x] Daň z príjmov PO: zaúčtovanie splatnej dane interným dokladom 591/341 (opakované zaúčtovanie doklad nahradí, upozornenie na rozdiel), prevzatie neodpočítanej straty a minimálnej dane z výpočtu minulého roka
 - [ ] Daňové priznanie PO ďalej: XML pre formulár DPPO

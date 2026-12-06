@@ -83,16 +83,35 @@ ešte nerozhodli (431), je v r. 98 alebo 99. Čistý obrat (r. 01 výkazu)
 sú tržby z predaja výrobkov, tovaru a služieb (601, 602, 604, 606, 607).
 Prejdite riadky s účtovníkom.
 
-**Poznámky k účtovnej závierke** (Úč POD 3-01) sú na karte *Poznámky*.
-Text píšete sami po článkoch (všeobecné údaje, orgány, účtovné zásady,
-doplnenie súvahy a výkazu, iné aktíva a pasíva, udalosti po závierke,
-ostatné). Fiškus doplní údaje o firme, právny základ zostavenia, návrh
-zásad oceňovania podľa nastavení programu (majetok, odpisy, spôsob
-oceňovania zásob, cudzia mena — dá sa prepísať) a prehľad hlavných
-riadkov súvahy a výkazu ziskov a strát s minulým rokom. Prázdnu časť do
-poznámok neuvedie. *Tlačiť / PDF* pripraví poznámky na tlač s označením
-„poznámky Úč POD 3-01“ a IČO. Poznámky sa dajú dopĺňať aj po uzavretí
-roka.
+**Poznámky k účtovnej závierke** sú na karte *Poznámky*. Osnova sa riadi
+vzorom závierky, ktorý ste zvolili na karte Súvaha:
+
+| Vzor závierky | Poznámky | Osnova |
+|---|---|---|
+| mikro účtovná jednotka | Úč MÚJ 3-01 | čl. I Všeobecné údaje, čl. II Informácie o prijatých postupoch, čl. III Informácie k súvahe a výkazu ziskov a strát |
+| malá účtovná jednotka | Úč POD 3-01 | čl. I – VII (všeobecné údaje, orgány, účtovné zásady, doplnenie súvahy a výkazu, iné aktíva a pasíva, udalosti po závierke, ostatné) |
+
+Text píšete sami po článkoch. Fiškus doplní údaje o firme, právny základ
+zostavenia a návrh zásad oceňovania podľa nastavení programu (majetok,
+odpisový plán, spôsob oceňovania zásob, cudzia mena — dá sa prepísať).
+Malej účtovnej jednotke pripojí aj prehľad hlavných riadkov súvahy
+a výkazu ziskov a strát s minulým rokom. Prázdnu časť do poznámok
+neuvedie.
+
+Mikro účtovná jednotka má kratšiu osnovu, ale niekoľko vlastných bodov:
+zmeny účtovných zásad, dotácie a ich účtovanie, vlastné akcie a podiely,
+služby vo verejnom záujme. Väčšina malých firiem ich nechá prázdne —
+vyplňte len to, čo sa vás týka. Opis činnosti a dátum schválenia
+minuloročnej závierky osnova mikro účtovnej jednotky nemá, preto sa
+nezadávajú. Udalosti po 31. 12. a ostatné informácie môžete uviesť
+dobrovoľne; vytlačia sa na konci ako *Ďalšie informácie*.
+
+Keď vzor závierky zmeníte, text ostane — obe osnovy používajú tie isté
+polia, len ich inak usporiadajú.
+
+*Tlačiť / PDF* pripraví poznámky na tlač s označením „poznámky Úč MÚJ
+3-01“ alebo „poznámky Úč POD 3-01“ a IČO. Sumy sa uvádzajú v celých
+eurách. Poznámky sa dajú dopĺňať aj po uzavretí roka.
 
 ### Uzávierka roka
 
