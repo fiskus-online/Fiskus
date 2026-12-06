@@ -201,6 +201,26 @@ func (s *Server) putAttendancePlan(w http.ResponseWriter, r *http.Request) {
 }
 
 // putAttendanceCard: PUT …/attendance-cards/{employee} — čip alebo karta zamestnanca
+// newAttendanceQR: POST …/attendance-cards/{employee}/qr — nový kód na QR
+// kód zamestnanca; kód sa vracia iba v tejto odpovedi
+func (s *Server) newAttendanceQR(w http.ResponseWriter, r *http.Request) {
+	cid, ok := s.company(w, r)
+	if !ok {
+		return
+	}
+	emp, err := strconv.ParseInt(r.PathValue("employee"), 10, 64)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, "Neplatný zamestnanec", nil)
+		return
+	}
+	code, v, err := s.App.NewAttendanceQR(r.Context(), cid, emp)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"code": code, "settings": v})
+}
+
 func (s *Server) putAttendanceCard(w http.ResponseWriter, r *http.Request) {
 	cid, ok := s.company(w, r)
 	if !ok {
