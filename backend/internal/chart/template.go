@@ -249,6 +249,12 @@ var DefaultTemplates = []Template{
 		{Debit, "343", PartSelf}, {Credit, "343", PartSelf}}},
 	{Code: "FP-CLO", Name: "Rozhodnutie colného úradu – clo a DPH pri dovoze", Doc: DocPurchase, Lines: []TemplateLine{
 		{Debit, "501", PartBase}, {Debit, "501", PartVATNon}, {Debit, "343", PartVAT}, {Credit, "379", PartTotal}}},
+	{Code: "FP-CLO-SAMO", Name: "Colné vyhlásenie – clo, daň pri dovoze uvedená v priznaní (§ 84a)", Doc: DocPurchase, Lines: []TemplateLine{
+		{Debit, "501", PartBase}, {Debit, "501", PartVATNon}, {Debit, "343", PartVAT}, {Credit, "379", PartTotal},
+		{Debit, "343", PartSelf}, {Credit, "343", PartSelf}}},
+	{Code: "FP-CLO-SAMO-SKLAD", Name: "Colné vyhlásenie – clo do obstarania tovaru na sklad, daň uvedená v priznaní (§ 84a)", Doc: DocPurchase, Lines: []TemplateLine{
+		{Debit, "131", PartBase}, {Debit, "131", PartVATNon}, {Debit, "343", PartVAT}, {Credit, "379", PartTotal},
+		{Debit, "343", PartSelf}, {Credit, "343", PartSelf}}},
 	{Code: "FP-CLO-SKLAD", Name: "Rozhodnutie colného úradu – clo do obstarania tovaru na sklad", Doc: DocPurchase, Lines: []TemplateLine{
 		{Debit, "131", PartBase}, {Debit, "131", PartVATNon}, {Debit, "343", PartVAT}, {Credit, "379", PartTotal}}},
 	{Code: "FP-ENERGIA", Name: "Prijatá faktúra – energie", Doc: DocPurchase, Lines: []TemplateLine{

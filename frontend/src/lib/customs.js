@@ -11,7 +11,21 @@ export function importCandidates(list, selfId = 0) {
 }
 
 /** Údaje rozhodnutia na odoslanie (clo s čiarkou → bodka). */
-export const customsPayload = (c) => (c ? { duty: parseNumber(c.duty) ?? '0', importId: c.importId || 0 } : undefined)
+export const customsPayload = (c) => (c ? { duty: parseNumber(c.duty) ?? '0', importId: c.importId || 0, selfAssessed: !!c.selfAssessed } : undefined)
 
 /** Údaje rozhodnutia na úpravu (clo s čiarkou). */
-export const customsForm = (c) => (c ? { duty: Number(c.duty) ? formatAmount(c.duty) : '', importId: c.importId || 0, importNumber: c.importNumber ?? '' } : null)
+export const customsForm = (c) =>
+  c ? { duty: Number(c.duty) ? formatAmount(c.duty) : '', importId: c.importId || 0, importNumber: c.importNumber ?? '', selfAssessed: !!c.selfAssessed } : null
+
+/** Názov riadku DPH v súhrne dokladu: prenesenie, dovoz so samozdanením, dovoz, bežný doklad. */
+export function vatLabel(p) {
+  if (p?.reverseCharge) return 'DPH (samozdanenie)'
+  if (p?.customs?.selfAssessed) return 'DPH pri dovoze (v priznaní)'
+  return p?.customs ? 'DPH pri dovoze' : 'DPH'
+}
+
+/** Čo sa platí colnému úradu — pri dani uvedenej v priznaní iba clo. */
+export function customsPayLabel(p) {
+  if (!p?.customs) return 'Na úhradu'
+  return p.customs.selfAssessed ? 'Na úhradu colnému úradu (iba clo)' : 'Na úhradu colnému úradu'
+}

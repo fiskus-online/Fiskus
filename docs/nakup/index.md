@@ -91,3 +91,32 @@ Clo a ďalšie náklady súvisiace s obstaraním (doprava, poistenie) patria do
 obstarávacej ceny tovaru. Faktúru dopravcu zaevidujte ako bežnú prijatú
 faktúru s rovnakým druhom výdavku (zásoby).
 :::
+
+### Dovoz s daňou uvedenou v priznaní (samozdanenie, § 84a)
+
+Platiteľ, ktorý má status **schváleného hospodárskeho subjektu (SHS)**,
+od 1. 7. 2025 daň pri dovoze neplatí colnému úradu — vypočíta ju a uvedie
+v daňovom priznaní (§ 84a ods. 3 zákona o DPH). Nie je to voľba: kto
+podmienky spĺňa, musí dovoz samozdaniť; kto ich nespĺňa, postupuje podľa
+predchádzajúcej časti.
+
+Doklady zaevidujte rovnako ako pri bežnom dovoze (faktúra dodávateľa bez
+DPH a colné vyhlásenie ako **Rozhodnutie colného úradu pri dovoze**)
+a navyše zaškrtnite **Daň uvádzam v priznaní**:
+
+- základ a DPH opíšte z colného vyhlásenia — suma DPH je v ňom uvedená
+  iba informatívne, colnému úradu sa neplatí,
+- **dátum dodania** je deň prepustenia tovaru; podľa neho ide daň aj
+  odpočet do priznania (nie podľa dňa prijatia dokladu),
+- na úhradu colnému úradu je **iba clo**.
+
+V priznaní je základ dane v r. 11c – 11e a daň v r. 12c – 12e (podľa
+sadzby), odpočítaná daň v r. 18 – 19 a zároveň v r. 23a – 23c. Ak nemáte
+nárok na odpočet, daň sa prizná, ale neodpočíta. Do kontrolného výkazu sa
+samozdanenie pri dovoze neuvádza. V podvojnom účtovníctve sa doklad
+zaúčtuje predkontáciou **FP-CLO-SAMO** (pri tovare na sklad
+**FP-CLO-SAMO-SKLAD**): clo MD 501 / D 379, daň MD 343 / D 343.
+
+Dovoz oslobodený od dane Fiškus do priznania nezaraďuje — ak ho máte,
+doplňte ho v priznaní ručne. Faktúru dodávateľa z tretej krajiny
+neoznačujte ako prenesenie daňovej povinnosti; priznanie na to upozorní.

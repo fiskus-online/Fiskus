@@ -11,6 +11,13 @@ tags: [prehľad]
 Verzie sú značky v repozitári (`v0.2.0`). Podrobný zoznam funkcií po
 etapách je v [pláne vývoja](./ROADMAP.md).
 
+## 0.10.13
+
+- **DPH: dovoz s daňou uvedenou v priznaní (§ 84a).** Colné vyhlásenie
+  s voľbou Daň uvádzam v priznaní ide do r. 11c – 12e a odpočet do
+  r. 23a – 23c; colnému úradu sa platí iba clo. Pre platiteľov so
+  statusom schváleného hospodárskeho subjektu.
+
 ## 0.10.12
 
 - **Dochádzka: QR kód cez kameru tabletu.** V nastavení dochádzky
