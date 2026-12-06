@@ -378,6 +378,8 @@ export const api = {
   taxReturn: (cid, year) => request('GET', `/api/companies/${cid}/tax-return/${year}`),
   saveTaxReturn: (cid, year, input) => request('PUT', `/api/companies/${cid}/tax-return/${year}`, input),
   taxReturnXML: (cid, year, fetchImpl = globalThis.fetch) => download(`/api/companies/${cid}/tax-return/${year}/xml`, `DPFOB-${year}.xml`, fetchImpl),
+  corpTax: (cid, year) => request('GET', `/api/companies/${cid}/corp-tax/${year}`),
+  saveCorpTax: (cid, year, input) => request('PUT', `/api/companies/${cid}/corp-tax/${year}`, input),
   einvoice: (cid, id, fetchImpl = globalThis.fetch) => download(`/api/companies/${cid}/invoices/${id}/ubl`, 'e-faktura.xml', fetchImpl),
 
   codes: () => request('GET', '/api/codes'),

@@ -168,6 +168,51 @@ nahradí, takže po doplnení kurzu alebo pohybov stačí kliknúť znova.
 ![Kurzové rozdiely k 31. 12. — pohľadávka, záväzok a pokladnica v cudzej mene](../obrazky/kurzove-rozdiely.webp)
 *Kurzové rozdiely k 31. 12.: pohľadávka, záväzok a pokladnica v CZK*
 
+## Daň z príjmov právnickej osoby
+
+Obrazovka **Dane → Daň z príjmov PO** vypočíta daň firmy za rok
+z hlavnej knihy. Je to podklad k priznaniu — riadky tlačiva vyplníte na
+portáli finančnej správy. Výpočet ide v tomto poradí:
+
+1. **Výsledok hospodárenia pred zdanením** — výnosy mínus náklady
+   z hlavnej knihy. Účty dane z príjmov (59x) sa nepočítajú.
+2. **Úpravy výsledku.** Fiškus sám pripočíta náklady a odpočíta výnosy na
+   účtoch, ktoré má účtový rozvrh označené ako nedaňové (napr. 513
+   reprezentácia, 543 dary, 545 pokuty). Ostatné položky doplníte ručne:
+   neuhradené služby, rozdiel účtovných a daňových odpisov, nadlimitné
+   cestovné a podobne. Ak chcete zadať všetko sami, zapnite **Nedaňové
+   účty z rozvrhu nepoužiť**.
+3. **Odpočet daňovej straty.** Zadáte neodpočítaný zostatok straty
+   z každého z posledných piatich rokov. Fiškus odpočíta od najstaršej:
+   mikrodaňovník do výšky základu dane, ostatní najviac do polovice.
+   Menej odpočítate poľom **Odpočítať najviac**.
+4. **Sadzba** podľa zdaniteľných príjmov: 10 % do 100 000 €, 21 % do
+   5 000 000 €, nad túto sumu 24 %. Fiškus berie výnosy z účtovníctva;
+   ak sa zdaniteľné príjmy líšia (napr. oslobodené príjmy), zadajte ich.
+5. **Minimálna daň** podľa príjmov: 340 € do 50 000 €, 960 € do
+   250 000 €, 1 920 € do 500 000 €, 3 840 € nad 500 000 € a za rok 2026
+   11 520 € nad 5 000 000 €. Platí sa aj pri strate. Rozdiel oproti
+   vypočítanej dani Fiškus ukáže ako sumu na zápočet v ďalších troch
+   rokoch; zostatky z minulých rokov zadáte a započítajú sa na daň, ktorá
+   minimálnu daň prevyšuje.
+6. **Zaplatené preddavky** a výsledná **daň na úhradu** alebo
+   **preplatok**. Pod výpočtom je aj to, či a aké preddavky sa platia
+   v ďalšom roku (daň nad 5 000 € štvrťročne, nad 16 600 € mesačne).
+
+Čo zákon viaže na ďalšie podmienky, rozhodujete vy:
+
+| Nastavenie | Voľby |
+| --- | --- |
+| Mikrodaňovník | podľa príjmov (do 50 000 €), áno, nie — napríklad pri prepojených osobách |
+| Minimálna daň | plná, polovičná (najmenej 20 % zamestnancov so zdravotným postihnutím), neplatí sa (prvý rok novej firmy, likvidácia, konkurz) |
+
+Úpravy sa ukladajú pre firmu a rok. **Tlačiť** vytlačí samotný výpočet.
+
+:::note[Obmedzenia]
+Výpočet je pre zdaňovacie obdobie kalendárny rok 2025 a 2026. XML na
+načítanie do formulára a zaúčtovanie dane (591/341) zatiaľ robíte ručne.
+:::
+
 :::tip[Úloha: od faktúry k súvahe]
 V ukážkovej firme prepnite druh účtovníctva na podvojné. Nájdite jednu
 vydanú faktúru v účtovnom denníku, sledujte jej zápis na účte 311

@@ -386,6 +386,8 @@ func (s *Server) Handler() http.Handler {
 	need("GET /api/companies/{cid}/tax-return/{year}", auth.PermLedgerRead, s.getTaxReturn)
 	need("PUT /api/companies/{cid}/tax-return/{year}", auth.PermLedgerWrite, s.putTaxReturn)
 	need("GET /api/companies/{cid}/tax-return/{year}/xml", auth.PermLedgerRead, s.taxReturnXML)
+	need("GET /api/companies/{cid}/corp-tax/{year}", auth.PermLedgerRead, s.getCorpTax)
+	need("PUT /api/companies/{cid}/corp-tax/{year}", auth.PermLedgerWrite, s.putCorpTax)
 	// domácnosť
 	need("GET /api/companies/{cid}/household/accounts", auth.PermLedgerRead, s.hhAccounts)
 	need("POST /api/companies/{cid}/household/accounts", auth.PermLedgerWrite, s.hhSaveAccount)

@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import { advanceText, carryYears, corpTaxForm, corpTaxPayload, nextCarryYear, usedText } from './corptax.js'
+
+describe('corpTaxForm a corpTaxPayload', () => {
+  it.each([
+    ['prázdne', {}, { micro: 'auto', minTax: 'full', taxableRevenue: null, lossLimit: null, prepaid: null, add: [] }],
+    ['voľby z API', { micro: 'no', minTax: 'half', taxableRevenue: '0', lossLimit: '1000.50', prepaid: '200' }, { micro: 'no', minTax: 'half', taxableRevenue: 0, lossLimit: 1000.5, prepaid: 200 }],
+    ['položky a prenosy', { add: [{ text: 'A', amount: '10' }], losses: [{ year: 2024, left: '500' }] }, { add: [{ text: 'A', amount: 10 }], losses: [{ year: 2024, left: 500 }] }],
+  ])('%s', (_, input, want) => {
+    expect(corpTaxForm(input)).toMatchObject(want)
+  })
+
+  it('payload: predvolené voľby sú prázdne, sumy reťazce, prázdne riadky preč', () => {
+    const f = corpTaxForm({})
+    f.add.push({ text: 'Neuhradené služby', amount: 150 }, { text: '', amount: null })
+    f.losses.push({ year: 2024, left: 5000 }, { year: 2023, left: null })
+    f.prepaid = 200
+    expect(corpTaxPayload(f)).toEqual({
+      ignoreBook: false,
+      add: [{ text: 'Neuhradené služby', amount: '150' }],
+      sub: [],
+      taxableRevenue: null,
+      micro: '',
+      losses: [{ year: 2024, left: '5000' }],
+      lossLimit: null,
+      reliefs: '0',
+      minTax: '',
+      credits: [],
+      prepaid: '200',
+    })
+  })
+
+  it('payload: zvolené hodnoty a nulový limit ostanú', () => {
+    const f = { ...corpTaxForm({ micro: 'yes', minTax: 'none' }), lossLimit: 0, taxableRevenue: 99000 }
+    expect(corpTaxPayload(f)).toMatchObject({ micro: 'yes', minTax: 'none', lossLimit: '0', taxableRevenue: '99000' })
+  })
+
+  it('payload: riadok so sumou bez textu sa pošle (server vypýta text)', () => {
+    const f = corpTaxForm({})
+    f.sub.push({ text: '', amount: 5 })
+    expect(corpTaxPayload(f).sub).toEqual([{ text: '', amount: '5' }])
+  })
+})
+
+describe('prenosy', () => {
+  it('roky od najnovšieho', () => {
+    expect(carryYears(2026, 3).map((o) => o.value)).toEqual([2025, 2024, 2023])
+  })
+  it.each([
+    [[], 2025],
+    [[{ year: 2025 }], 2024],
+    [[{ year: 2025 }, { year: 2024 }, { year: 2023 }], null],
+  ])('ďalší voľný rok %#', (rows, want) => {
+    expect(nextCarryYear(2026, 3, rows)).toBe(want)
+  })
+  it.each([
+    [{ year: 2024, used: '4000', left: '0', last: 2029 }, '2024: použité 4 000,00 €'],
+    [{ year: 2025, used: '7000', left: '8000', last: 2030 }, '2025: použité 7 000,00 €, zostáva 8 000,00 € (najneskôr za rok 2030)'],
+  ])('text použitia %#', (u, want) => {
+    expect(usedText(u).replace(/\s/g, ' ')).toBe(want)
+  })
+})
+
+describe('advanceText', () => {
+  it.each([
+    [{ kind: '', amount: '0' }, 'V roku 2027 sa preddavky na daň neplatia.'],
+    [{ kind: 'quarter', amount: '2500' }, 'V roku 2027 sa platia preddavky 2 500,00 € štvrťročne.'],
+    [{ kind: 'month', amount: '2000' }, 'V roku 2027 sa platia preddavky 2 000,00 € mesačne.'],
+  ])('%#', (a, want) => {
+    expect(advanceText(a, 2026).replace(/\s/g, ' ')).toBe(want)
+  })
+})

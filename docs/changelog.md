@@ -13,6 +13,11 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Daň z príjmov právnickej osoby.** Nová obrazovka Dane → Daň
+  z príjmov PO: výsledok hospodárenia a nedaňové účty z hlavnej knihy,
+  vlastné úpravy základu dane, odpočet straty, sadzba 10/21/24 %,
+  minimálna daň a jej zápočet, preddavky a daň na úhradu. Mikrodaňovníka
+  a výnimky z minimálnej dane si nastavíte.
 - **Kniha jázd: DPH zo súkromných jázd.** Pri vozidle s plným odpočtom
   DPH zapnete zdanenie súkromných jázd (§ 9 ods. 2): priznanie každé
   obdobie vypočíta daň z nákladov na vozidlo podľa podielu súkromných
