@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/fiskus-online/fiskus/backend/internal/calloff"
 	"github.com/fiskus-online/fiskus/backend/internal/invoice"
 	"github.com/fiskus-online/fiskus/backend/internal/money"
 )
@@ -72,7 +73,7 @@ func SVXML(r Return, tp Taxpayer, declared invoice.Date) []byte {
 		w.el("rok", "")
 	}
 	w.raw("</datumVyhlasenia></hlavicka><telo>")
-	for start := 0; start < len(r.SV); start += svPerPage {
+	for start := 0; start < len(r.SV) || start < len(r.SV2); start += svPerPage {
 		w.raw("<strana>")
 		for i := start; i < start+svPerPage; i++ {
 			w.raw("<zaznam>")
@@ -90,12 +91,21 @@ func SVXML(r Return, tp Taxpayer, declared invoice.Date) []byte {
 			}
 			w.raw("</zaznam>")
 		}
-		for i := 0; i < svPerPage; i++ {
+		// II. časť: call-off stock — bez hodnoty; vrátenie sa označí „x“
+		for i := start; i < start+svPerPage; i++ {
+			var l calloff.SVLine
+			if i < len(r.SV2) {
+				l = r.SV2[i]
+			}
+			back := ""
+			if l.Return {
+				back = "x"
+			}
 			w.raw("<zaznamCast2>")
-			w.el("kodStatu", "")
-			w.el("idCislo", "")
-			w.el("idCislo2", "")
-			w.el("vratenieTovaru", "")
+			w.el("kodStatu", l.Country)
+			w.el("idCislo", l.VATID)
+			w.el("idCislo2", l.OldID)
+			w.el("vratenieTovaru", back)
 			w.el("oprava", "")
 			w.raw("</zaznamCast2>")
 		}
