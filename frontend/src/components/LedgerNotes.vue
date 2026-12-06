@@ -1,6 +1,6 @@
 <script setup>
-// Poznámky k účtovnej závierke malej účtovnej jednotky (Úč POD 3-01):
-// text zadáva účtovná jednotka, Fiškus navrhne zásady oceňovania
+// Poznámky k účtovnej závierke malej (Úč POD 3-01) alebo mikro účtovnej
+// jednotky (Úč MÚJ 3-01) podľa vzoru závierky: text zadáva účtovná jednotka, Fiškus navrhne zásady oceňovania
 // a prehľad čísel pripojí pri tlači.
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -14,7 +14,7 @@ import FormField from './FormField.vue'
 import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { fromISODate, toISODate } from '../lib/format.js'
-import { notesBody, notesForm } from '../lib/notes.js'
+import { isMicro, notesBody, notesForm, notesMark } from '../lib/notes.js'
 
 const props = defineProps({ year: { type: Number, required: true }, canWrite: { type: Boolean, default: false } })
 const router = useRouter()
@@ -36,7 +36,7 @@ async function load() {
 }
 watch(() => [props.year, session.companyId], load, { immediate: true })
 const dirty = computed(() => notes.value && JSON.stringify(f.value) !== saved.value)
-const small = computed(() => notes.value?.form === 'pod')
+const micro = computed(() => isMicro(notes.value))
 const approved = computed({
   get: () => fromISODate(f.value.prevApproved),
   set: (d) => (f.value.prevApproved = d ? toISODate(d) : ''),
@@ -68,14 +68,12 @@ const usePolicies = () => (f.value.policies = notes.value?.defaultPolicies ?? ''
 
 <template>
   <section class="sheet notes">
-    <p v-if="notes && !small" class="hint">
-      Poznámky sú pripravené pre malú účtovnú jednotku (Úč POD 3-01). Vzor závierky zvolíte na karte Súvaha.
-    </p>
-    <template v-else-if="notes">
+    <template v-if="notes">
       <div class="bar">
         <p class="hint">
-          Poznámky Úč POD 3-01 k závierke {{ year }}. Prázdnu časť Fiškus do poznámok neuvedie. Prehľad súvahy a výkazu ziskov a strát
-          s minulým rokom pripojí sám.
+          Poznámky {{ notesMark(notes) }} k závierke {{ year }} — osnova sa riadi vzorom závierky zvoleným na karte Súvaha. Prázdnu časť Fiškus
+          do poznámok neuvedie.
+          <template v-if="!micro">Prehľad súvahy a výkazu ziskov a strát s minulým rokom pripojí sám.</template>
         </p>
         <div class="acts">
           <Button label="Tlačiť / PDF" icon="pi pi-print" size="small" severity="secondary" outlined :disabled="dirty" @click="print" />
@@ -83,6 +81,57 @@ const usePolicies = () => (f.value.policies = notes.value?.defaultPolicies ?? ''
         </div>
       </div>
 
+      <template v-if="micro">
+        <fieldset class="form-section" :disabled="!canWrite">
+          <legend>Čl. I. Všeobecné údaje</legend>
+          <div class="form-grid">
+            <FormField label="Priemerný prepočítaný počet zamestnancov" :error="errors.employees"><InputText v-model="f.employees" fluid /></FormField>
+            <FormField label="Konsolidovaný celok" :span="2" hint="Iba ak je firma dcérskou alebo materskou účtovnou jednotkou: obchodné meno a sídlo konsolidujúcej jednotky, oslobodenie od konsolidácie">
+              <Textarea v-model="f.group" rows="2" auto-resize fluid />
+            </FormField>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-section" :disabled="!canWrite">
+          <legend>Čl. II. Informácie o prijatých postupoch</legend>
+          <label class="check"><Checkbox v-model="f.notGoingConcern" binary /> <span>Firma nebude nepretržite pokračovať v činnosti (likvidácia, zrušenie)</span></label>
+          <FormField label="Spôsob oceňovania a odpisový plán" :hint="f.policies ? '' : 'Prázdne = návrh Fiškusu podľa nastavení programu (zobrazený nižšie)'">
+            <Textarea v-model="f.policies" rows="5" auto-resize fluid :placeholder="notes.defaultPolicies" />
+          </FormField>
+          <Button v-if="canWrite && !f.policies" label="Upraviť návrh Fiškusu" text size="small" @click="usePolicies" />
+          <FormField label="Zmeny účtovných zásad a metód" hint="Dôvod zmeny a jej vplyv na majetok, záväzky, vlastné imanie a výsledok hospodárenia">
+            <Textarea v-model="f.policyChanges" rows="2" auto-resize fluid />
+          </FormField>
+          <FormField label="Dotácie a ich účtovanie"><Textarea v-model="f.subsidies" rows="2" auto-resize fluid /></FormField>
+          <FormField label="Opravy významných chýb minulých období"><Textarea v-model="f.errors" rows="2" auto-resize fluid /></FormField>
+        </fieldset>
+
+        <fieldset class="form-section" :disabled="!canWrite">
+          <legend>Čl. III. Súvaha a výkaz ziskov a strát</legend>
+          <div class="form-grid">
+            <FormField label="Náklady a výnosy mimoriadneho rozsahu alebo výskytu" :span="2"><Textarea v-model="f.unusual" rows="2" auto-resize fluid /></FormField>
+            <FormField label="Záväzky so splatnosťou nad 5 rokov (€)" :error="errors.liabilities5y"><InputText v-model="f.liabilities5y" inputmode="decimal" fluid /></FormField>
+            <FormField label="Zabezpečené záväzky (výška, spôsob zabezpečenia)" :span="2"><Textarea v-model="f.secured" rows="2" auto-resize fluid /></FormField>
+            <FormField label="Vlastné akcie a podiely" :span="2" hint="Dôvod nadobudnutia, počet, menovitá hodnota a stav k 31. 12.">
+              <Textarea v-model="f.ownShares" rows="2" auto-resize fluid />
+            </FormField>
+            <FormField label="Záruky, pôžičky a plnenia členom štatutárneho a iných orgánov" :span="2" hint="Vrátane úrokovej sadzby, podmienok a súm použitých na súkromné účely">
+              <Textarea v-model="f.bodies" rows="2" auto-resize fluid />
+            </FormField>
+            <FormField label="Finančné povinnosti mimo súvahy (operatívny prenájom, nečerpané úvery)" :span="2"><Textarea v-model="f.offBalance" rows="2" auto-resize fluid /></FormField>
+            <FormField label="Podmienené záväzky (súdne spory, záruky, ručenie)" :span="2"><Textarea v-model="f.contingent" rows="2" auto-resize fluid /></FormField>
+            <FormField label="Výlučné alebo osobitné práva na služby vo verejnom záujme" :span="2"><Textarea v-model="f.publicService" rows="2" auto-resize fluid /></FormField>
+          </div>
+        </fieldset>
+
+        <fieldset class="form-section" :disabled="!canWrite">
+          <legend>Ďalšie informácie (nepovinné)</legend>
+          <FormField label="Významné udalosti po 31. 12. do zostavenia závierky"><Textarea v-model="f.events" rows="2" auto-resize fluid /></FormField>
+          <FormField label="Ostatné informácie"><Textarea v-model="f.other" rows="2" auto-resize fluid /></FormField>
+        </fieldset>
+      </template>
+
+      <template v-else>
       <fieldset class="form-section" :disabled="!canWrite">
         <legend>Čl. I. Všeobecné údaje</legend>
         <div class="form-grid">
@@ -130,6 +179,7 @@ const usePolicies = () => (f.value.policies = notes.value?.defaultPolicies ?? ''
         <FormField label="Významné udalosti po 31. 12. do zostavenia závierky"><Textarea v-model="f.events" rows="2" auto-resize fluid /></FormField>
         <FormField label="Ostatné informácie"><Textarea v-model="f.other" rows="2" auto-resize fluid /></FormField>
       </fieldset>
+      </template>
     </template>
   </section>
 </template>
