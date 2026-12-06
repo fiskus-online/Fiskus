@@ -24,6 +24,7 @@ import Companies from './views/Companies.vue'
 import VatReturn from './views/VatReturn.vue'
 import TaxReturn from './views/TaxReturn.vue'
 import CorpTax from './views/CorpTax.vue'
+import CallOff from './views/CallOff.vue'
 import Bank from './views/Bank.vue'
 import AiAccess from './views/AiAccess.vue'
 import Cash from './views/Cash.vue'
@@ -137,6 +138,7 @@ export const modules = [
       { path: '/dph', vat: true, label: 'Priznanie DPH', icon: 'pi-percentage', ready: true, perm: 'vat.read' },
       { path: '/kontrolny-vykaz', vat: true, label: 'Kontrolný výkaz', icon: 'pi-list-check', ready: true, perm: 'vat.read' },
       { path: '/suhrnny-vykaz', vat: true, label: 'Súhrnný výkaz', icon: 'pi-globe', ready: true, perm: 'vat.read' },
+      { path: '/call-off-stock', vat: true, label: 'Call-off stock', icon: 'pi-warehouse', ready: true, perm: 'vat.read' },
       { path: '/dan-z-prijmov', label: 'Daň z príjmov', icon: 'pi-calculator', ready: true, perm: 'ledger.read', book: 'simple' },
       { path: '/dan-z-prijmov-po', label: 'Daň z príjmov PO', icon: 'pi-calculator', ready: true, perm: 'ledger.read', book: 'double' },
     ],
@@ -285,6 +287,7 @@ export const router = createRouter({
     { path: '/dan-z-prijmov', component: TaxReturn, meta: { title: 'Daň z príjmov FO (typ B)', perm: 'ledger.read' } },
     { path: '/dan-z-prijmov-po', component: CorpTax, meta: { title: 'Daň z príjmov právnickej osoby', perm: 'ledger.read' } },
     { path: '/suhrnny-vykaz', component: VatReturn, props: { tab: 'sv' }, meta: { title: 'Súhrnný výkaz', perm: 'vat.read' } },
+    { path: '/call-off-stock', component: CallOff, meta: { title: 'Call-off stock', perm: 'vat.read' } },
     { path: '/firmy', component: Companies, meta: { settings: true, title: 'Firmy a domácnosti', superAdmin: true, noCompany: true } },
     { path: '/audit', component: AuditLog, meta: { title: 'Audit', perm: 'audit.read' } },
     ...placeholderRoutes,

@@ -22,6 +22,7 @@ import { contractLabel, employeeName, insurerLabel, leaveKindLabel } from './pay
 import { absenceText, clock, stateInfo } from './attendance.js'
 import { eurBalance, eurSummary, isForeignCurrency, purchaseEUR, sourceLabel } from './fx.js'
 
+import { sideShort, statusLabel, sv2Kind } from './calloff.js'
 const t = (header, value, width) => ({ header, value, width })
 const money = (header, value) => ({ header, value, type: 'money', width: 14 })
 const date = (header, value) => ({ header, value, type: 'date', width: 12 })
@@ -987,4 +988,36 @@ export const settlementColumns = [
   money('Bonus vyplatený €', (r) => r.rows['10']),
   money('Preddavky €', (r) => r.rows['18']),
   money('Zrazí (+) / vráti (−) €', (r) => r.result),
+]
+
+export const callOffColumns = [
+  t('Strana', (r) => sideShort(r.side), 16),
+  t('Partner', (r) => r.partner, 28),
+  t('IČ DPH', (r) => r.vatId, 16),
+  date('Odoslané', (r) => r.sent),
+  date('Skončenie prepravy', (r) => r.arrived),
+  date('Lehota do', (r) => r.deadline),
+  t('Tovar', (r) => r.goods, 30),
+  t('Množstvo', (r) => r.quantity, 12),
+  money('Hodnota', (r) => r.value),
+  t('Sklad', (r) => r.warehouse, 26),
+  t('IČ DPH skladu', (r) => r.keeper, 16),
+  date('Nahradenie odberateľa', (r) => r.replacedOn),
+  t('Nový odberateľ', (r) => r.newPartner, 26),
+  t('IČ DPH nového odberateľa', (r) => r.newVatId, 16),
+  date('Vrátené', (r) => r.returnedOn),
+  date('Prevzaté', (r) => r.suppliedOn),
+  t('Stav', (r) => statusLabel(r.status), 16),
+  t('Poznámka', (r) => r.note, 28),
+]
+
+export const sv2Columns = [
+  t('Štát', (l) => l.country, 6),
+  t('IČ DPH odberateľa', (l) => l.vatId, 16),
+  t('IČ DPH pôvodného odberateľa', (l) => l.oldVatId, 16),
+  t('Vrátenie tovaru', (l) => (l.return ? 'x' : ''), 8),
+  t('Udalosť', (l) => sv2Kind(l), 20),
+  t('Odberateľ', (l) => l.name, 28),
+  date('Dátum', (l) => l.date),
+  t('Tovar', (l) => l.goods, 30),
 ]

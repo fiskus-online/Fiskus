@@ -62,7 +62,7 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Trojstranný obchod (§ 45): prvý odberateľ — faktúra s textom, SV kód 1, mimo priznania; druhý odberateľ — r. 11–12, odpočet, KV B.1
 - [x] Dovoz tovaru z tretej krajiny s DPH zaplatenou colnému úradu: odpočet r. 18–19, z toho r. 22–23, bez KV
 - [x] Dovoz s uplatnením dane v priznaní (§ 84a ods. 3): r. 11c–12e, odpočet r. 23a–23c, bez KV, colnému úradu iba clo, predkontácia FP-CLO-SAMO
-- [ ] Call-off stock (§ 8a, § 11a)
+- [x] Call-off stock (§ 8a, § 11a): záznamy podľa § 70 pre dodávateľa aj odberateľa, lehota 12 mesiacov so stavom, nahradenie odberateľa a vrátenie tovaru, II. časť súhrnného výkazu a XML
 - [x] Dobropisy od tuzemských dodávateľov: oprava odpočítanej dane v r. 28 a riadky C.2 (číslo pôvodnej faktúry)
 - [x] Pomerné odpočítanie DPH (§ 50): spoločné nákupy (prijaté faktúry, bloky) s predbežným koeficientom roka, ročný koeficient z plnení vo Fiškuse (alebo ručne), vysporiadanie v poslednom období roka v r. 18–19, prepočet pri zmene koeficientu v nepodaných obdobiach
 - [x] Dobropisy pri prenesení daňovej povinnosti (služby zo zahraničia, tuzemské § 69 ods. 12): zníženie samozdanenia v r. 09–10 a odpočtu v r. 18–19, C.2 v období prijatia

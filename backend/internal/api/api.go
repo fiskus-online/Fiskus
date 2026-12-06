@@ -571,6 +571,10 @@ func (s *Server) Handler() http.Handler {
 	need("GET /api/companies/{cid}/vat/coefficient/{year}", auth.PermVATRead, s.vatCoefficient)
 	need("PUT /api/companies/{cid}/vat/coefficient/{year}", auth.PermLedgerWrite, s.setVATCoefficient)
 	need("GET /api/companies/{cid}/vat/{kind}", auth.PermVATRead, s.vatExport)
+	need("GET /api/companies/{cid}/call-off", auth.PermVATRead, s.listCallOff)
+	need("POST /api/companies/{cid}/call-off", auth.PermLedgerWrite, s.saveCallOff)
+	need("PUT /api/companies/{cid}/call-off/{id}", auth.PermLedgerWrite, s.saveCallOff)
+	need("DELETE /api/companies/{cid}/call-off/{id}", auth.PermLedgerWrite, s.deleteCallOff)
 	open("GET /api/audit", s.allAudit)
 	open("GET /api/audit/verify", s.verifyAudit)
 

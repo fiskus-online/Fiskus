@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/fiskus-online/fiskus/backend/internal/calloff"
 	"strings"
 	"time"
 
@@ -92,7 +93,12 @@ func (a *App) VATReturnWith(ctx context.Context, companyID int64, period string,
 	if err != nil {
 		return vatreturn.Return{}, c, err
 	}
-	r := vatreturn.Compute(vatreturn.Input{Period: p, Invoices: invs, Purchases: purs, CashDocs: cashDocs, ExcessCarried: excess, Coef: coef, Adjustments: adj, PrivateUse: private})
+	book, err := a.callOffBook(ctx, companyID)
+	if err != nil {
+		return vatreturn.Return{}, c, err
+	}
+	r := vatreturn.Compute(vatreturn.Input{Period: p, Invoices: invs, Purchases: purs, CashDocs: cashDocs, ExcessCarried: excess, Coef: coef, Adjustments: adj, PrivateUse: private,
+		CallOff: calloff.SVLines(book.List, p.Start(), p.End())})
 	r.Warnings = append(r.Warnings, privateWarns...)
 	if err := r.Apply(o); err != nil {
 		return r, c, &invoice.ValidationError{Fields: []invoice.FieldError{{Field: "kind", Message: err.Error()}}}

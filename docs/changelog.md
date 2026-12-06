@@ -13,6 +13,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Call-off stock.** Nová obrazovka Dane → Call-off stock na záznamy
+  o tovare v sklade pre vopred známeho odberateľa (§ 8a, § 11a): lehota
+  12 mesiacov so stavom a upozornením, nahradenie odberateľa, vrátenie.
+  Dodávateľské záznamy plnia II. časť súhrnného výkazu aj jeho XML.
 - **Daň z príjmov právnickej osoby.** Nová obrazovka Dane → Daň
   z príjmov PO: výsledok hospodárenia a nedaňové účty z hlavnej knihy,
   vlastné úpravy základu dane, odpočet straty, sadzba 10/21/24 %,

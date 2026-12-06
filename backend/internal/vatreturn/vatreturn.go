@@ -16,6 +16,7 @@ package vatreturn
 
 import (
 	"fmt"
+	"github.com/fiskus-online/fiskus/backend/internal/calloff"
 	"strings"
 	"unicode"
 
@@ -176,14 +177,16 @@ type Return struct {
 	KV        KV        `json:"kv"`
 	// Iba pri dodatočnom priznaní: dodatočný KV (opravované riadky voči
 	// podanému KV) alebo dôvod, prečo ho Fiškus nevie zostaviť.
-	KVFix     *KV       `json:"kvFix,omitempty"`
-	KVFixNote string    `json:"kvFixNote,omitempty"`
-	KVBase    string    `json:"kvBase,omitempty"` // s čím sa porovnávalo (záznam podania / súbor XML)
-	SV        []SVLine  `json:"sv"`               // súhrnný výkaz
-	Warnings  []Warning `json:"warnings"`
-	Invoices  int       `json:"invoices"`  // počet zahrnutých vydaných dokladov
-	Purchase  int       `json:"purchases"` // počet zahrnutých prijatých faktúr
-	Cash      int       `json:"cash"`      // počet zahrnutých pokladničných dokladov s DPH
+	KVFix     *KV      `json:"kvFix,omitempty"`
+	KVFixNote string   `json:"kvFixNote,omitempty"`
+	KVBase    string   `json:"kvBase,omitempty"` // s čím sa porovnávalo (záznam podania / súbor XML)
+	SV        []SVLine `json:"sv"`               // súhrnný výkaz
+	// SV2 je II. časť súhrnného výkazu: tovar v režime call-off stock.
+	SV2      []calloff.SVLine `json:"sv2"`
+	Warnings []Warning        `json:"warnings"`
+	Invoices int              `json:"invoices"`  // počet zahrnutých vydaných dokladov
+	Purchase int              `json:"purchases"` // počet zahrnutých prijatých faktúr
+	Cash     int              `json:"cash"`      // počet zahrnutých pokladničných dokladov s DPH
 	// Turnover sú plnenia obdobia pre koeficient podľa § 50 ods. 2.
 	Turnover Turnover `json:"turnover"`
 	// Coef je vysporiadanie pomerného odpočítania za rok (§ 50 ods. 4)
@@ -233,6 +236,8 @@ type CoefAdjustment struct {
 
 // Input sú podklady pre výpočet.
 type Input struct {
+	// CallOff sú riadky II. časti súhrnného výkazu za obdobie (call-off stock).
+	CallOff   []calloff.SVLine
 	Period    Period
 	Invoices  []invoice.Invoice
 	Purchases []purchase.Purchase
@@ -293,7 +298,8 @@ func noSpaces(s string) string { return strings.Join(strings.Fields(s), "") }
 func Compute(in Input) Return {
 	ret := Return{Period: in.Period, Label: in.Period.Label(), Kind: KindRegular, Deadline: in.Period.Deadline(), Rows: map[string]money.Dec{}, KV: KV{
 		A1: []KVLine{}, A2: []KVA2{}, B1: []KVLine{}, B2: []KVLine{}, B32: []KVB3{}, C1: []KVCorrection{}, C2: []KVCorrection{},
-	}, SV: []SVLine{}, Warnings: []Warning{}}
+	}, SV: []SVLine{}, SV2: []calloff.SVLine{}, Warnings: []Warning{}}
+	ret.SV2 = append(ret.SV2, in.CallOff...)
 	add := func(row string, v money.Dec) { ret.Rows[row] = ret.Rows[row].Add(v) }
 	warn := func(doc, kind string, id int64, msg string) {
 		ret.Warnings = append(ret.Warnings, Warning{doc, kind, id, msg})

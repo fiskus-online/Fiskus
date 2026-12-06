@@ -20,7 +20,8 @@ import { defaultPeriod, dueDate, kindParams, lastKnownOf, periodOptions, returnK
 import DatePicker from 'primevue/datepicker'
 import { fromISODate, toISODate } from '../lib/format.js'
 import { matches, searchTerms } from '../lib/search.js'
-import { kvColumns, svColumns, vatRowColumns } from '../lib/columns.js'
+import { kvColumns, sv2Columns, svColumns, vatRowColumns } from '../lib/columns.js'
+import { sv2Kind } from '../lib/calloff.js'
 import { saveBlob } from '../lib/export.js'
 import { privateUseText } from '../lib/logbook.js'
 import ExportButton from '../components/ExportButton.vue'
@@ -183,6 +184,10 @@ const SV_CODES = { 0: 'tovar', 1: 'trojstranný obchod', 2: 'služby' }
 const svRows = computed(() => {
   const terms = searchTerms(search.value)
   return (data.value?.sv ?? []).filter((l) => matches(terms, [l.country, l.vatId, l.name, l.value, SV_CODES[l.code]]))
+})
+const sv2Rows = computed(() => {
+  const terms = searchTerms(search.value)
+  return (data.value?.sv2 ?? []).filter((l) => matches(terms, [l.country, l.vatId, l.oldVatId, l.name, l.goods, sv2Kind(l)]))
 })
 // súhrnné riadky D.1 a D.2; v dodatočnom KV aj storno pôvodného
 const sumRows = (old, cur) => [old, cur].filter((x) => x && (x.count > 0 || x.fix))
@@ -352,7 +357,7 @@ async function downloadXML(which) {
           </IconField>
           <div class="spacer" />
           <ExportButton :name="`Súhrnný výkaz ${period}`" :columns="svColumns" :rows="svRows" />
-          <Button label="XML pre eDane" icon="pi pi-file-export" size="small" :loading="busyXML === 'sv'" :disabled="!data.sv.length" @click="downloadXML('sv')" />
+          <Button label="XML pre eDane" icon="pi pi-file-export" size="small" :loading="busyXML === 'sv'" :disabled="!data.sv.length && !data.sv2?.length" @click="downloadXML('sv')" />
         </div>
         <section class="kv">
           <h2>Dodania tovarov a služieb do iných štátov EÚ <span class="muted">{{ svRows.length }}</span></h2>
@@ -373,7 +378,34 @@ async function downloadXML(which) {
               </tbody>
             </table>
           </div>
+          <p v-else-if="sv2Rows.length" class="empty">V tomto období nie sú žiadne dodania do iných štátov EÚ — výkaz sa podáva pre II. časť.</p>
           <p v-else class="empty">V tomto období nie sú žiadne dodania do iných štátov EÚ — súhrnný výkaz sa nepodáva.</p>
+        </section>
+        <section v-if="data.sv2?.length" class="kv">
+          <h2>II. časť — tovar v režime call-off stock <span class="muted">{{ sv2Rows.length }}</span></h2>
+          <div class="toolbar">
+            <p class="muted">Zo záznamov <RouterLink to="/call-off-stock">Call-off stock</RouterLink>; hodnota sa neuvádza.</p>
+            <div class="spacer" />
+            <ExportButton :name="`Súhrnný výkaz ${period} – call-off stock`" :columns="sv2Columns" :rows="sv2Rows" />
+          </div>
+          <div v-if="sv2Rows.length" class="table-wrap">
+            <table class="lines">
+              <thead>
+                <tr><th>Štát</th><th>IČ DPH odberateľa</th><th>IČ DPH pôvodného</th><th>Udalosť</th><th>Odberateľ</th><th>Dátum</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="(l, i) in sv2Rows" :key="i">
+                  <td>{{ l.country }}</td>
+                  <td class="mono">{{ l.vatId }}</td>
+                  <td class="mono">{{ l.oldVatId }}</td>
+                  <td>{{ sv2Kind(l) }}</td>
+                  <td class="partner">{{ l.name }}</td>
+                  <td>{{ formatDate(l.date) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p v-else class="empty">Hľadaniu nevyhovuje žiadny riadok.</p>
         </section>
       </template>
 
