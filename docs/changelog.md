@@ -13,6 +13,12 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Kniha jázd: DPH zo súkromných jázd.** Pri vozidle s plným odpočtom
+  DPH zapnete zdanenie súkromných jázd (§ 9 ods. 2): priznanie každé
+  obdobie vypočíta daň z nákladov na vozidlo podľa podielu súkromných
+  kilometrov (r. 03 – 04, KV D.2).
+- **Kniha jázd: oprava.** Úprava existujúceho vozidla sa neuložila
+  (chyba „Neplatné JSON dáta“); nové vozidlo sa pridať dalo.
 - **DPH: dovoz s daňou uvedenou v priznaní (§ 84a).** Colné vyhlásenie
   s voľbou Daň uvádzam v priznaní ide do r. 11c – 12e a odpočet do
   r. 23a – 23c; colnému úradu sa platí iba clo. Pre platiteľov so

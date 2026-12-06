@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addPlace, chainOdometer, gpsDrafts, gpsToSave, isCoordName, limitedVAT, vatHint, blankTrip, filterFuel, filterTrips, fuelUnit, logbookPosting, methodHint, methodOptions, purposeSuggestions, returnTrip, tripRoute, tripTime, vehicleLabel } from './logbook.js'
+import { vehiclePayload, canTaxPrivate, privateAcqForm, privateAcqPayload, privateAcqOptions, privateUseText, privateVatHint, addPlace, chainOdometer, gpsDrafts, gpsToSave, isCoordName, limitedVAT, vatHint, blankTrip, filterFuel, filterTrips, fuelUnit, logbookPosting, methodHint, methodOptions, purposeSuggestions, returnTrip, tripRoute, tripTime, vehicleLabel } from './logbook.js'
 
 const trips = [
   { id: 1, date: '2026-10-01', from: 'Banská Bystrica', to: 'Zvolen', purpose: 'Montáž rozvádzača', kind: 'business', km: 25, driver: 'Ján' },
@@ -113,5 +113,39 @@ describe('import z GPS', () => {
     p = addPlace(p, [48.5767, 19.1263], 'Sklad Zvolen')
     expect(p).toEqual([{ name: 'Sklad Zvolen', lat: 48.5767, lon: 19.1263, radius: 300 }])
     expect(addPlace(p, [1, 2], '  ')).toBe(p)
+  })
+})
+
+describe('zdanenie súkromných jázd (§ 9 ods. 2)', () => {
+  it.each([
+    ['vozidlo firmy s knihou jázd', { ownership: 'business', method: 'log' }, true],
+    ['prenajaté s knihou jázd', { ownership: 'leased', method: 'log' }, true],
+    ['súkromné vozidlo', { ownership: 'private', method: 'log' }, false],
+    ['paušál na PHM', { ownership: 'business', method: 'flat' }, false],
+    ['bez vozidla', null, false],
+  ])('ponúka sa: %s', (_, v, out) => expect(canTaxPrivate(v)).toBe(out))
+
+  it('vysvetlenie podľa voľby', () => {
+    expect(privateVatHint({ privateVat: false })).toContain('Pri odpočte obmedzenom na 50 % sa nezdaňuje')
+    expect(privateVatHint({ privateVat: true, privateAcq: '' })).toContain('1/60 obstarávacej ceny')
+    expect(privateVatHint({ privateVat: true, privateAcq: 'none' })).not.toContain('1/60')
+    expect(privateVatHint({ privateVat: true })).toContain('D.2')
+    expect(privateAcqOptions.map((o) => o.value)).toEqual(['five', 'none'])
+    expect(privateVatHint({ privateVat: true, privateAcq: 'five' })).toContain('1/60 obstarávacej ceny')
+    // server pozná prázdnu hodnotu (5 rokov) a 'none'
+    expect([privateAcqForm(''), privateAcqForm(undefined), privateAcqForm('none')]).toEqual(['five', 'five', 'none'])
+    expect(privateAcqPayload({ privateVat: true, privateAcq: 'five' })).toBe('')
+    expect(privateAcqPayload({ privateVat: true, privateAcq: 'none' })).toBe('none')
+    expect(privateAcqPayload({ privateVat: false, privateAcq: 'none' })).toBe('')
+  })
+
+  it('vozidlo pre API je bez údajov iba na zobrazenie', () => {
+    expect(vehiclePayload({ id: 5, name: 'Dodávka', lastOdometer: 12040, trips: 3, fuels: 2, assetName: 'M001 Dodávka', privateVat: true })).toEqual({ id: 5, name: 'Dodávka', privateVat: true })
+    expect(vehiclePayload(undefined)).toEqual({})
+  })
+
+  it('riadok v priznaní', () => {
+    expect(privateUseText({ label: 'Dodávka (BB100AA)', base: '120.00', tax: '27.60', rate: 23, note: 'súkromne 200 z 1000 km (20,00 %); náklady 200,00 €' }))
+      .toBe('Dodávka (BB100AA): základ 120,00 €, daň 27,60 € (23 %) — súkromne 200 z 1000 km (20,00 %); náklady 200,00 €')
   })
 })

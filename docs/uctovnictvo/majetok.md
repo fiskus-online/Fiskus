@@ -164,7 +164,47 @@ DPH z kúpy sa berie z prijatej faktúry položky majetku; ak faktúru
 nemáte, zadajte ju pri vozidle (DPH z obstarania vozidla). Úprava je
 v priznaní vypísaná pod tabuľkou.
 
-Pri aute s plným odpočtom, ktoré sa neskôr použije aj súkromne, sa
-odpočet neupravuje — súkromné použitie sa zdaňuje ako dodanie služby
-(§ 9 ods. 2, základ dane = náklady na službu). Toto Fiškus nepočíta,
-dohodnite postup s účtovníkom.
+### Súkromné jazdy vozidlom s plným odpočtom DPH
+
+Ak ste si z vozidla a z nákladov naň odpočítali **celú** DPH (dodávka
+N1, auto kúpené pred rokom 2026, auto s výnimkou z 50 %) a jazdíte ním aj
+súkromne, odpočet sa neupravuje — súkromné použitie sa zdaňuje ako
+dodanie služby (§ 9 ods. 2 zákona o DPH), a to v každom zdaňovacom
+období, v ktorom ste vozidlo súkromne použili. Základom dane sú náklady
+na službu (§ 22 ods. 5).
+
+Pri vozidle zaškrtnite **Zdaňovať súkromné jazdy v priznaní k DPH**.
+Voľba sa ponúka pri vozidle v obchodnom majetku alebo prenajatom, ktoré
+má knihu jázd (nie paušál). Fiškus potom v každom priznaní vypočíta:
+
+**základ dane = (náklady na prevádzku + časť obstarávacej ceny) ×
+súkromné km / všetky km v období**
+
+| Zložka | Odkiaľ |
+|---|---|
+| Náklady na prevádzku | prijaté faktúry a pokladničné bloky priradené k vozidlu alebo použité pri tankovaní v knihe jázd, z ktorých ste odpočítali celú DPH (PHM, servis, pneumatiky, nájom) — základ bez DPH |
+| Časť obstarávacej ceny | vstupná cena z registra majetku × 1/60 za každý mesiac obdobia, počas 5 rokov od zaradenia; iba ak bola DPH z kúpy odpočítaná celá. DPH z kúpy sa berie z prijatej faktúry položky majetku alebo z poľa **DPH z obstarania vozidla**; ak nie je známa, obstarávacia cena sa neráta a priznanie na to upozorní |
+| Kilometre | služobné a súkromné jazdy z knihy jázd v období |
+
+Daň je základ × základná sadzba (23 %). V priznaní je v r. 03 – 04
+a v kontrolnom výkaze súhrnne v časti D.2 (plnenie bez faktúry). Pod
+tabuľkou priznania je výpočet rozpísaný.
+
+Príklad: dodávka za 24 000 € zaradená vo februári 2026, v októbri PHM
+200 € bez DPH, najazdených 800 km služobne a 200 km súkromne.
+(200 + 24 000 / 60) × 200 / 1 000 = 120 € základ, daň 27,60 €.
+
+Čo do základu nepatrí: náklady bez DPH (poistenie, daň z motorových
+vozidiel), nákupy bez odpočtu a nákupy s odpočtom obmedzeným na 50 % —
+pri nich sa súkromné použitie nezdaňuje vôbec.
+
+Zákon presne neurčuje, ako do nákladov zahrnúť kúpu vozidla. Fiškus ju
+rozkladá na 60 mesiacov (obdobie úpravy odpočítanej dane pri hnuteľnom
+majetku). Ak ste daň z kúpy neodpočítali, vozidlo je prenajaté, alebo
+s účtovníkom postupujete inak, zvoľte **Rátať aj obstarávaciu cenu: nie**
+— zdania sa iba náklady na prevádzku.
+
+Ak zdanenie zapnuté nemáte a vozidlo má v období súkromné jazdy aj
+náklady s plne odpočítanou DPH, priznanie na to upozorní. Druhá možnosť
+je odpočítať si z nákupov iba pomernú časť dane (odpočet v % na prijatej
+faktúre) — vtedy sa súkromné použitie nezdaňuje.

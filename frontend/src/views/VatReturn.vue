@@ -22,6 +22,7 @@ import { fromISODate, toISODate } from '../lib/format.js'
 import { matches, searchTerms } from '../lib/search.js'
 import { kvColumns, svColumns, vatRowColumns } from '../lib/columns.js'
 import { saveBlob } from '../lib/export.js'
+import { privateUseText } from '../lib/logbook.js'
 import ExportButton from '../components/ExportButton.vue'
 
 const props = defineProps({ tab: { type: String, default: 'dph' } })
@@ -331,6 +332,9 @@ async function downloadXML(which) {
         <p v-if="data.coef" class="coef-note">
           V r. 18 – 19 je vysporiadanie pomerného odpočítania za rok {{ data.coef.year }}: {{ formatMoney(data.coef.total) }}
           (ročný koeficient {{ data.coef.final }} %<template v-if="data.coef.provisional">, predbežný {{ data.coef.provisional }} %</template>, {{ data.coef.docs }} dokladov).
+        </p>
+        <p v-for="(u, i) in data.privateUse ?? []" :key="'pu' + i" class="coef-note">
+          V r. 01 – 04 a v KV D.2 je daň zo súkromného použitia vozidla (§ 9 ods. 2) — {{ privateUseText(u) }}.
         </p>
         <p v-for="(a, i) in data.adjustments ?? []" :key="'adj' + i" class="coef-note">
           V r. 18 – 19 je úprava odpočítanej dane — {{ a.label }}: {{ Number(a.tax) > 0 ? 'dodatočne odpočítateľná' : 'dodatočne neodpočítateľná' }}

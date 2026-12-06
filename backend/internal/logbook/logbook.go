@@ -102,6 +102,11 @@ type Vehicle struct {
 	// AcquiredVAT je daň z obstarania vozidla (DV v prílohe č. 1); prázdne
 	// = DPH z prijatej faktúry položky majetku.
 	AcquiredVAT money.Dec `json:"acquiredVat"`
+	// PrivateVAT: súkromné jazdy vozidla s plným odpočtom dane sa zdaňujú
+	// v priznaní k DPH (§ 9 ods. 2 zákona o DPH). PrivateAcq určuje, či sa
+	// do základu dane ráta aj obstarávacia cena (1/60 mesačne počas 5 rokov).
+	PrivateVAT bool       `json:"privateVat"`
+	PrivateAcq PrivateAcq `json:"privateAcq,omitempty"`
 }
 
 // Dôvody plného odpočtu DPH pri osobnom vozidle (§ 85n).
@@ -239,6 +244,20 @@ func (v *Vehicle) Validate() error {
 		default:
 			add("vatReason", "Vyberte dôvod plného odpočtu DPH")
 		}
+	}
+	if v.PrivateVAT {
+		// zdanenie súkromných jázd potrebuje kilometre z knihy jázd a vozidlo firmy
+		if v.Ownership == Private {
+			add("privateVat", "Súkromné vozidlo nie je v obchodnom majetku — daň z neho sa neodpočítava, súkromné jazdy sa nezdaňujú")
+		}
+		if v.Method != MethodLog {
+			add("privateVat", "Zdanenie súkromných jázd vychádza z knihy jázd — vyberte knihu jázd, nie paušál")
+		}
+		if v.PrivateAcq != AcqFiveYears && v.PrivateAcq != AcqNone {
+			add("privateAcq", "Vyberte, či sa do základu dane ráta obstarávacia cena")
+		}
+	} else {
+		v.PrivateAcq = AcqFiveYears
 	}
 	if len(fe) > 0 {
 		return &invoice.ValidationError{Fields: fe}

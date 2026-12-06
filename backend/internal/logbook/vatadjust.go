@@ -33,6 +33,10 @@ type Acquisition struct {
 	VAT      money.Dec    // DV: daň z obstarania vozidla
 	Rate     vat.Rate     // sadzba dane z obstarania
 	Sold     invoice.Date // predaj (dodanie) vozidla; prázdne = nepredané
+	// Cost je vstupná cena vozidla bez DPH z registra majetku, PurchaseID
+	// prijatá faktúra, ktorou bolo vozidlo obstarané.
+	Cost       money.Dec
+	PurchaseID int64
 }
 
 // VATAdjustment je úprava odpočítanej dane za rok (Tax kladná = dodatočne
