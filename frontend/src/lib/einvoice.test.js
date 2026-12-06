@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { postmanModes, sapiProviderOf, sentText, trackable } from './einvoice.js'
+import { postmanModes, problemsText, sapiProviderOf, sentText, trackable } from './einvoice.js'
 
 describe('postmanModes', () => {
   it.each([
@@ -35,3 +35,11 @@ it.each([
   [{ status: 'accepted' }, false],
   [undefined, false],
 ])('trackable %j', (e, want) => expect(trackable(e)).toBe(want))
+
+it.each([
+  [0, ''],
+  [undefined, ''],
+  [1, '1 porušené pravidlo Peppol — podrobnosti po načítaní'],
+  [3, '3 porušené pravidlá Peppol — podrobnosti po načítaní'],
+  [12, '12 porušených pravidiel Peppol — podrobnosti po načítaní'],
+])('problemsText %s', (n, want) => expect(problemsText(n)).toBe(want))

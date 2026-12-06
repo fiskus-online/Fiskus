@@ -17,6 +17,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   zamestnanca má obdobie rodičovskej dovolenky, mzdy nové pole
   Prevádzkové dôvody (hod.) s náhradou 60 – 100 % priemerného zárobku
   (percento v Sadzbách a pravidlách). Oboje ide do XML výkazu.
+- **E-faktúra: vlastná kontrola pravidiel.** Fiškus e-faktúru skontroluje
+  podľa hlavných pravidiel EN 16931 a Peppol aj bez poštára — pri
+  vytvorení, odoslaní aj pri prijatej (počet nálezov v schránke, znenie
+  nad konceptom). Pri dodaní do EÚ pribudol v e-faktúre štát dodania.
 - **Call-off stock.** Nová obrazovka Dane → Call-off stock na záznamy
   o tovare v sklade pre vopred známeho odberateľa (§ 8a, § 11a): lehota
   12 mesiacov so stavom a upozornením, nahradenie odberateľa, vrátenie.
