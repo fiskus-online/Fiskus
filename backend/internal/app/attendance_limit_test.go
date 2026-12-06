@@ -26,7 +26,7 @@ func TestAbsenceLimit(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			l := absenceLimit(attendance.Doctor, tc.day, tc.before, tc.month)
+			l := absenceLimit(attendance.Doctor, payroll.PaidLeaveDays, tc.day, tc.before, tc.month)
 			if l.LimitMinutes != tc.limit || l.PaidMinutes != tc.paid || l.OverMinutes != tc.over || l.BeforeMinutes != tc.before || l.MonthMinutes != tc.month {
 				t.Errorf("%+v, chcem limit %d, platené %d, nad limit %d", l, tc.limit, tc.paid, tc.over)
 			}
@@ -70,8 +70,8 @@ func TestAttendanceDoctorLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []AbsenceLimit{
-		{Kind: attendance.Doctor, LimitMinutes: 3360, BeforeMinutes: 2880, MonthMinutes: 600, PaidMinutes: 480, OverMinutes: 120},
-		{Kind: attendance.Escort, LimitMinutes: 3360, BeforeMinutes: 480, MonthMinutes: 180, PaidMinutes: 180, OverMinutes: 0},
+		{Kind: attendance.Doctor, Days: 7, LimitMinutes: 3360, BeforeMinutes: 2880, MonthMinutes: 600, PaidMinutes: 480, OverMinutes: 120},
+		{Kind: attendance.Escort, Days: 7, LimitMinutes: 3360, BeforeMinutes: 480, MonthMinutes: 180, PaidMinutes: 180, OverMinutes: 0},
 	}
 	for _, r := range v.Rows {
 		switch r.Employee.ID {
@@ -104,5 +104,24 @@ func TestAttendanceDoctorLimit(t *testing.T) {
 	jv, _ := a.Payroll(ctx, cid, 2026, 6)
 	if at := jv.Attendance[emp.ID]; !at.PaidHours.Equal(m.MustParse("32")) || !at.UnpaidHours.IsZero() {
 		t.Errorf("jún: platené %s, nad limit %s", at.PaidHours, at.UnpaidHours)
+	}
+
+	// vyšší limit z nastavenia firmy: lekár 8 dní → v decembri je všetko v limite (3 840 min)
+	if _, err = a.SavePayrollRules(ctx, cid, PayrollRulesInput{Rules: &payroll.WageRules{DoctorDays: 3}}); err == nil {
+		t.Error("limit pod zákonných 7 dní prešiel")
+	}
+	rv, err := a.SavePayrollRules(ctx, cid, PayrollRulesInput{Rules: &payroll.WageRules{DoctorDays: 8, OvertimeAvgFund: true}})
+	if err != nil || rv.Rules != (payroll.WageRules{DoctorDays: 8, EscortDays: 7, OvertimeAvgFund: true}) {
+		t.Fatalf("uloženie pravidiel: %v, %+v", err, rv.Rules)
+	}
+	v, _ = a.Attendance(ctx, cid, 2026, 12)
+	for _, r := range v.Rows {
+		if r.Employee.ID == emp.ID && (r.Limits[0].Days != 8 || r.Limits[0].LimitMinutes != 3840 || r.Limits[0].OverMinutes != 0 || r.Limits[1].Days != 7) {
+			t.Errorf("limity po zmene pravidiel: %+v", r.Limits)
+		}
+	}
+	pv, _ = a.Payroll(ctx, cid, 2026, 12)
+	if at := pv.Attendance[emp.ID]; !at.PaidHours.Equal(m.MustParse("13")) || !at.UnpaidHours.IsZero() || !pv.Rates.Rules.OvertimeAvgFund {
+		t.Errorf("po zmene pravidiel: platené %s, nad limit %s", at.PaidHours, at.UnpaidHours)
 	}
 }

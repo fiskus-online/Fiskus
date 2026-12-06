@@ -81,6 +81,19 @@ Príklad: mzda 1 450 €, fond 168 hodín, nadčas 6,25 hodiny, priemerný
 zárobok 8,3654 €/h → mzda za nadčas 53,94 €, zvýhodnenie 13,08 €
 (13,0709 € zaokrúhlené na centy nahor).
 
+Zákon neurčuje, ako sa pri mesačnej mzde vypočíta mzda za hodinu nadčasu,
+ani ako sa zvýhodnenie zaokrúhli. V **Mzdy → Sadzby a pravidlá… →
+Výpočet** si preto zvolíte:
+
+| Pravidlo | Predvolené | Druhá možnosť |
+|---|---|---|
+| **Mzda za hodinu nadčasu** | mesačná mzda / fond pracovného času daného mesiaca — v kratšom mesiaci je hodina drahšia | mesačná mzda / priemerný fond (týždenný pracovný čas × 52 / 12; pri 40 hodinách 173,33 h) — hodina stojí každý mesiac rovnako |
+| **Zaokrúhlenie zvýhodnení** | na centy nahor, v prospech zamestnanca | matematicky |
+
+Príklad vyššie pri priemernom fonde: 1 450 / 173,33 × 6,25 = 52,28 €.
+Zaokrúhlenie platí pre zvýhodnenie za nadčas aj za noc, sobotu, nedeľu
+a sviatok. Výpočet je vždy rozpísaný v poznámke na páske.
+
 Vyššiu sadzbu — 35 % pri rizikových prácach alebo dohodnutú v zmluve —
 nastavíte pre celú firmu v **Mzdy → Sadzby a pravidlá…** (pozri
 [Vlastné sadzby zvýhodnení](dochadzka.md#vlastne-sadzby-zvyhodneni)).

@@ -105,10 +105,10 @@ func TestPayrollCompTime(t *testing.T) {
 	}
 
 	// pravidlá firmy: lehota 6 mesiacov → vo februári ešte nie je po lehote
-	if _, err = a.SavePayrollRules(ctx, cid, payroll.Rates{}, &payroll.CompRules{Months: 40}); err == nil {
+	if _, err = a.SavePayrollRules(ctx, cid, PayrollRulesInput{Comp: &payroll.CompRules{Months: 40}}); err == nil {
 		t.Error("lehota 40 mesiacov prešla")
 	}
-	rv, err := a.SavePayrollRules(ctx, cid, payroll.Rates{}, &payroll.CompRules{Months: 6, PayNow: true})
+	rv, err := a.SavePayrollRules(ctx, cid, PayrollRulesInput{Comp: &payroll.CompRules{Months: 6, PayNow: true}})
 	if err != nil || rv.Comp != (payroll.CompRules{Months: 6, PayNow: true}) {
 		t.Fatalf("uloženie pravidiel: %v, %+v", err, rv.Comp)
 	}
@@ -130,7 +130,7 @@ func TestPayrollCompTime(t *testing.T) {
 		t.Errorf("október pri mzde hneď: čerpané %s, základná mzda %s", r.Input.CompTakenHours, r.Result.BaseWage)
 	}
 	// späť na zákonné pravidlo: mzda sa nekráti, hoci čerpanie ostalo zapísané
-	if _, err = a.SavePayrollRules(ctx, cid, payroll.Rates{}, &payroll.CompRules{}); err != nil {
+	if _, err = a.SavePayrollRules(ctx, cid, PayrollRulesInput{Comp: &payroll.CompRules{}}); err != nil {
 		t.Fatal(err)
 	}
 	v, _ = a.Payroll(ctx, cid, 2026, 10)

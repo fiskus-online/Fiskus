@@ -183,9 +183,14 @@ náhrady mzdy. Či mu ju mzda kráti, zadáte vo mzdách inou základnou mzdou.
 Limit sa ráta len z toho, čo je v dochádzke: ak ste ju začali viesť
 v priebehu roka alebo zamestnanec čerpal voľno u predchádzajúceho
 zamestnávateľa, staršie čerpanie doplňte ako neprítomnosť v príslušnom
-mesiaci. Vyšší nárok (kolektívna zmluva, osamelý rodič dieťaťa do 15
+mesiaci.
+
+Ak máte v kolektívnej zmluve alebo vnútornom predpise viac dní, nastavte
+ich v **Mzdy → Sadzby a pravidlá… → Platené voľno v roku** — osobitne pre
+lekára a pre sprevádzanie, od 7 do 60 dní. Limit platí pre všetkých
+zamestnancov firmy. Vyšší nárok jednotlivca (osamelý rodič dieťaťa do 15
 rokov, tehotenské prehliadky bez limitu) Fiškus nepozná — hodiny nad
-7 dní vtedy zadajte vo mzdách do poľa **Lekár, prekážky (hod.)** ručne.
+limit vtedy zadajte vo mzdách do poľa **Lekár, prekážky (hod.)** ručne.
 
 ## Pracovná doba
 
@@ -329,7 +334,9 @@ Zvýhodnenia Fiškus počíta z minimálnej hodinovej mzdy (2026: 5,259 €,
 
 Zvýhodnenia sa sčítavajú: hodina v noci zo soboty na nedeľu má nočné aj
 víkendové. Každý druh sa za celý mesiac zaokrúhli na centy nahor —
-v prospech zamestnanca, aby nedostal menej, než určuje zákon. Suma sa
+v prospech zamestnanca, aby nedostal menej, než určuje zákon (matematické
+zaokrúhlenie si môžete zvoliť v **Mzdy → Sadzby a pravidlá… → Výpočet**).
+Suma sa
 zapíše do poľa **Mzdové zvýhodnenia**, je súčasťou hrubej mzdy (platia sa
 z nej odvody a daň) a na výplatnej páske má vlastný riadok.
 
@@ -350,7 +357,7 @@ Znížené sadzby zákon pripúšťa iba tam, kde povaha práce vyžaduje
 pravidelnú prácu v noci alebo cez víkend, a treba ich dohodnúť
 v kolektívnej zmluve (malý zamestnávateľ do 20 zamestnancov bez odborov
 aj v pracovnej zmluve). Či podmienky spĺňate, Fiškus neposudzuje.
-Najviac možno zadať 300 %. Prázdne pole alebo tlačidlo **Zákonné sadzby**
+Najviac možno zadať 300 %. Prázdne pole alebo tlačidlo **Predvolené**
 vráti zákonnú hodnotu. Zvýhodnenie za sviatok sa nenastavuje.
 
 Sadzby platia pre mesiace, ktoré ešte nie sú uzavreté — uzavretý mesiac

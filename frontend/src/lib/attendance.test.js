@@ -177,6 +177,8 @@ describe('dochádzka', () => {
   it.each([
     ['v limite', [{ kind: 'doctor', limitMinutes: 3360, beforeMinutes: 2880, monthMinutes: 120, paidMinutes: 120, overMinutes: 0 }],
       [{ kind: 'doctor', over: false, text: 'Lekár v roku 50:00 z 56:00 (7 dní)' }]],
+    ['vyšší limit z nastavenia', [{ kind: 'doctor', days: 10, limitMinutes: 4800, beforeMinutes: 0, monthMinutes: 60, paidMinutes: 60, overMinutes: 0 }],
+      [{ kind: 'doctor', over: false, text: 'Lekár v roku 1:00 z 80:00 (10 dní)' }]],
     ['nad limit', [{ kind: 'escort', limitMinutes: 3360, beforeMinutes: 3000, monthMinutes: 480, paidMinutes: 360, overMinutes: 120 }],
       [{ kind: 'escort', over: true, text: 'Sprevádzanie k lekárovi v roku 58:00 z 56:00 (7 dní) — 2:00 bez náhrady mzdy' }]],
     ['bez limitov', undefined, []],

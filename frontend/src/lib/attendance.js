@@ -288,7 +288,7 @@ export function toleranceInput(v) {
 export function limitNotes(row) {
   return (row?.limits ?? []).map((l) => {
     const used = (l.beforeMinutes || 0) + (l.monthMinutes || 0)
-    const text = `${absenceKinds[l.kind] ?? l.kind} v roku ${clock(used)} z ${clock(l.limitMinutes)} (7 dní)`
+    const text = `${absenceKinds[l.kind] ?? l.kind} v roku ${clock(used)} z ${clock(l.limitMinutes)} (${l.days || 7} dní)`
     return l.overMinutes > 0
       ? { kind: l.kind, over: true, text: `${text} — ${clock(l.overMinutes)} bez náhrady mzdy` }
       : { kind: l.kind, over: false, text }
