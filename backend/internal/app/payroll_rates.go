@@ -22,25 +22,51 @@ func (a *App) payrollRates(ctx context.Context, cid int64) (payroll.Rates, error
 	return r.Normal(), nil
 }
 
+func payrollCompKey(cid int64) string { return fmt.Sprintf("payroll.comp.%d", cid) }
+
+// payrollComp načíta pravidlá firmy pre náhradné voľno za nadčas.
+func (a *App) payrollComp(ctx context.Context, cid int64) (payroll.CompRules, error) {
+	var c payroll.CompRules
+	if _, err := a.loadJSON(ctx, payrollCompKey(cid), &c); err != nil {
+		return payroll.CompRules{}, err
+	}
+	return c.Normal(), nil
+}
+
 // PayrollRatesView sú sadzby firmy so zákonnými hodnotami na porovnanie.
 type PayrollRatesView struct {
 	Rates   payroll.Rates `json:"rates"`
 	Default payroll.Rates `json:"default"` // zákonné sadzby
 	Min     payroll.Rates `json:"min"`     // najnižšie, ktoré zákon pripúšťa dohodnúť
 	Custom  bool          `json:"custom"`  // líšia sa od zákonných
+	// Comp sú pravidlá náhradného voľna za nadčas (lehota je vždy vyplnená).
+	Comp payroll.CompRules `json:"comp"`
 }
 
-func ratesView(r payroll.Rates) PayrollRatesView {
-	return PayrollRatesView{Rates: r.Normal(), Default: payroll.DefaultRates(), Min: payroll.MinRates(), Custom: r.Custom()}
+func ratesView(r payroll.Rates, c payroll.CompRules) PayrollRatesView {
+	return PayrollRatesView{Rates: r.Normal(), Default: payroll.DefaultRates(), Min: payroll.MinRates(), Custom: r.Custom(), Comp: c.Normal()}
 }
 
 // SavePayrollRates uloží sadzby mzdových zvýhodnení firmy. Nulová sadzba
 // znamená zákonnú. Platia pre otvorené mesiace; uzavreté sa neprepočítajú.
 func (a *App) SavePayrollRates(ctx context.Context, cid int64, r payroll.Rates) (PayrollRatesView, error) {
+	return a.SavePayrollRules(ctx, cid, r, nil)
+}
+
+// SavePayrollRules uloží sadzby zvýhodnení a, ak sú zadané, aj pravidlá
+// náhradného voľna za nadčas (kedy sa vyplatí mzda a lehota čerpania).
+// Oboje sa najprv skontroluje, až potom uloží.
+func (a *App) SavePayrollRules(ctx context.Context, cid int64, r payroll.Rates, comp *payroll.CompRules) (PayrollRatesView, error) {
 	if err := a.requireBusiness(ctx, cid, auth.PermLedgerWrite); err != nil {
 		return PayrollRatesView{}, err
 	}
-	if errs := r.Check(); len(errs) > 0 {
+	errs := r.Check()
+	if comp != nil {
+		for k, v := range comp.Check() {
+			errs[k] = v
+		}
+	}
+	if len(errs) > 0 {
 		f := make([]invoice.FieldError, 0, len(errs))
 		for field, msg := range errs {
 			f = append(f, invoice.FieldError{Field: field, Message: msg})
@@ -58,5 +84,22 @@ func (a *App) SavePayrollRates(ctx context.Context, cid int64, r payroll.Rates) 
 	}
 	a.record(ctx, cid, audit.CatPayroll, "update", "payroll_rates", 0,
 		fmt.Sprintf("Sadzby mzdových zvýhodnení: noc %d %%, sobota %d %%, nedeľa %d %%, nadčas %d %%", r.Night, r.Saturday, r.Sunday, r.Overtime), before, r)
-	return ratesView(r), nil
+	c, err := a.payrollComp(ctx, cid)
+	if err != nil {
+		return PayrollRatesView{}, err
+	}
+	if comp != nil && comp.Normal() != c {
+		old := c
+		c = comp.Normal()
+		if err := a.saveJSON(ctx, payrollCompKey(cid), c); err != nil {
+			return PayrollRatesView{}, err
+		}
+		when := "pri čerpaní voľna"
+		if c.PayNow {
+			when = "v mesiaci nadčasu"
+		}
+		a.record(ctx, cid, audit.CatPayroll, "update", "payroll_comp", 0,
+			fmt.Sprintf("Náhradné voľno za nadčas: mzda %s, lehota %d mes.", when, c.Months), old, c)
+	}
+	return ratesView(r, c), nil
 }

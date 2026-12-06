@@ -82,7 +82,7 @@ zárobok 8,3654 €/h → mzda za nadčas 53,94 €, zvýhodnenie 13,08 €
 (13,0709 € zaokrúhlené na centy nahor).
 
 Vyššiu sadzbu — 35 % pri rizikových prácach alebo dohodnutú v zmluve —
-nastavíte pre celú firmu v **Mzdy → Sadzby…** (pozri
+nastavíte pre celú firmu v **Mzdy → Sadzby a pravidlá…** (pozri
 [Vlastné sadzby zvýhodnení](dochadzka.md#vlastne-sadzby-zvyhodneni)).
 Výplatná páska uvádza sadzbu, ktorou sa zvýhodnenie počítalo.
 
@@ -91,9 +91,62 @@ pri dovolenke) alebo z poľa **Priemerný zárobok**, ak ho zadáte ručne.
 Obe sumy sú súčasťou hrubej mzdy, majú vlastné riadky na výplatnej páske
 a hodiny nadčasu sa rátajú do priemerného zárobku ďalšieho štvrťroka.
 
-Ak zamestnanec za nadčas čerpá náhradné voľno alebo má nadčas zahrnutý
-v mzde, hodiny nezadávajte a sumu upravte v poli **Odmeny a príplatky**. Pri dohodách sa pole neponúka —
+Ak má zamestnanec nadčas zahrnutý v mzde (§ 121 ods. 2), hodiny
+nezadávajte. Pri dohodách sa pole neponúka —
 práca nadčas sa pri nich nevykonáva.
+
+#### Náhradné voľno za nadčas
+
+Ak ste sa so zamestnancom dohodli, že za nadčas bude čerpať náhradné
+voľno (§ 121 ods. 3 Zákonníka práce), zadajte tieto hodiny do poľa
+**Z toho za náhradné voľno (hod.)** — sú súčasťou hodín v poli Nadčas,
+nie navyše. Za každú hodinu nadčasu patrí hodina voľna a zvýhodnenie za
+ňu nepatrí.
+
+Zákon neurčuje, kedy sa pri mesačnej mzde vyplatí mzda za nadčas, za
+ktorý sa čerpá voľno — je to vec dohody. Vyberiete si v **Mzdy → Sadzby
+a pravidlá… → Náhradné voľno za nadčas**:
+
+| Mzda za nadčas | V mesiaci nadčasu | V mesiaci čerpania voľna |
+|---|---|---|
+| **pri čerpaní voľna** (predvolené) | za tieto hodiny sa nevyplatí nič | mesačná mzda sa nekráti |
+| **v mesiaci nadčasu** | mzda za nadčas sa vyplatí za všetky hodiny, zvýhodnenie iba za hodiny bez voľna | čerpané voľno je bez mzdy — zadáte ho do poľa **Čerpané náhradné voľno (hod.)** a mesačná mzda sa pomerne kráti |
+
+V oboch prípadoch dostane zamestnanec každú hodinu zaplatenú raz. Pri
+hodinovej mzde na voľbe nezáleží: hodiny nadčasu sú v odpracovaných
+a zaplatené, za čas voľna mzda nepatrí.
+
+Príklad (mzda 1 600 €, fond 160 hodín, priemerný zárobok 10 €/h, nadčas
+10 hodín, z toho 4 hodiny za náhradné voľno):
+
+- *pri čerpaní voľna* — mzda za nadčas 6 hodín je 60 €, zvýhodnenie
+  15 €; štyri hodiny si zamestnanec vyčerpá pri plnej mesačnej mzde,
+- *v mesiaci nadčasu* — mzda za nadčas 10 hodín je 100 €, zvýhodnenie
+  15 €; keď si štyri hodiny vyčerpá, mzda za ten mesiac je
+  1 600 × 156 / 160 = 1 560 €.
+
+Pole **Čerpané náhradné voľno (hod.)** sa zobrazuje iba pri voľbe
+„v mesiaci nadčasu“ a pri mesačnej mzde; tlačidlo **Z dochádzky** ho
+vyplní z neprítomností Náhradné voľno.
+
+Čerpanie zapisujte v [dochádzke](dochadzka.md#nepritomnost) ako
+neprítomnosť **Náhradné voľno**. Detail zamestnanca vo mzdách potom
+ukazuje stav: **Náhradné voľno za nadčas: nárok 8,00 h, čerpané 6,00 h,
+ostáva 2,00 h — vyčerpať do konca mesiaca január 2027**. Nárok sa berie
+z miezd za posledné dva roky, čerpanie z dochádzky; čerpanie sa
+odpočítava od najstaršieho nároku.
+
+Voľno treba poskytnúť najneskôr do konca štvrtého kalendárneho mesiaca
+po mesiaci nadčasu, ak ste si nedohodli iný termín (§ 121 ods. 4). Inú
+dohodnutú lehotu (1 až 36 mesiacov) nastavíte na tom istom mieste
+v poli **Lehota čerpania (mesiace)**. Čo ostane po lehote, Fiškus
+zvýrazní červeno s textom **po lehote 4 mesiacov, patrí za ne
+zvýhodnenie** — zvýhodnenie potom doplaťte v poli **Odmeny a príplatky**
+a hodiny za náhradné voľno v mesiaci nadčasu znížte, ak je ešte
+otvorený. Samo sa nedopláca.
+
+Pravidlá platia pre celú firmu a pre mesiace, ktoré ešte nie sú
+uzavreté; zmena sa zapíše do auditu.
 
 Ak vediete [dochádzku](dochadzka.md), detail zamestnanca s mesačnou mzdou
 ukáže čas nad fond pracovného času s odkazom **použiť ako nadčas**. Sám

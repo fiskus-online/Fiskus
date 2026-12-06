@@ -25,13 +25,16 @@ type SickSpell struct {
 // času, hodiny PN, priemerný zárobok a náhrada príjmu za PN v mesiaci.
 type Absence struct {
 	FundHours money.Dec // fond pracovného času mesiaca (mesačná mzda)
-	SickHours money.Dec // pracovné hodiny PN v mesiaci
-	AvgHourly money.Dec // priemerný hodinový zárobok (§ 134 ZP)
-	AvgNote   string
-	SickPay   money.Dec // náhrada príjmu za dni PN v mesiaci
-	SickDays  int       // dni PN, za ktoré patrí náhrada
-	DVZ       money.Dec // denný vymeriavací základ (prvá PN v mesiaci)
-	DVZNote   string
+	// CompOffHours je čerpané náhradné voľno bez mzdy (iba pri pravidle
+	// „mzda za nadčas hneď“); kráti mesačnú mzdu ako iná neprítomnosť.
+	CompOffHours money.Dec
+	SickHours    money.Dec // pracovné hodiny PN v mesiaci
+	AvgHourly    money.Dec // priemerný hodinový zárobok (§ 134 ZP)
+	AvgNote      string
+	SickPay      money.Dec // náhrada príjmu za dni PN v mesiaci
+	SickDays     int       // dni PN, za ktoré patrí náhrada
+	DVZ          money.Dec // denný vymeriavací základ (prvá PN v mesiaci)
+	DVZNote      string
 }
 
 // AvgHourly je priemerný hodinový zárobok: mzda za odpracovaný čas /
@@ -129,7 +132,7 @@ func applyAbsence(e Employee, in Input, r *Result) (leave money.Dec, err error) 
 	}
 	// mesačná mzda patrí len za odpracovaný čas: dovolenka, prekážky v práci a PN ju krátia
 	if !e.Hourly && in.Base.IsZero() && a.FundHours.Sign() > 0 {
-		off := in.LeaveHours.Add(in.ObstacleHours).Add(a.SickHours)
+		off := in.LeaveHours.Add(in.ObstacleHours).Add(a.SickHours).Add(a.CompOffHours)
 		if off.Sign() > 0 {
 			worked := maxDec(money.Zero, a.FundHours.Sub(off))
 			r.BaseWage = e.Wage.MulRatio(worked, a.FundHours).RoundCents()

@@ -60,9 +60,21 @@ func TestPayrollAPI(t *testing.T) {
 		Rates  map[string]int `json:"rates"`
 		Min    map[string]int `json:"min"`
 		Custom bool           `json:"custom"`
+		Comp   struct {
+			PayNow bool `json:"payNow"`
+			Months int  `json:"months"`
+		} `json:"comp"`
 	}
 	e.do("PUT", base+"/payroll-rates", `{"night":20}`, 422, nil)
 	e.do("PUT", base+"/payroll-rates", `{"night":50,"overtime":35}`, 200, &rates)
+	if rates.Comp.Months != 4 || rates.Comp.PayNow {
+		t.Fatalf("pravidlá náhradného voľna bez nastavenia: %+v", rates.Comp)
+	}
+	e.do("PUT", base+"/payroll-rates", `{"comp":{"months":99}}`, 422, nil)
+	e.do("PUT", base+"/payroll-rates", `{"night":50,"overtime":35,"comp":{"payNow":true,"months":6}}`, 200, &rates)
+	if rates.Comp.Months != 6 || !rates.Comp.PayNow {
+		t.Fatalf("pravidlá náhradného voľna: %+v", rates.Comp)
+	}
 	if !rates.Custom || rates.Rates["night"] != 50 || rates.Rates["saturday"] != 50 || rates.Rates["overtime"] != 35 || rates.Min["sunday"] != 90 {
 		t.Fatalf("sadzby: %+v", rates)
 	}

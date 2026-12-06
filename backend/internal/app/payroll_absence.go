@@ -259,7 +259,7 @@ func (h *payHistory) absence(e payroll.Employee, in payroll.Input, y, m int, p p
 	if !e.Hourly && e.Hours.Sign() > 0 {
 		abs.FundHours = fundHours(e, y, m, days, false)
 	}
-	if (in.LeaveHours.Sign() > 0 || in.ObstacleHours.Sign() > 0 || in.OvertimeHours.Sign() > 0) && in.AvgHourly.IsZero() {
+	if (in.LeaveHours.Sign() > 0 || in.ObstacleHours.Sign() > 0 || in.OvertimeHours.Cmp(in.OvertimeCompHours) > 0) && in.AvgHourly.IsZero() {
 		avg, note, err := h.avgHourly(e, y, m, days)
 		if err != nil {
 			return abs, err
@@ -319,10 +319,13 @@ func validateAbsence(i int, in payroll.Input, y, m int) []invoice.FieldError {
 	add := func(field, msg string) {
 		f = append(f, invoice.FieldError{Field: fmt.Sprintf("inputs.%d.%s", i, field), Message: msg})
 	}
-	for name, d := range map[string]money.Dec{"leaveHours": in.LeaveHours, "obstacleHours": in.ObstacleHours, "overtimeHours": in.OvertimeHours, "avgHourly": in.AvgHourly, "dvz": in.DVZ} {
+	for name, d := range map[string]money.Dec{"leaveHours": in.LeaveHours, "obstacleHours": in.ObstacleHours, "overtimeHours": in.OvertimeHours, "overtimeCompHours": in.OvertimeCompHours, "compTakenHours": in.CompTakenHours, "avgHourly": in.AvgHourly, "dvz": in.DVZ} {
 		if d.Sign() < 0 {
 			add(name, "Hodnota nemôže byť záporná")
 		}
+	}
+	if in.OvertimeCompHours.Cmp(in.OvertimeHours) > 0 {
+		add("overtimeCompHours", "Najviac toľko, koľko je hodín nadčasu")
 	}
 	first, last := monthBounds(y, m)
 	for j, s := range in.Sick {

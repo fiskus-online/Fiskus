@@ -48,6 +48,9 @@ type PayrollRow struct {
 	Employee payroll.Employee `json:"employee"`
 	Input    payroll.Input    `json:"input"`
 	Result   payroll.Result   `json:"result"`
+	// Comp je stav náhradného voľna za nadčas (iba v otvorenom mesiaci a ak
+	// zamestnanec nejaký nárok alebo čerpanie má).
+	Comp *CompTime `json:"comp,omitempty"`
 }
 
 // PayrollView je mzdové obdobie s výpočtom.
@@ -348,7 +351,11 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 	if err != nil {
 		return v, err
 	}
-	v.Rates = ratesView(rates)
+	compRules, err := a.payrollComp(ctx, cid)
+	if err != nil {
+		return v, err
+	}
+	v.Rates = ratesView(rates, compRules)
 	inputs := map[int64]payroll.Input{}
 	for _, in := range pm.Inputs {
 		inputs[in.EmployeeID] = in
@@ -371,12 +378,14 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 		}
 		p, _ := payroll.ParamsFor(year)
 		p.Rates = rates
+		p.Comp = compRules
 		ym := fmt.Sprintf("%04d-%02d", year, month)
 		settle, err := a.settlementInputs(ctx, cid, year, month)
 		if err != nil {
 			return v, err
 		}
 		hist := a.payHistory(ctx, cid)
+		comp := a.compTimes(ctx, cid, year, month, compRules.Months)
 		days := calendar.NewDays(a.legalParams().Holidays)
 		if v.Attendance, err = a.payrollAttendance(ctx, cid, year, month); err != nil {
 			return v, err
@@ -392,6 +401,10 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 			if in.Abs, err = hist.absence(e, in, year, month, p, days); err != nil {
 				return v, vErr("employee", e.Name()+": "+err.Error())
 			}
+			// čerpané náhradné voľno kráti mesačnú mzdu iba pri pravidle „mzda za nadčas hneď“
+			if compRules.PayNow {
+				in.Abs.CompOffHours = in.CompTakenHours
+			}
 			r, err := payroll.Compute(e, in, p, month)
 			if err != nil {
 				return v, vErr("employee", e.Name()+": "+err.Error())
@@ -403,7 +416,11 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 				}
 				r.Notes = append(r.Notes, fmt.Sprintf("Ročné zúčtovanie za %d: %s %s €.", year-1, what, d.Abs().Display()))
 			}
-			v.Rows = append(v.Rows, PayrollRow{Employee: e, Input: in, Result: r})
+			ct, err := comp(e, in)
+			if err != nil {
+				return v, err
+			}
+			v.Rows = append(v.Rows, PayrollRow{Employee: e, Input: in, Result: r, Comp: ct})
 			insurers[e.ID] = e.Insurer
 			// mzdové zvýhodnenia za hodiny z dochádzky (návrh na prevzatie)
 			if at, ok := v.Attendance[e.ID]; ok {

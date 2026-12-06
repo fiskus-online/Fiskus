@@ -13,6 +13,11 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Mzdy: náhradné voľno za nadčas.** Nové pole Z toho za náhradné
+  voľno (hod.): za tieto hodiny nadčasu nepatrí zvýhodnenie. Detail
+  zamestnanca sleduje nárok, čerpanie z dochádzky a lehotu. V Mzdy →
+  Sadzby a pravidlá… si firma zvolí, či sa mzda za taký nadčas vyplatí
+  pri čerpaní voľna alebo hneď, a lehotu čerpania (zákonné 4 mesiace).
 - **Dochádzka: ročný limit plateného voľna.** Fiškus sleduje 7 dní
   v roku na lekára a 7 dní na sprevádzanie; čas nad limit označí ako
   voľno bez náhrady mzdy a do miezd ho neprevezme.
@@ -20,7 +25,7 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   prevezmú do miezd ako obdobia PN — víkend ani sviatok PN nepreruší
   a prvý deň sa nájde aj v predchádzajúcom mesiaci. PN upravené vo
   mzdách ostávajú.
-- **Mzdy: sadzby zvýhodnení.** V Mzdy → Sadzby… nastavíte pre firmu
+- **Mzdy: sadzby zvýhodnení.** V Mzdy → Sadzby a pravidlá… nastavíte pre firmu
   sadzbu za nočnú prácu, sobotu, nedeľu a nadčas (napríklad 50 % a 35 %
   pri rizikových prácach alebo znížené 35 / 45 / 90 % pri pravidelnej
   práci). Zvýhodnenia sa po novom zaokrúhľujú na centy nahor.

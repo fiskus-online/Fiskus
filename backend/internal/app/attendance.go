@@ -1017,6 +1017,9 @@ type PayrollAttendance struct {
 	TripHours money.Dec `json:"tripHours"`
 	// LeaveHours je dovolenka zapísaná v dochádzke (prevezme sa do hodín dovolenky)
 	LeaveHours money.Dec `json:"leaveHours"`
+	// CompHours je náhradné voľno čerpané v mesiaci (prevezme sa do miezd pri
+	// mesačnej mzde, ak firma vypláca mzdu za nadčas hneď a voľno je bez mzdy)
+	CompHours money.Dec `json:"compHours"`
 	// UnpaidHours: lekár a sprevádzanie nad ročný limit 7 dní — náhrada mzdy
 	// za ne nepatrí, preto nie sú v PaidHours
 	UnpaidHours money.Dec `json:"unpaidHours"`
@@ -1075,6 +1078,8 @@ func (a *App) payrollAttendance(ctx context.Context, cid int64, year, month int)
 			pa.Open = pa.Open || d.Open
 			worked = worked || len(d.Events) > 0
 		}
+		pa.CompHours = attendanceHours(by(attendance.CompTime))
+		worked = worked || pa.CompHours.Sign() > 0
 		if !worked {
 			continue
 		}
@@ -1120,7 +1125,9 @@ func (a *App) PayrollHoursFromAttendance(ctx context.Context, cid int64, year, m
 		// alebo vynulovať zvýhodnenia prevzaté skôr
 		at, ok := v.Attendance[r.Employee.ID]
 		sickAll, sickNew := mergeSick(in.Sick, at.Sick)
-		if ok && (sickNew > 0 || (r.Employee.Hourly && (at.Hours.Sign() > 0 || at.Problems > 0 || at.Open)) || !at.Surcharge.Total.IsZero() || !in.Surcharges.IsZero() || at.LeaveHours.Sign() > 0 ||
+		// čerpané náhradné voľno kráti mesačnú mzdu iba pri pravidle „mzda za nadčas hneď“
+		compOff := v.Rates.Comp.PayNow && !r.Employee.Hourly && !r.Employee.Contract.Agreement() && at.CompHours.Sign() > 0
+		if ok && (sickNew > 0 || compOff || (r.Employee.Hourly && (at.Hours.Sign() > 0 || at.Problems > 0 || at.Open)) || !at.Surcharge.Total.IsZero() || !in.Surcharges.IsZero() || at.LeaveHours.Sign() > 0 ||
 			(at.PaidHours.Sign() > 0 && !r.Employee.Contract.Agreement())) {
 			switch {
 			case at.Problems > 0:
@@ -1143,6 +1150,9 @@ func (a *App) PayrollHoursFromAttendance(ctx context.Context, cid int64, year, m
 				}
 				// PN z dochádzky pribudnú k tým, čo sú vo mzdách; zadané ostávajú
 				in.Sick = sickAll
+				if compOff {
+					in.CompTakenHours = at.CompHours
+				}
 				n++
 			}
 		}

@@ -336,7 +336,7 @@ z nej odvody a daň) a na výplatnej páske má vlastný riadok.
 #### Vlastné sadzby zvýhodnení
 
 Ak máte v kolektívnej alebo pracovnej zmluve iné sadzby, nastavte ich
-v **Mzdy → Sadzby…** (tlačidlo je pri otvorenom mesiaci). Platia pre celú
+v **Mzdy → Sadzby a pravidlá…** (tlačidlo je pri otvorenom mesiaci). Platia pre celú
 firmu:
 
 | Sadzba | Zákonná | Najnižšia, ktorú Fiškus prijme | Kedy inú |

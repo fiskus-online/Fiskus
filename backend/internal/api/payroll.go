@@ -220,11 +220,15 @@ func (s *Server) putPayrollRates(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in payroll.Rates
+	// sadzby a (nepovinne) pravidlá náhradného voľna za nadčas
+	var in struct {
+		payroll.Rates
+		Comp *payroll.CompRules `json:"comp"`
+	}
 	if !decode(w, r, &in) {
 		return
 	}
-	out, err := s.App.SavePayrollRates(r.Context(), cid, in)
+	out, err := s.App.SavePayrollRules(r.Context(), cid, in.Rates, in.Comp)
 	if err != nil {
 		fail(w, err)
 		return
