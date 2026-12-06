@@ -637,6 +637,7 @@ export const stockDocColumns = [
   num('Množstvo', (r) => r.line.quantity),
   t('MJ', (r) => r.line.unit, 6),
   money('Cena za MJ', (r) => r.line.unitCost),
+  money('Vedľajšie náklady', (r) => r.line.extra),
   money('Spolu', (r) => r.line.total),
   t('Poznámka', (r) => plain(r.note), 24),
 ]

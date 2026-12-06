@@ -239,3 +239,57 @@ func TestStockFIFOTransferFeed(t *testing.T) {
 		t.Errorf("zrušený odkaz: %v", err)
 	}
 }
+
+// Vedľajšie náklady obstarania (clo, doprava) zvyšujú hodnotu príjemky,
+// ocenenie skladu aj zaúčtovanie.
+func TestStockExtraCosts(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	relay, _ := a.SaveItem(ctx, c.ID, catalog.Item{Name: "Relé 24 V", Unit: "ks", Price: m.MustParse("12"), PriceMode: vat.PriceNet, Rate: vat.Rate23})
+	cable, _ := a.SaveItem(ctx, c.ID, catalog.Item{Name: "Kábel", Unit: "m", Price: m.MustParse("2"), PriceMode: vat.PriceNet, Rate: vat.Rate23})
+	if _, err := a.SaveStockConfig(ctx, c.ID, StockConfig{Warehouses: []Warehouse{{Code: "HL", Name: "Hlavný sklad"}},
+		Items: []StockItem{{ItemID: relay.ID, Kind: stock.Goods}, {ItemID: cable.ID, Kind: stock.Goods}}}); err != nil {
+		t.Fatal(err)
+	}
+	// tovar 100 + 300 = 400 €, clo a doprava 60 € podľa hodnoty → 15 a 45
+	rec := stock.Doc{Kind: stock.Receipt, Date: invoice.MustDate("2026-10-01"), Warehouse: "HL", Partner: "Shenzhen Parts Co.", Extra: m.MustParse("60"),
+		Lines: []stock.Line{{ItemID: relay.ID, Quantity: m.MustParse("10"), UnitCost: m.MustParse("10")}, {ItemID: cable.ID, Quantity: m.MustParse("100"), UnitCost: m.MustParse("3")}}}
+	r, err := a.SaveStockDoc(ctx, c.ID, rec)
+	if err != nil || r.ExtraBy != stock.ExtraByValue || r.Lines[0].Extra.String() != "15.00" || r.Lines[1].Total.String() != "345.00" {
+		t.Fatalf("príjemka: %+v %v", r, err)
+	}
+	neg := rec
+	neg.Extra = m.MustParse("-5")
+	if _, err := a.SaveStockDoc(ctx, c.ID, neg); !fieldErr(err, "extra") {
+		t.Errorf("záporné vedľajšie náklady: %v", err)
+	}
+	v, err := a.Stock(ctx, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Docs[0].Total.String() != "460.00" {
+		t.Errorf("hodnota príjemky %s, chcem 460.00", v.Docs[0].Total)
+	}
+	for _, card := range v.Cards {
+		want := map[int64]string{relay.ID: "115.00", cable.ID: "345.00"}[card.ItemID]
+		if card.Value.String() != want {
+			t.Errorf("karta %d: hodnota %s, chcem %s", card.ItemID, card.Value, want)
+		}
+	}
+	// zaúčtovanie príjemky vrátane vedľajších nákladov: 132 / 131
+	book, err := a.Ledger(ctx, c.ID, 2026)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ps := range book.Postings {
+		if ps.Doc == "stock" && ps.Number == r.Number {
+			if got := ps.Template + " " + lineStr(ps.Lines); got != "SK-PRIJEM-TOVAR 132 MD 460.00, 131 D 460.00" {
+				t.Errorf("účtovanie: %s", got)
+			}
+		}
+	}
+	// zmena kľúča na množstvo: 60 × 10/110 = 5,45 a 54,55
+	r.ExtraBy = stock.ExtraByQuantity
+	if r, err = a.SaveStockDoc(ctx, c.ID, r); err != nil || r.Lines[0].Extra.String() != "5.45" || r.Lines[0].Total.String() != "105.45" || r.Lines[1].Total.String() != "354.55" {
+		t.Fatalf("podľa množstva: %+v %v", r.Lines, err)
+	}
+}

@@ -111,7 +111,7 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Daňové priznanie FO typ B pre živnostníka: tabuľka 1 a 1a z kníh, skutočné alebo paušálne výdavky, zamestnanie, NČZD (2025 aj 2026 — tretina základu), sadzba 15 % do 100 000 € príjmov alebo pásma 19/25/30/35 %, DDS, preddavky, podiel dane 2 %/3 %, vrátenie preplatku; XML v štruktúre formulára DPFOB na načítanie na portáli
 - [x] Uzávierka roka v JÚ: kontroly, uzamknutie roka, prenos stavov účtov do ďalšieho roka, otvorenie s dôvodom, tlač závierky Úč FO
 - [x] DP typ B: deti a daňový bonus (vek z rodného čísla, mesiace, zníženie nad hranicou, strop podľa počtu detí, vyplatenie), manžel/ka, straty z predchádzajúcich 5 rokov, bonus od zamestnávateľa, počet príloh
-- [ ] Jednoduché účtovníctvo ďalej: elektronické uloženie závierky do RÚZ; priznanie typu B s deťmi, manželom/kou a stratou z minulých rokov priamo vo Fiškuse
+- [ ] Jednoduché účtovníctvo ďalej: elektronické uloženie závierky do RÚZ
 - [x] Účtový rozvrh: rámcová účtová osnova pre podnikateľov (syntetické účty, druh, nedaňové náklady), analytické účty firmy, skrytie nepoužívaných, strediská a zákazky
 - [x] Predkontácie (vzory zaúčtovania) pre faktúry, nákupy, banku a pokladňu — 23 predvolených, vlastné, kontrola vyrovnania MD = D
 - [x] Podvojné účtovníctvo: účtovný denník, hlavná kniha (obratová predvaha), automatické účtovanie faktúr, nákupov, banky a pokladne podľa predkontácií, ručné zápisy, interné doklady, počiatočné stavy
@@ -119,7 +119,7 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Dovoz z tretej krajiny: rozhodnutie colného úradu (JCD) ako samostatný doklad s DPH a clom, väzba na faktúru za tovar, odpočet r. 18 – 23, podvojné FP-CLO / B-COLNY, peňažný denník clo + DPH
 - [x] Podvojné účtovníctvo: dovoz s DPH vyrubenou colným úradom (343 / 379), kurzové rozdiely k 31. 12. (prepočet neuhradených pohľadávok a záväzkov, platí aj pri úhrade v ďalšom roku; zostatky pokladníc a bankových účtov v cudzej mene na ich analytické účty, zostatok podľa výpisu), pokladničné doklady bez DPH (aj v cudzej mene) podľa predkontácie
 - [x] Podvojné účtovníctvo: kurzové rozdiely pri čiastočných úhradách faktúr v cudzej mene z eurového účtu (párovanie so sumou v mene faktúry, pomerná časť v eurách, posledná platba zvyšok)
-- [ ] Podvojné účtovníctvo ďalej: clo a náklady obstarania pri dovoze, zostatky bankových účtov a pokladníc v cudzej mene k 31. 12.
+- [x] Sklad: vedľajšie náklady obstarania pri príjemke (clo, doprava) rozpočítané na riadky podľa hodnoty alebo množstva, v ocenení aj zaúčtovaní 132 / 131
 - [x] Závierka mikro účtovnej jednotky z hlavnej knihy: súvaha (Úč MÚJ 1-01) a výkaz ziskov a strát (Úč MÚJ 2-01), počiatočné stavy z konečných stavov minulého roka
 - [x] Uzávierka roka v podvojnom účtovníctve: kontroly (zaúčtované doklady, vyrovnaná hlavná kniha), uzamknutie dokladov aj zápisov hlavnej knihy, súhrn výnosov, nákladov a VH, prenos počiatočných stavov do ďalšieho roka, otvorenie s dôvodom
 - [x] Závierka malej účtovnej jednotky (Úč POD 1-01 a 2-01) podľa šablóny RÚZ, vzor zvolený pre každý rok

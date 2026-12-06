@@ -11,6 +11,12 @@ tags: [prehľad]
 Verzie sú značky v repozitári (`v0.2.0`). Podrobný zoznam funkcií po
 etapách je v [pláne vývoja](./ROADMAP.md).
 
+## 0.10.13
+
+- **Sklad: vedľajšie náklady obstarania.** Pri príjemke zadáte clo,
+  dopravu a ďalšie náklady jednou sumou; Fiškus ich rozpočíta na riadky
+  podľa hodnoty alebo množstva a zvýši o ne ocenenie zásob.
+
 ## 0.10.12
 
 - **Dochádzka: QR kód cez kameru tabletu.** V nastavení dochádzky
