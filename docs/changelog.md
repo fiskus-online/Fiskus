@@ -13,6 +13,11 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Daň z príjmov právnickej osoby.** Nová obrazovka Dane → Daň
+  z príjmov PO: výsledok hospodárenia a nedaňové účty z hlavnej knihy,
+  vlastné úpravy základu dane, odpočet straty, sadzba 10/21/24 %,
+  minimálna daň a jej zápočet, preddavky a daň na úhradu. Mikrodaňovníka
+  a výnimky z minimálnej dane si nastavíte.
 - **Závierka: poznámky mikro účtovnej jednotky.** Karta Poznámky má
   osnovu Úč MÚJ 3-01 (čl. I – III) pre závierku mikro účtovnej jednotky;
   doteraz boli poznámky iba pre malú (Úč POD 3-01).
