@@ -188,6 +188,8 @@ type InboxItem struct {
 	Total    string `json:"total"`
 	Currency string `json:"currency"`
 	Error    string `json:"error,omitempty"` // súbor nie je čitateľná e-faktúra
+	// Problems: počet porušených pravidiel EN 16931 a Peppol (vlastná kontrola).
+	Problems int `json:"problems,omitempty"`
 }
 
 // EInvoiceInbox vráti prijaté e-faktúry čakajúce v schránke poštára.
@@ -213,6 +215,9 @@ func (a *App) EInvoiceInbox(ctx context.Context, companyID int64) ([]InboxItem, 
 			pu.Normalize()
 			it.Supplier, it.Number, it.Total = pu.Supplier.Name, pu.SupplierNumber, pu.Summary.Total.String()
 			it.Currency = currencyOr(pu.Currency)
+			if fs, err := ubl.Validate(m.Data); err == nil {
+				it.Problems = len(fs)
+			}
 		}
 		out = append(out, it)
 	}

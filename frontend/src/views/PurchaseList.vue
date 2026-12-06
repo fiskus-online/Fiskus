@@ -10,6 +10,7 @@ import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
+import { problemsText } from '../lib/einvoice.js'
 import { api } from '../lib/api.js'
 import { session, can } from '../lib/session.js'
 import { formatAmount, formatDate, formatMoney, purchaseStatusOf } from '../lib/format.js'
@@ -318,7 +319,7 @@ onBeforeUnmount(() => {
             <td>{{ formatDate(m.received.slice(0, 10)) }}</td>
             <template v-if="m.error"><td colspan="3" class="err">{{ m.name }}: {{ m.error }}</td></template>
             <template v-else>
-              <td>{{ m.supplier }}</td>
+              <td>{{ m.supplier }}<div v-if="m.problems" class="rules"><i class="pi pi-exclamation-triangle" aria-hidden="true" /> {{ problemsText(m.problems) }}</div></td>
               <td>{{ m.number }}</td>
               <td class="num">{{ formatAmount(m.total) }} {{ m.currency }}</td>
             </template>
@@ -456,6 +457,10 @@ onBeforeUnmount(() => {
 }
 .inbox .act {
   text-align: right;
+}
+.inbox .rules {
+  font-size: var(--fs-sm);
+  color: var(--tone-draft);
 }
 .inbox .err {
   color: var(--tone-overdue);

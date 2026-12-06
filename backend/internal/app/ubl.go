@@ -12,7 +12,8 @@ import (
 )
 
 // InvoiceUBL vytvorí e-faktúru (UBL 2.1, Peppol BIS Billing 3.0) z vystavenej
-// faktúry alebo dobropisu. Chýbajúce údaje vráti ako ubl.IncompleteError.
+// faktúry alebo dobropisu. Chýbajúce údaje vráti ako ubl.IncompleteError,
+// porušené pravidlá EN 16931 a Peppol ako ubl.RuleError.
 func (a *App) InvoiceUBL(ctx context.Context, companyID, id int64) (Document, error) {
 	if err := a.Require(ctx, companyID, auth.PermInvoicesRead); err != nil {
 		return Document{}, err
@@ -29,6 +30,12 @@ func (a *App) InvoiceUBL(ctx context.Context, companyID, id int64) (Document, er
 		ICO: co.ICO, DIC: co.DIC, ICDPH: co.ICDPH, IBAN: co.IBAN, Email: co.Email, Phone: co.Phone, VATPayer: co.VATPayer})
 	if err != nil {
 		return Document{}, err
+	}
+	// vlastná kontrola pravidiel EN 16931 a Peppol — chyba sa ukáže aj bez poštára
+	if fs, err := ubl.Validate(data); err != nil {
+		return Document{}, err
+	} else if len(fs) > 0 {
+		return Document{}, &ubl.RuleError{Findings: fs}
 	}
 	name := strings.TrimSuffix(printout.FileName(fileKind(inv.Kind), inv.Number), ".pdf") + ".xml"
 	return Document{Name: name, Data: data, Type: "application/xml"}, nil
@@ -49,6 +56,7 @@ func (a *App) ImportUBL(ctx context.Context, companyID int64, fileName string, d
 	_ = a.applyPurchaseRate(ctx, &p)
 	p.Normalize()
 	warns := a.completeDraft(ctx, companyID, &p, r.Warnings)
+	warns = append(warns, ruleWarnings(data)...)
 	a.record(ctx, companyID, audit.CatPurchases, "import", "purchase", 0,
 		fmt.Sprintf("Načítaná e-faktúra %s: %s %s, %s %s", fileName, p.Supplier.Name, p.SupplierNumber, p.Summary.Total.Display(), currencyOr(p.Currency)), nil, nil)
 	return PurchaseDraft{Purchase: p, Warnings: warns}, nil
@@ -59,4 +67,25 @@ func currencyOr(c string) string {
 		return "€"
 	}
 	return c
+}
+
+// maxRuleWarnings: koľko porušených pravidiel prijatej e-faktúry sa vypíše.
+const maxRuleWarnings = 8
+
+// ruleWarnings skontroluje prijatú e-faktúru podľa pravidiel EN 16931
+// a Peppol; nálezy sú upozornenia pre toho, kto ju zapisuje.
+func ruleWarnings(data []byte) []string {
+	fs, err := ubl.Validate(data)
+	if err != nil || len(fs) == 0 {
+		return nil
+	}
+	out := []string{}
+	for i, f := range fs {
+		if i == maxRuleWarnings {
+			out = append(out, fmt.Sprintf("… a ďalších %d porušených pravidiel", len(fs)-maxRuleWarnings))
+			break
+		}
+		out = append(out, fmt.Sprintf("E-faktúra nespĺňa pravidlo %s: %s", f.Rule, f.Message))
+	}
+	return out
 }

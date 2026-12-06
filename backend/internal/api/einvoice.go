@@ -89,6 +89,9 @@ func (s *Server) sendEInvoice(w http.ResponseWriter, r *http.Request) {
 	}
 	e, err := s.App.SendEInvoice(r.Context(), cid, id)
 	if err != nil {
+		if writeRuleErr(w, err, "E-faktúra nespĺňa pravidlá Peppol — neodoslala sa") {
+			return
+		}
 		var invalid *postman.InvalidError
 		if errors.As(err, &invalid) { // kontrola pravidiel u poštára — každé pravidlo zvlášť
 			fields := make([]invoice.FieldError, len(invalid.Rules))

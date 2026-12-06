@@ -54,3 +54,10 @@ export function deliveryText(e) {
 
 /** Má zmysel pýtať sa poštára na stav (odoslaná, ešte nie konečný stav)? */
 export const trackable = (e) => !!e && !e.error && !!e.messageId && !['delivered', 'undeliverable', 'failed', 'rejected'].includes(e.status)
+
+/** Nálezy vlastnej kontroly pravidiel pri e-faktúre v schránke. */
+export function problemsText(n) {
+  if (!n) return ''
+  const word = n === 1 ? 'porušené pravidlo' : n < 5 ? 'porušené pravidlá' : 'porušených pravidiel'
+  return `${n} ${word} Peppol — podrobnosti po načítaní`
+}

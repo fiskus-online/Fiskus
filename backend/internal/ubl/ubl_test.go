@@ -86,6 +86,10 @@ func parse(t *testing.T, b []byte) doc {
 	if err := xml.Unmarshal(b, &d); err != nil {
 		t.Fatalf("neplatné XML: %v\n%s", err, b)
 	}
+	// každá vytvorená e-faktúra musí prejsť vlastnou kontrolou pravidiel
+	if fs, err := Validate(b); err != nil || len(fs) > 0 {
+		t.Errorf("kontrola pravidiel: %v %+v", err, fs)
+	}
 	return d
 }
 
