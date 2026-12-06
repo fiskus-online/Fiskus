@@ -17,7 +17,10 @@ import (
 )
 
 // Poznámky k účtovnej závierke malej účtovnej jednotky (Úč POD 3-01,
-// príloha č. 1 k opatreniu MF/23378/2014-74, čl. I – VII). Väčšinu textu
+// príloha č. 1 k opatreniu MF/23378/2014-74, čl. I – VII) a mikro účtovnej
+// jednotky (Úč MÚJ 3-01, príloha č. 1 k opatreniu MF/15464/2013-74,
+// čl. I – III). Obe osnovy sa skladajú z toho istého textu; mikro účtovná
+// jednotka má kratšiu osnovu a niekoľko vlastných bodov. Väčšinu textu
 // píše účtovná jednotka; Fiškus doplní, čo vie: údaje o firme, zásady
 // oceňovania podľa nastavení programu a prehľad položiek súvahy a výkazu
 // ziskov a strát s porovnaním s minulým rokom. Prázdna časť sa do
@@ -40,6 +43,11 @@ type NotesInput struct {
 	OffBalance      string       `json:"offBalance"`      // čl. V bod 2 a 3: iné finančné povinnosti, podsúvaha
 	Events          string       `json:"events"`          // čl. VI: udalosti po dni závierky
 	Other           string       `json:"other"`           // čl. VII a ďalšie informácie
+	// body osnovy mikro účtovnej jednotky (Úč MÚJ 3-01), ktoré malá nemá
+	PolicyChanges string `json:"policyChanges"` // čl. II bod 4: zmeny účtovných zásad a metód
+	Subsidies     string `json:"subsidies"`     // čl. II bod 5: dotácie a ich účtovanie
+	OwnShares     string `json:"ownShares"`     // čl. III bod 3: vlastné akcie a podiely
+	PublicService string `json:"publicService"` // čl. III bod 6: služby vo verejnom záujme
 }
 
 // NotesRow je riadok prehľadu súvahy alebo výkazu v poznámkach.

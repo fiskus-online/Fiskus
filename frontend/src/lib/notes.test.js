@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { notesBody, notesForm, notesSections } from './notes.js'
+import { isMicro, notesBody, notesForm, notesMark, notesSections } from './notes.js'
 
 const server = {
   year: 2026,
@@ -44,5 +44,67 @@ describe('notesSections', () => {
     expect(s[2].paragraphs[0]).toBe('Záväzky so zostatkovou dobou splatnosti dlhšou ako päť rokov: 12000 €.')
     expect(s.at(-1).title).toMatch(/^Čl. VI\./)
     expect(notesSections(null, money)).toEqual([])
+  })
+})
+
+describe('poznámky mikro účtovnej jednotky (Úč MÚJ 3-01)', () => {
+  const micro = { ...server, form: 'muj', rows: [], input: { employees: '1' } }
+
+  it('označenie podľa vzoru závierky', () => {
+    expect(isMicro(micro)).toBe(true)
+    expect(isMicro(server)).toBe(false)
+    expect(notesMark(micro)).toBe('Úč MÚJ 3-01')
+    expect(notesMark({ form: 'pod' })).toBe('Úč POD 3-01')
+    expect(notesMark(null)).toBe('Úč POD 3-01')
+  })
+
+  it('bez ďalších údajov má iba čl. I a II s návrhom zásad', () => {
+    const s = notesSections(micro, money)
+    expect(s.map((x) => x.title)).toEqual(['Čl. I. Všeobecné údaje', 'Čl. II. Informácie o prijatých postupoch'])
+    expect(s[0].paragraphs).toEqual(['Vzorová s.r.o., Hlavná 1, 811 01 Bratislava, IČO 12345678.', 'Účtovná závierka je riadna.', 'Priemerný prepočítaný počet zamestnancov: 1.'])
+    expect(s[1].paragraphs).toEqual([
+      'Účtovná závierka je zostavená za predpokladu, že účtovná jednotka bude nepretržite pokračovať vo svojej činnosti.',
+      'Majetok sa oceňuje obstarávacou cenou.',
+      'Zásoby váženým priemerom.',
+    ])
+    expect(s.some((x) => x.table)).toBe(false)
+  })
+
+  it('čl. III a ďalšie informácie v poradí osnovy', () => {
+    const n = {
+      ...micro,
+      input: {
+        notGoingConcern: true, policies: 'Vlastné zásady.', policyChanges: 'Bez zmien.', subsidies: 'Dotácia do výnosov.', errors: 'Oprava 2025.',
+        unusual: 'Predaj budovy.', liabilities5y: '12000', secured: 'Úver zabezpečený záložným právom.', ownShares: 'Žiadne.', bodies: 'Pôžička konateľovi 5 000 €.',
+        offBalance: 'Operatívny prenájom auta.', contingent: 'Súdny spor.', publicService: 'Neposkytuje.', events: 'Požiar skladu.', other: 'Iné.',
+        activity: 'do osnovy mikro nepatrí', prevApproved: '2026-03-20',
+      },
+    }
+    const s = notesSections(n, money)
+    expect(s.map((x) => x.title)).toEqual([
+      'Čl. I. Všeobecné údaje',
+      'Čl. II. Informácie o prijatých postupoch',
+      'Čl. III. Informácie, ktoré vysvetľujú a dopĺňajú súvahu a výkaz ziskov a strát',
+      'Ďalšie informácie',
+    ])
+    expect(s[0].paragraphs.join(' ')).not.toContain('do osnovy mikro nepatrí')
+    expect(s[1].paragraphs).toEqual([
+      'Účtovná závierka nie je zostavená za predpokladu nepretržitého pokračovania v činnosti.',
+      'Vlastné zásady.', 'Bez zmien.', 'Dotácia do výnosov.', 'Oprava 2025.',
+    ])
+    expect(s[2].paragraphs).toEqual([
+      'Predaj budovy.',
+      'Záväzky so zostatkovou dobou splatnosti dlhšou ako päť rokov: 12000 €.',
+      'Úver zabezpečený záložným právom.', 'Žiadne.', 'Pôžička konateľovi 5 000 €.', 'Operatívny prenájom auta.', 'Súdny spor.', 'Neposkytuje.',
+    ])
+    expect(s[3].paragraphs).toEqual(['Požiar skladu.', 'Iné.'])
+  })
+
+  it('formulár nesie body osnovy mikro účtovnej jednotky', () => {
+    const f = notesForm({ input: { policyChanges: 'Zmena.', subsidies: 'Dotácia.', ownShares: 'Podiel.', publicService: 'Nie.' } })
+    expect([f.policyChanges, f.subsidies, f.ownShares, f.publicService]).toEqual(['Zmena.', 'Dotácia.', 'Podiel.', 'Nie.'])
+    const b = notesBody({ ...f, subsidies: '  Dotácia.  ' })
+    expect(b.subsidies).toBe('Dotácia.')
+    expect(b.ownShares).toBe('Podiel.')
   })
 })

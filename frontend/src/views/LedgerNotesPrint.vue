@@ -1,12 +1,12 @@
 <script setup>
-// Poznámky k účtovnej závierke (Úč POD 3-01) na tlač alebo do PDF.
+// Poznámky k účtovnej závierke (Úč POD 3-01 alebo Úč MÚJ 3-01) na tlač alebo do PDF.
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Button from 'primevue/button'
 import { api } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import { formatAmount } from '../lib/format.js'
-import { notesSections } from '../lib/notes.js'
+import { notesMark, notesSections } from '../lib/notes.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -46,7 +46,7 @@ const print = () => window.print()
     <p v-if="error" class="err">{{ error }}</p>
     <article v-if="notes" class="page">
       <header class="head">
-        <span>poznámky Úč POD 3-01</span>
+        <span>poznámky {{ notesMark(notes) }}</span>
         <span>IČO {{ notes.company.ico }}<template v-if="notes.company.dic"> · DIČ {{ notes.company.dic }}</template></span>
       </header>
       <h1>Poznámky k účtovnej závierke {{ year }}</h1>
