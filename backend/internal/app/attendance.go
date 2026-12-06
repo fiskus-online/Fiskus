@@ -302,6 +302,11 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 	}
 	ym := ymOf(year, month)
 	before := a.absenceBefore(ctx, cid, year, month)
+	wageRules, err := a.payrollWageRules(ctx, cid)
+	if err != nil {
+		return v, err
+	}
+	limitDays := map[attendance.AbsenceKind]int{attendance.Doctor: wageRules.DoctorDays, attendance.Escort: wageRules.EscortDays}
 	cur, err := a.attendanceEvents(ctx, cid, ym)
 	if err != nil {
 		return v, err
@@ -392,7 +397,7 @@ func (a *App) attendanceView(ctx context.Context, cid int64, year, month int) (A
 				if err != nil {
 					return v, err
 				}
-				row.Limits = append(row.Limits, absenceLimit(k, wholeDayMinutes(e), used, mins))
+				row.Limits = append(row.Limits, absenceLimit(k, limitDays[k], wholeDayMinutes(e), used, mins))
 			}
 		}
 		v.Rows = append(v.Rows, row)

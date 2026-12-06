@@ -64,6 +64,12 @@ func TestPayrollAPI(t *testing.T) {
 			PayNow bool `json:"payNow"`
 			Months int  `json:"months"`
 		} `json:"comp"`
+		Rules struct {
+			OvertimeAvgFund bool `json:"overtimeAvgFund"`
+			RoundNearest    bool `json:"roundNearest"`
+			DoctorDays      int  `json:"doctorDays"`
+			EscortDays      int  `json:"escortDays"`
+		} `json:"rules"`
 	}
 	e.do("PUT", base+"/payroll-rates", `{"night":20}`, 422, nil)
 	e.do("PUT", base+"/payroll-rates", `{"night":50,"overtime":35}`, 200, &rates)
@@ -74,6 +80,14 @@ func TestPayrollAPI(t *testing.T) {
 	e.do("PUT", base+"/payroll-rates", `{"night":50,"overtime":35,"comp":{"payNow":true,"months":6}}`, 200, &rates)
 	if rates.Comp.Months != 6 || !rates.Comp.PayNow {
 		t.Fatalf("pravidlá náhradného voľna: %+v", rates.Comp)
+	}
+	if rates.Rules.DoctorDays != 7 || rates.Rules.EscortDays != 7 || rates.Rules.RoundNearest {
+		t.Fatalf("pravidlá bez nastavenia: %+v", rates.Rules)
+	}
+	e.do("PUT", base+"/payroll-rates", `{"rules":{"doctorDays":2}}`, 422, nil)
+	e.do("PUT", base+"/payroll-rates", `{"night":50,"overtime":35,"comp":{"payNow":true,"months":6},"rules":{"overtimeAvgFund":true,"roundNearest":true,"doctorDays":10}}`, 200, &rates)
+	if !rates.Rules.OvertimeAvgFund || !rates.Rules.RoundNearest || rates.Rules.DoctorDays != 10 || rates.Rules.EscortDays != 7 || !rates.Comp.PayNow {
+		t.Fatalf("pravidlá: %+v", rates.Rules)
 	}
 	if !rates.Custom || rates.Rates["night"] != 50 || rates.Rates["saturday"] != 50 || rates.Rates["overtime"] != 35 || rates.Min["sunday"] != 90 {
 		t.Fatalf("sadzby: %+v", rates)

@@ -13,6 +13,11 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.12
 
+- **Mzdy: ďalšie pravidlá v nastavení.** V Mzdy → Sadzby a pravidlá…
+  si firma zvolí, či sa mzda za hodinu nadčasu počíta z fondu mesiaca
+  alebo z priemerného fondu, či sa zvýhodnenia zaokrúhľujú nahor alebo
+  matematicky, a vyšší ročný limit plateného voľna na lekára a na
+  sprevádzanie (od 7 dní).
 - **Mzdy: náhradné voľno za nadčas.** Nové pole Z toho za náhradné
   voľno (hod.): za tieto hodiny nadčasu nepatrí zvýhodnenie. Detail
   zamestnanca sleduje nárok, čerpanie z dochádzky a lehotu. V Mzdy →

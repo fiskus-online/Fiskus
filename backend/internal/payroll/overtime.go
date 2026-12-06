@@ -54,7 +54,8 @@ func applyOvertime(e Employee, in Input, p Params, r *Result) error {
 		r.AvgHourly = avg
 		percent := p.Rates.Normal().Overtime
 		r.OvertimePercent = percent
-		r.OvertimePay = paid.Mul(avg).MulRatio(money.FromInt(int64(percent)), money.FromInt(100)).CeilCents()
+		r.OvertimePay = paid.Mul(avg).MulRatio(money.FromInt(int64(percent)), money.FromInt(100))
+		r.OvertimePay = p.Rules.RoundSurcharge(r.OvertimePay)
 		r.Notes = append(r.Notes, fmt.Sprintf("Zvýhodnenie za nadčas %s h × %d %% z %s € (priemerný zárobok, %s) = %s €.",
 			paid.Display(), percent, Dec4(avg), note, r.OvertimePay.Display()))
 	}
@@ -72,6 +73,17 @@ func applyOvertime(e Employee, in Input, p Params, r *Result) error {
 	monthly := e.Wage
 	if !in.Base.IsZero() {
 		monthly = in.Base
+	}
+	if p.Rules.OvertimeAvgFund {
+		// priemerný mesačný fond: týždenný pracovný čas × 52 / 12
+		if e.Hours.Sign() <= 0 {
+			return fmt.Errorf("chýba týždenný pracovný čas zamestnanca na mzdu za nadčas")
+		}
+		avgFund := e.Hours.MulRatio(money.FromInt(52), money.FromInt(12))
+		r.OvertimeWage = monthly.MulRatio(paid, avgFund).RoundCents()
+		r.Notes = append(r.Notes, fmt.Sprintf("Mzda za nadčas %s h: %s € / %s h priemerného mesačného fondu (%s h týždenne × 52 / 12) = %s €.",
+			paid.Display(), monthly.Display(), avgFund.RoundCents().Display(), e.Hours.Display(), r.OvertimeWage.Display()))
+		return nil
 	}
 	r.OvertimeWage = monthly.MulRatio(paid, in.Abs.FundHours).RoundCents()
 	r.Notes = append(r.Notes, fmt.Sprintf("Mzda za nadčas %s h: %s € / %s h fondu pracovného času = %s €.",

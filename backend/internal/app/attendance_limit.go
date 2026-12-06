@@ -7,20 +7,17 @@ import (
 	"github.com/fiskus-online/fiskus/backend/internal/payroll"
 )
 
-// PaidLeaveDays je ročný limit pracovného voľna s náhradou mzdy na vyšetrenie
-// alebo ošetrenie zamestnanca (§ 141 ods. 2 písm. a) ZP) a rovnaký, osobitný
-// limit na sprevádzanie rodinného príslušníka (§ 141 ods. 2 písm. c) ZP).
-const PaidLeaveDays = 7
-
 // limitedKinds sú neprítomnosti s ročným limitom plateného voľna; každá má
 // vlastný limit.
 var limitedKinds = []attendance.AbsenceKind{attendance.Doctor, attendance.Escort}
 
 // AbsenceLimit je čerpanie plateného voľna s ročným limitom v mesiaci.
-// Limit je 7 dní denného pracovného času zamestnanca; čerpá sa postupne od
+// Limit je počet dní (zákonných 7 alebo vyšší z nastavenia firmy) denného
+// pracovného času zamestnanca; čerpá sa postupne od
 // začiatku roka, takže čas nad limit ostane bez náhrady mzdy.
 type AbsenceLimit struct {
 	Kind          attendance.AbsenceKind `json:"kind"`
+	Days          int                    `json:"days"` // limit v dňoch
 	LimitMinutes  int                    `json:"limitMinutes"`
 	BeforeMinutes int                    `json:"beforeMinutes"` // v roku pred týmto mesiacom
 	MonthMinutes  int                    `json:"monthMinutes"`  // v tomto mesiaci
@@ -29,8 +26,8 @@ type AbsenceLimit struct {
 }
 
 // absenceLimit rozdelí neprítomnosť mesiaca na časť v limite a nad limit.
-func absenceLimit(kind attendance.AbsenceKind, dayMinutes, before, month int) AbsenceLimit {
-	l := AbsenceLimit{Kind: kind, LimitMinutes: PaidLeaveDays * dayMinutes, BeforeMinutes: before, MonthMinutes: month}
+func absenceLimit(kind attendance.AbsenceKind, limitDays, dayMinutes, before, month int) AbsenceLimit {
+	l := AbsenceLimit{Kind: kind, Days: limitDays, LimitMinutes: limitDays * dayMinutes, BeforeMinutes: before, MonthMinutes: month}
 	left := l.LimitMinutes - before
 	if left < 0 {
 		left = 0

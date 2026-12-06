@@ -355,7 +355,11 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 	if err != nil {
 		return v, err
 	}
-	v.Rates = ratesView(rates, compRules)
+	wageRules, err := a.payrollWageRules(ctx, cid)
+	if err != nil {
+		return v, err
+	}
+	v.Rates = ratesView(rates, compRules, wageRules)
 	inputs := map[int64]payroll.Input{}
 	for _, in := range pm.Inputs {
 		inputs[in.EmployeeID] = in
@@ -379,6 +383,7 @@ func (a *App) Payroll(ctx context.Context, cid int64, year, month int) (PayrollV
 		p, _ := payroll.ParamsFor(year)
 		p.Rates = rates
 		p.Comp = compRules
+		p.Rules = wageRules
 		ym := fmt.Sprintf("%04d-%02d", year, month)
 		settle, err := a.settlementInputs(ctx, cid, year, month)
 		if err != nil {

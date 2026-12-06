@@ -378,7 +378,7 @@ async function copyURL() {
           <span v-for="x in rowExtras(current)" :key="x.label">{{ x.label }} <strong>{{ clock(x.minutes) }}</strong></span>
           <span v-for="x in rowAbsences(current)" :key="x.kind" :class="{ minus: x.kind === 'unexcused' }">{{ x.label }} <strong>{{ clock(x.minutes) }}</strong></span>
           <span v-for="l in limitNotes(current)" :key="`limit-${l.kind}`" :class="{ minus: l.over }"
-            title="Pracovné voľno s náhradou mzdy patrí najviac 7 dní v kalendárnom roku, osobitne na lekára a na sprevádzanie (§ 141 Zákonníka práce)">{{ l.text }}</span>
+            title="Pracovné voľno s náhradou mzdy patrí zo zákona 7 dní v kalendárnom roku, osobitne na lekára a na sprevádzanie (§ 141 Zákonníka práce); vyšší limit nastavíte v Mzdy → Sadzby a pravidlá…">{{ l.text }}</span>
           <span v-if="planSummary(current)" class="minus">Oproti rozpisu: <strong>{{ planSummary(current) }}</strong></span>
           <div class="spacer" />
           <Button v-if="canWrite" label="Neprítomnosť" icon="pi pi-calendar-minus" severity="secondary" size="small" outlined @click="addAbsence()" />

@@ -9,7 +9,7 @@ import FormField from './FormField.vue'
 import { api, ApiError } from '../lib/api.js'
 import { session } from '../lib/session.js'
 import Select from 'primevue/select'
-import { compPayOptions, rateFields, rateHint, ratesFromForm, ratesToForm } from '../lib/payroll.js'
+import { compPayOptions, overtimeFundOptions, roundOptions, rateFields, rateHint, ratesFromForm, ratesToForm } from '../lib/payroll.js'
 
 const props = defineProps({ rates: { type: Object, default: () => ({}) } })
 const emit = defineEmits(['saved'])
@@ -60,7 +60,7 @@ async function save() {
         :hint="`${base}; ${rateHint(rates, key)}`">
         <InputText v-model="form[key]" size="small" inputmode="numeric" class="num" :aria-label="`${label}, sadzba v percentách`" />
       </FormField>
-      <p class="note">Zvýhodnenie za sviatok je zo zákona 100 % priemerného zárobku a nemení sa. Sumy sa zaokrúhľujú na centy nahor.</p>
+      <p class="note">Zvýhodnenie za sviatok je zo zákona 100 % priemerného zárobku a nemení sa.</p>
       <h3 class="sub">Náhradné voľno za nadčas</h3>
       <FormField class="wide" label="Mzda za nadčas, za ktorý sa čerpá voľno" hint="platí pri mesačnej mzde; zákon to necháva na dohodu">
         <Select v-model="form.compPayNow" :options="compPayOptions" option-label="label" option-value="value" size="small" fluid
@@ -69,10 +69,26 @@ async function save() {
       <FormField label="Lehota čerpania (mesiace)" :error="fieldError('comp.months')" hint="po mesiaci nadčasu; zákon 4, ak nie je dohodnuté inak">
         <InputText v-model="form.compMonths" size="small" inputmode="numeric" class="num" aria-label="Lehota čerpania náhradného voľna v mesiacoch" />
       </FormField>
+      <h3 class="sub">Výpočet</h3>
+      <FormField class="wide" label="Mzda za hodinu nadčasu pri mesačnej mzde" hint="mesačná mzda delená fondom; zákon spôsob neurčuje">
+        <Select v-model="form.overtimeAvgFund" :options="overtimeFundOptions" option-label="label" option-value="value" size="small" fluid
+          aria-label="Z čoho sa počíta mzda za hodinu nadčasu pri mesačnej mzde" />
+      </FormField>
+      <FormField class="wide" label="Zaokrúhlenie zvýhodnení na centy" hint="noc, sobota, nedeľa, sviatok a nadčas">
+        <Select v-model="form.roundNearest" :options="roundOptions" option-label="label" option-value="value" size="small" fluid
+          aria-label="Zaokrúhlenie mzdových zvýhodnení" />
+      </FormField>
+      <h3 class="sub">Platené voľno v roku</h3>
+      <FormField label="Lekár (dni)" :error="fieldError('rules.doctorDays')" hint="zákon 7; viac podľa kolektívnej zmluvy">
+        <InputText v-model="form.doctorDays" size="small" inputmode="numeric" class="num" aria-label="Ročný limit plateného voľna na lekára v dňoch" />
+      </FormField>
+      <FormField label="Sprevádzanie (dni)" :error="fieldError('rules.escortDays')" hint="zákon 7">
+        <InputText v-model="form.escortDays" size="small" inputmode="numeric" class="num" aria-label="Ročný limit plateného voľna na sprevádzanie v dňoch" />
+      </FormField>
       <p v-if="error" class="err-box">{{ error }}</p>
     </form>
     <template #footer>
-      <Button label="Zákonné sadzby" text size="small" @click="legal" />
+      <Button label="Predvolené" title="Zákonné sadzby a predvolené pravidlá" text size="small" @click="legal" />
       <span class="spacer" />
       <Button label="Zrušiť" text size="small" @click="visible = false" />
       <Button label="Uložiť" icon="pi pi-check" size="small" :loading="busy" @click="save" />

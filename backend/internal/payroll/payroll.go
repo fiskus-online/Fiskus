@@ -98,7 +98,9 @@ type Params struct {
 	// (dopĺňa aplikácia z nastavenia firmy).
 	Rates Rates
 	// Comp sú pravidlá firmy pre náhradné voľno za nadčas (z nastavenia firmy).
-	Comp        CompRules
+	Comp CompRules
+	// Rules sú pravidlá výpočtu, ktoré si firma volí (z nastavenia firmy).
+	Rules       WageRules
 	SickPayDays int       // náhradu príjmu pri PN platí zamestnávateľ do tohto dňa
 	DVZMax      money.Dec // maximálny DVZ: 2 × priemerná mzda spred dvoch rokov × 12 / 365, nadol na 4 miesta
 	TaxParams   dpfo.Params

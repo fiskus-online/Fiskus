@@ -420,12 +420,12 @@ export function attendanceObstacle(att, employee) {
   if (!(Number(att?.paidHours) > 0)) {
     // celé voľno v mesiaci je nad ročný limit: nie je čo prevziať, ale treba to vidieť
     return Number(att?.unpaidHours) > 0
-      ? { text: `Lekár a sprevádzanie v dochádzke ${hoursText(att.unpaidHours)} — nad ročný limit 7 dní, bez náhrady mzdy`, value: '' }
+      ? { text: `Lekár a sprevádzanie v dochádzke ${hoursText(att.unpaidHours)} — nad ročný limit, bez náhrady mzdy`, value: '' }
       : null
   }
   const text = `Lekár a sprevádzanie v dochádzke ${hoursText(att.paidHours)}`
   if (isAgreement(employee?.contract)) return { text: `${text} — pri dohode bez náhrady mzdy`, value: '' }
-  const over = Number(att.unpaidHours) > 0 ? `; ďalších ${hoursText(att.unpaidHours)} je nad ročný limit 7 dní — bez náhrady mzdy` : ''
+  const over = Number(att.unpaidHours) > 0 ? `; ďalších ${hoursText(att.unpaidHours)} je nad ročný limit — bez náhrady mzdy` : ''
   return { text: text + over, value: String(att.paidHours).replace('.', ',') }
 }
 
@@ -455,8 +455,24 @@ export function ratesToForm(rv = {}) {
     ...Object.fromEntries(rateFields.map(([k]) => [k, r[k] ? String(r[k]) : ''])),
     compPayNow: !!rv.comp?.payNow,
     compMonths: rv.comp?.months ? String(rv.comp.months) : '',
+    overtimeAvgFund: !!rv.rules?.overtimeAvgFund,
+    roundNearest: !!rv.rules?.roundNearest,
+    doctorDays: rv.rules?.doctorDays ? String(rv.rules.doctorDays) : '',
+    escortDays: rv.rules?.escortDays ? String(rv.rules.escortDays) : '',
   }
 }
+
+/** Z čoho sa pri mesačnej mzde počíta mzda za hodinu nadčasu. */
+export const overtimeFundOptions = [
+  { value: false, label: 'z fondu pracovného času mesiaca' },
+  { value: true, label: 'z priemerného fondu (týždenný čas × 52 / 12)' },
+]
+
+/** Zaokrúhlenie mzdových zvýhodnení na centy. */
+export const roundOptions = [
+  { value: false, label: 'nahor — v prospech zamestnanca' },
+  { value: true, label: 'matematicky' },
+]
 
 /** Voľby, kedy sa pri mesačnej mzde vyplatí mzda za nadčas kompenzovaný voľnom. */
 export const compPayOptions = [
@@ -474,6 +490,7 @@ export function ratesFromForm(f = {}) {
   return {
     ...Object.fromEntries(rateFields.map(([k]) => [k, int(f[k])])),
     comp: { payNow: !!f.compPayNow, months: int(f.compMonths) },
+    rules: { overtimeAvgFund: !!f.overtimeAvgFund, roundNearest: !!f.roundNearest, doctorDays: int(f.doctorDays), escortDays: int(f.escortDays) },
   }
 }
 

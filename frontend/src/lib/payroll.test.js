@@ -7,7 +7,7 @@ import {
   postingPairs, payTotal, payDefault, paySettingsForm,
   activeIn, addSickSpells, attendanceSick, sickSpellText, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee,
   oopAllowed, periodLabel, shiftMonth,
-  compPayOptions, compTimeNote, monthsText, overtimePaidHours, overtimePercent, rateFields, rateHint, ratesFromForm, ratesSummary, ratesToForm,
+  compPayOptions, overtimeFundOptions, roundOptions, compTimeNote, monthsText, overtimePaidHours, overtimePercent, rateFields, rateHint, ratesFromForm, ratesSummary, ratesToForm,
 } from './payroll.js'
 
 const list = [
@@ -303,8 +303,8 @@ describe('dochádzka vo mzdách', () => {
     [{ paidHours: '3.50' }, { contract: 'tpp' }, { text: 'Lekár a sprevádzanie v dochádzke 3,50 h', value: '3,50' }],
     [{ paidHours: '2.00' }, { contract: 'dobps' }, { text: 'Lekár a sprevádzanie v dochádzke 2,00 h — pri dohode bez náhrady mzdy', value: '' }],
     [{ paidHours: '0.00' }, { contract: 'tpp' }, null],
-    [{ paidHours: '11.00', unpaidHours: '2.00' }, { contract: 'tpp' }, { text: 'Lekár a sprevádzanie v dochádzke 11,00 h; ďalších 2,00 h je nad ročný limit 7 dní — bez náhrady mzdy', value: '11,00' }],
-    [{ paidHours: '0.00', unpaidHours: '4.00' }, { contract: 'tpp' }, { text: 'Lekár a sprevádzanie v dochádzke 4,00 h — nad ročný limit 7 dní, bez náhrady mzdy', value: '' }],
+    [{ paidHours: '11.00', unpaidHours: '2.00' }, { contract: 'tpp' }, { text: 'Lekár a sprevádzanie v dochádzke 11,00 h; ďalších 2,00 h je nad ročný limit — bez náhrady mzdy', value: '11,00' }],
+    [{ paidHours: '0.00', unpaidHours: '4.00' }, { contract: 'tpp' }, { text: 'Lekár a sprevádzanie v dochádzke 4,00 h — nad ročný limit, bez náhrady mzdy', value: '' }],
     [undefined, { contract: 'tpp' }, null],
   ])('lekár z dochádzky %#', (att, e, out) => expect(attendanceObstacle(att, e)).toEqual(out))
 
@@ -338,15 +338,17 @@ describe('dochádzka vo mzdách', () => {
 describe('sadzby zvýhodnení', () => {
   const legal = { night: 40, saturday: 50, sunday: 100, overtime: 25 }
   const min = { night: 35, saturday: 45, sunday: 90, overtime: 25 }
+  const noRules = { overtimeAvgFund: false, roundNearest: false, doctorDays: '', escortDays: '' }
+  const zeroRules = { overtimeAvgFund: false, roundNearest: false, doctorDays: 0, escortDays: 0 }
   it.each([
-    ['zákonné sadzby', { rates: legal, comp: { payNow: false, months: 4 } }, { night: '40', saturday: '50', sunday: '100', overtime: '25', compPayNow: false, compMonths: '4' }],
-    ['mzda za nadčas hneď', { rates: legal, comp: { payNow: true, months: 6 } }, { night: '40', saturday: '50', sunday: '100', overtime: '25', compPayNow: true, compMonths: '6' }],
-    ['bez údajov', undefined, { night: '', saturday: '', sunday: '', overtime: '', compPayNow: false, compMonths: '' }],
+    ['zákonné sadzby', { rates: legal, comp: { payNow: false, months: 4 } }, { night: '40', saturday: '50', sunday: '100', overtime: '25', compPayNow: false, compMonths: '4', ...noRules }],
+    ['mzda za nadčas hneď a vlastné pravidlá', { rates: legal, comp: { payNow: true, months: 6 }, rules: { overtimeAvgFund: true, roundNearest: false, doctorDays: 10, escortDays: 7 } }, { night: '40', saturday: '50', sunday: '100', overtime: '25', compPayNow: true, compMonths: '6', overtimeAvgFund: true, roundNearest: false, doctorDays: '10', escortDays: '7' }],
+    ['bez údajov', undefined, { night: '', saturday: '', sunday: '', overtime: '', compPayNow: false, compMonths: '', ...noRules }],
   ])('formulár: %s', (_, rv, want) => expect(ratesToForm(rv)).toEqual(want))
   it.each([
-    ['čísla', { night: '50', saturday: ' 45 ', sunday: '100 %', overtime: '35', compPayNow: true, compMonths: '6' }, { night: 50, saturday: 45, sunday: 100, overtime: 35, comp: { payNow: true, months: 6 } }],
-    ['prázdne je zákonná sadzba', { night: '', overtime: '35' }, { night: 0, saturday: 0, sunday: 0, overtime: 35, comp: { payNow: false, months: 0 } }],
-    ['nečíslo nechá odmietnuť server', { night: 'veľa', saturday: '4,5', compMonths: 'rok' }, { night: -1, saturday: -1, sunday: 0, overtime: 0, comp: { payNow: false, months: -1 } }],
+    ['čísla', { night: '50', saturday: ' 45 ', sunday: '100 %', overtime: '35', compPayNow: true, compMonths: '6', roundNearest: true, doctorDays: '10' }, { night: 50, saturday: 45, sunday: 100, overtime: 35, comp: { payNow: true, months: 6 }, rules: { overtimeAvgFund: false, roundNearest: true, doctorDays: 10, escortDays: 0 } }],
+    ['prázdne je zákonná sadzba', { night: '', overtime: '35' }, { night: 0, saturday: 0, sunday: 0, overtime: 35, comp: { payNow: false, months: 0 }, rules: zeroRules }],
+    ['nečíslo nechá odmietnuť server', { night: 'veľa', saturday: '4,5', compMonths: 'rok' }, { night: -1, saturday: -1, sunday: 0, overtime: 0, comp: { payNow: false, months: -1 }, rules: zeroRules }],
   ])('požiadavka: %s', (_, f, want) => expect(ratesFromForm(f)).toEqual(want))
   it('nápoveda ukáže zákonnú a najnižšiu sadzbu', () => {
     const rv = { default: legal, min }
@@ -397,5 +399,7 @@ describe('náhradné voľno za nadčas', () => {
     expect(monthsText(1)).toBe('1 mesiaca')
     expect(monthsText(undefined)).toBe('4 mesiacov')
     expect(compPayOptions.map((o) => o.value)).toEqual([false, true])
+    expect(overtimeFundOptions.map((o) => o.value)).toEqual([false, true])
+    expect(roundOptions.map((o) => o.value)).toEqual([false, true])
   })
 })

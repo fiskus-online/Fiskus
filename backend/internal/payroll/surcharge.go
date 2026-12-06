@@ -42,7 +42,7 @@ func Surcharges(p Params, e Employee, h SurchargeHours, avgHourly money.Dec) Sur
 		if hours.Sign() <= 0 {
 			return money.Zero
 		}
-		return hours.Mul(p.MinHourly).MulRatio(money.FromInt(int64(percent)), money.FromInt(100)).CeilCents()
+		return p.Rules.RoundSurcharge(hours.Mul(p.MinHourly).MulRatio(money.FromInt(int64(percent)), money.FromInt(100)))
 	}
 	rates := p.Rates.Normal()
 	s := Surcharge{
@@ -55,7 +55,7 @@ func Surcharges(p Params, e Employee, h SurchargeHours, avgHourly money.Dec) Sur
 		s.HolidayRate = p.MinHourly
 	}
 	if h.Holiday.Sign() > 0 && s.HolidayRate.Sign() > 0 {
-		s.Holiday = h.Holiday.Mul(s.HolidayRate).CeilCents()
+		s.Holiday = p.Rules.RoundSurcharge(h.Holiday.Mul(s.HolidayRate))
 	}
 	s.Total = s.Night.Add(s.Saturday).Add(s.Sunday).Add(s.Holiday)
 	return s
