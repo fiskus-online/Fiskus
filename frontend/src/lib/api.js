@@ -296,6 +296,7 @@ export const api = {
   setAttendancePIN: (cid, emp, pin) => request('PUT', `/api/companies/${cid}/attendance-pins/${emp}`, { pin }),
   saveAttendanceShifts: (cid, shifts) => request('PUT', `/api/companies/${cid}/attendance-shifts`, { shifts }),
   saveAttendancePlan: (cid, year, month, employeeId, days) => request('PUT', `/api/companies/${cid}/attendance/${year}/${month}/plan`, { employeeId, days }),
+  newAttendanceQR: (cid, emp) => request('POST', `/api/companies/${cid}/attendance-cards/${emp}/qr`),
   setAttendanceCard: (cid, emp, code) => request('PUT', `/api/companies/${cid}/attendance-cards/${emp}`, { code }),
   setAttendanceWorkTime: (cid, emp, body) => request('PUT', `/api/companies/${cid}/attendance-worktime/${emp}`, body),
   terminal: (token) => request('GET', `/api/public/attendance/${encodeURIComponent(token)}`),

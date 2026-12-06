@@ -172,6 +172,25 @@ func TestAttendanceAPI(t *testing.T) {
 	e.do("POST", pub+"/punch", fmt.Sprintf(`{"card":"0012345678","kind":"%s"}`, map[string]string{"out": "in", "in": "out", "break": "back"}[ce.State]), 200, nil)
 	e.do("POST", "/api/public/attendance/"+strings.Repeat("A", 43)+"/card", `{"card":"0012345678"}`, 404, nil)
 
+	// QR kód zamestnanca: nový kód nahradí čip a vráti sa iba raz
+	var qr struct {
+		Code     string `json:"code"`
+		Settings struct {
+			HasCard map[string]bool `json:"hasCard"`
+		} `json:"settings"`
+	}
+	e.do("POST", base+"/attendance-cards/x/qr", nil, 400, nil)
+	e.do("POST", base+"/attendance-cards/999999/qr", nil, 422, nil)
+	e.do("POST", fmt.Sprintf("%s/attendance-cards/%d/qr", base, emp.ID), nil, 200, &qr)
+	if !strings.HasPrefix(qr.Code, "FQ-") || len(qr.Code) != 27 || !qr.Settings.HasCard[fmt.Sprint(emp.ID)] {
+		t.Errorf("QR kód: %+v", qr)
+	}
+	e.do("POST", pub+"/card", fmt.Sprintf(`{"card":%q}`, qr.Code), 200, &ce)
+	if ce.ID != emp.ID {
+		t.Errorf("QR kód na termináli: %+v", ce)
+	}
+	e.do("POST", pub+"/card", `{"card":"0012345678"}`, 403, nil)
+
 	// neprítomnosti
 	var av struct {
 		Rows []struct {

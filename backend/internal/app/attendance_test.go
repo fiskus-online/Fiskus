@@ -1312,3 +1312,48 @@ func TestPayrollObstaclesFromAttendance(t *testing.T) {
 		t.Error("záporné hodiny prekážok prešli")
 	}
 }
+
+func TestAttendanceQR(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	cid := c.ID
+	jana, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Jana", LastName: "Nová", Contract: payroll.TPP, Insurer: "25", Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	ivan, _ := a.SaveEmployee(ctx, cid, payroll.Employee{FirstName: "Ivan", LastName: "Starý", Contract: payroll.TPP, Insurer: "25", Start: "2026-01-01", Wage: m.MustParse("1200"), Hours: m.MustParse("40")})
+	st, err := a.SaveAttendanceSettings(ctx, cid, AttendanceSettingsInput{Terminal: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := strings.TrimPrefix(st.Path, "/terminal/")
+	if _, _, err := a.NewAttendanceQR(ctx, cid, 999999); err == nil {
+		t.Error("QR kód pre neexistujúceho zamestnanca prešiel")
+	}
+	// čip sa nahradí QR kódom
+	if _, err := a.SetAttendanceCard(ctx, cid, jana.ID, "0012345678"); err != nil {
+		t.Fatal(err)
+	}
+	code, s, err := a.NewAttendanceQR(ctx, cid, jana.ID)
+	if err != nil || !strings.HasPrefix(code, qrCardPrefix) || len(code) != 27 || strings.ContainsAny(code, " =") || !s.HasCard[jana.ID] {
+		t.Fatalf("QR kód: %q %v", code, err)
+	}
+	if who, err := a.TerminalCard(ctx, token, code); err != nil || who.ID != jana.ID {
+		t.Errorf("QR kód na termináli: %+v %v", who, err)
+	}
+	if _, err := a.TerminalCard(ctx, token, "0012345678"); !errors.Is(err, ErrTerminalCard) {
+		t.Errorf("starý čip má prestať platiť: %v", err)
+	}
+	// každý kód je iný a nový ruší predchádzajúci
+	code2, _, err := a.NewAttendanceQR(ctx, cid, jana.ID)
+	if err != nil || code2 == code {
+		t.Fatalf("druhý QR kód: %q %v", code2, err)
+	}
+	if _, err := a.TerminalCard(ctx, token, code); !errors.Is(err, ErrTerminalCard) {
+		t.Errorf("prvý QR kód má prestať platiť: %v", err)
+	}
+	other, _, _ := a.NewAttendanceQR(ctx, cid, ivan.ID)
+	if who, err := a.TerminalCard(ctx, token, other); err != nil || who.ID != ivan.ID {
+		t.Errorf("QR kód druhého zamestnanca: %+v %v", who, err)
+	}
+	// zrušenie
+	if s, err = a.SetAttendanceCard(ctx, cid, jana.ID, ""); err != nil || s.HasCard[jana.ID] {
+		t.Errorf("zrušenie QR kódu: %v", err)
+	}
+}

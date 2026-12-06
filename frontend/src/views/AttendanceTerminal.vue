@@ -5,6 +5,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api } from '../lib/api.js'
 import { createWedge } from '../lib/wedge.js'
+import { cameraSupported } from '../lib/qrcam.js'
+import QrCamera from '../components/QrCamera.vue'
 import { clock, kindLabel, nextKinds, stateInfo, timeOf } from '../lib/attendance.js'
 
 const props = defineProps({ token: { type: String, required: true } })
@@ -21,6 +23,13 @@ const card = ref('') // kód priloženého čipu (zamestnanec sa ním už preuk�
 const cardError = ref('')
 const wedge = createWedge()
 const anyCard = computed(() => (view.value?.employees ?? []).some((e) => e.hasCard))
+// QR kód cez kameru: iba pri HTTPS (inak prehliadač kameru nepovolí) a ak má niekto čip alebo QR kód
+const canScan = cameraSupported(window)
+const scanning = ref(false)
+function onScan(code) {
+  scanning.value = false
+  onCard(code)
+}
 
 // hodiny podľa servera (tablet môže mať zlý čas)
 const skew = ref(0)
@@ -60,6 +69,7 @@ function reset() {
   pinError.value = ''
   done.value = null
   card.value = ''
+  scanning.value = false
   clearTimeout(idle)
 }
 function touch(ms = 30000) {
@@ -236,7 +246,11 @@ const doneText = computed(() => {
       <!-- zoznam zamestnancov -->
       <section v-else class="people">
         <p v-if="view && !view.employees.length" class="fatal">Vo Fiškuse zatiaľ nie je žiadny zamestnanec.</p>
-        <p v-if="anyCard" class="scan-hint"><i class="pi pi-id-card" /> Priložte čip k čítačke alebo ťuknite na svoje meno.</p>
+        <QrCamera v-if="scanning" @code="onScan" @close="scanning = false" />
+        <p v-if="anyCard && !scanning" class="scan-hint">
+          <span><i class="pi pi-id-card" /> Priložte čip k čítačke{{ canScan ? ', ukážte QR kód kamere' : '' }} alebo ťuknite na svoje meno.</span>
+          <button v-if="canScan" type="button" class="scan-btn" @click="scanning = true"><i class="pi pi-qrcode" /> Načítať QR kód</button>
+        </p>
         <button v-for="e in view?.employees ?? []" :key="e.id" type="button" class="person" :data-state="e.state" :disabled="!e.hasPin" @click="pick(e)">
           <span class="name">{{ e.name }}</span>
           <span v-if="e.hasPin || e.hasCard" class="tag" :data-tone="stateInfo(e.state, e.since).tone"><span class="tag-text">{{ stateInfo(e.state, e.since).label }}</span></span>
@@ -253,6 +267,24 @@ const doneText = computed(() => {
   margin: 0 0 4px;
   color: var(--ink-soft);
   font-size: var(--fs-md);
+}
+.scan-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.scan-btn {
+  min-height: 48px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  border: 1px solid var(--ink, #1f3a5c);
+  border-radius: 4px;
+  background: var(--ink, #1f3a5c);
+  color: #fff;
+  cursor: pointer;
 }
 .scan-hint .pi {
   margin-right: 6px;

@@ -19,6 +19,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   statusom schváleného hospodárskeho subjektu.
 
 ## 0.10.12
+
+- **Dochádzka: QR kód cez kameru tabletu.** V nastavení dochádzky
+  vytvoríte zamestnancovi QR kód na vytlačenie; na termináli ho ukáže
+  kamere namiesto čipu alebo PIN-u. Kamera funguje iba pri HTTPS.
 - **Mzdy: ďalšie pravidlá v nastavení.** V Mzdy → Sadzby a pravidlá…
   si firma zvolí, či sa mzda za hodinu nadčasu počíta z fondu mesiaca
   alebo z priemerného fondu, či sa zvýhodnenia zaokrúhľujú nahor alebo
