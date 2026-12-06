@@ -25,7 +25,7 @@ import { can, session } from '../lib/session.js'
 import { formatAmount, formatDate, formatMoney, fromISODate, toISODate } from '../lib/format.js'
 import { stockCardColumns, stockDocColumns } from '../lib/columns.js'
 import { localOnly } from '../lib/calendar.js'
-import { apiLines, blankLine, docLabel, docRows, filterCards, filterDocs, itemKindLabels, needsCost, receiptLink, receiptPurchase } from '../lib/stock.js'
+import { extraByOptions, extraForm, extraLineText, extraPayload, hasExtra, apiLines, blankLine, docLabel, docRows, filterCards, filterDocs, itemKindLabels, needsCost, receiptLink, receiptPurchase } from '../lib/stock.js'
 
 const toast = useToast()
 const router = useRouter()
@@ -117,10 +117,10 @@ function editDoc(d) {
   loadPurchases()
   errors.value = {}
   form.value = d
-    ? { ...d, date: fromISODate(d.date), purchase: receiptPurchase(d) }
-    : { id: 0, kind: 'receipt', date: new Date(), warehouse: v.value.warehouses[0].code, to: '', partner: '', note: '', return: false, linkId: 0, purchase: 0 }
+    ? { ...d, date: fromISODate(d.date), purchase: receiptPurchase(d), ...extraForm(d) }
+    : { id: 0, kind: 'receipt', date: new Date(), warehouse: v.value.warehouses[0].code, to: '', partner: '', note: '', return: false, linkId: 0, purchase: 0, ...extraForm() }
   lines.value = d
-    ? d.lines.map((l) => ({ itemId: l.itemId, quantity: String(l.quantity), unitCost: Number(l.unitCost) ? String(l.unitCost) : '', name: l.name, unit: l.unit, total: l.total }))
+    ? d.lines.map((l) => ({ itemId: l.itemId, quantity: String(l.quantity), unitCost: Number(l.unitCost) ? String(l.unitCost) : '', name: l.name, unit: l.unit, total: l.total, extra: l.extra }))
     : [blankLine()]
   mode.value = 'doc'
   open.value = true
@@ -152,6 +152,7 @@ async function saveDoc() {
       id: f.id || undefined, kind: f.kind, date: toISODate(f.date), warehouse: f.warehouse, partner: f.partner, note: f.note,
       return: f.kind === 'receipt' && f.return, lines: apiLines(lines.value), to: f.kind === 'transfer' ? f.to : '',
       ...receiptLink(f),
+      ...extraPayload(f),
     })
     toast.add({ severity: 'success', summary: f.id ? 'Doklad upravený' : 'Doklad vytvorený', detail: saved.number, life: 3000 })
     open.value = false
@@ -499,9 +500,18 @@ async function revokeFeed() {
             <InputText v-if="needsCost(form.kind, l.quantity, form.return)" v-model="l.unitCost" size="small" inputmode="decimal" class="num-in" :disabled="readonly" :aria-label="`Cena ${i + 1}`" />
             <span v-else class="auto-cost">{{ l.total !== undefined && form.id ? formatAmount(l.total) + ' €' : (v.method === 'fifo' ? 'podľa FIFO' : 'priemerom') }}</span>
             <Button v-if="!readonly" icon="pi pi-times" text rounded size="small" severity="secondary" :disabled="lines.length < 2" :aria-label="`Odstrániť riadok ${i + 1}`" @click="lines.splice(i, 1)" />
+            <small v-if="form.id && extraLineText(l)" class="extra-share">{{ extraLineText(l) }}</small>
           </div>
           <small v-for="(msg, k) in errors" v-show="k.startsWith('lines')" :key="k" class="err">{{ msg }}</small>
           <Button v-if="!readonly" label="Položka" icon="pi pi-plus" text size="small" class="add" @click="lines.push(blankLine())" />
+        </div>
+        <div v-if="hasExtra(form)" class="form-grid extra-costs">
+          <FormField label="Vedľajšie náklady obstarania (€)" :error="errors.extra" hint="clo, doprava, poistenie — bez DPH; zvýšia cenu zásob">
+            <InputText v-model="form.extra" size="small" inputmode="decimal" class="num-in" :disabled="readonly" placeholder="0" />
+          </FormField>
+          <FormField label="Rozpočítať" :error="errors.extraBy">
+            <Select v-model="form.extraBy" :options="extraByOptions" option-label="label" option-value="value" size="small" fluid :disabled="readonly" aria-label="Rozpočítať vedľajšie náklady" />
+          </FormField>
         </div>
         <FormField label="Poznámka">
           <Textarea v-model="form.note" rows="2" auto-resize :disabled="readonly" />
@@ -854,6 +864,16 @@ code {
   grid-template-columns: minmax(0, 1fr) 90px 100px 30px;
   gap: 6px;
   align-items: center;
+}
+.extra-share {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  text-align: right;
+  padding-right: 36px;
+}
+.extra-costs {
+  margin-top: 4px;
 }
 .dl-head {
   font-size: var(--fs-xs);

@@ -87,8 +87,19 @@ type Line struct {
 	// UnitCost je obstarávacia cena za jednotku bez DPH (príjemka, prebytok);
 	// pri výdaji a manku ju dopočíta ocenenie.
 	UnitCost money.Dec `json:"unitCost"`
-	Total    money.Dec `json:"total"`
+	// Extra je podiel riadku na vedľajších nákladoch obstarania dokladu
+	// (Doc.Extra); je súčasťou Total.
+	Extra money.Dec `json:"extra"`
+	Total money.Dec `json:"total"`
 }
+
+// ExtraBy je kľúč, ktorým sa vedľajšie náklady obstarania rozpočítajú na riadky.
+type ExtraBy string
+
+const (
+	ExtraByValue    ExtraBy = "value"    // podľa hodnoty riadku (množstvo × cena)
+	ExtraByQuantity ExtraBy = "quantity" // podľa množstva
+)
 
 // Doc je skladový doklad.
 type Doc struct {
@@ -112,8 +123,14 @@ type Doc struct {
 	// Auto: výdajku vytvoril Fiškus z vystavenej faktúry (upravuje sa s ňou).
 	Auto bool `json:"auto,omitempty"`
 	// Return: príjem vrátenej zásoby (dobropis) — ocení sa priemernou cenou.
-	Return bool   `json:"return,omitempty"`
-	Lines  []Line `json:"lines"`
+	Return bool `json:"return,omitempty"`
+	// Extra sú vedľajšie náklady obstarania príjemky v eurách bez DPH (clo,
+	// doprava, poistenie, provízia): rozpočítajú sa na riadky a zvyšujú
+	// obstarávaciu cenu zásob (§ 25 zákona o účtovníctve). ExtraBy je kľúč
+	// rozpočítania; prázdny = podľa hodnoty.
+	Extra   money.Dec `json:"extra"`
+	ExtraBy ExtraBy   `json:"extraBy,omitempty"`
+	Lines   []Line    `json:"lines"`
 	// Total je hodnota dokladu (súčet riadkov; dopĺňa ocenenie).
 	Total money.Dec `json:"total"`
 }
@@ -165,10 +182,74 @@ func (d *Doc) Validate() error {
 			l.Total = l.Quantity.Mul(l.UnitCost).RoundCents()
 		}
 	}
+	// vedľajšie náklady obstarania: iba pri príjemke od dodávateľa
+	d.Extra = d.Extra.RoundCents()
+	if d.Kind != Receipt || d.Return {
+		d.Extra, d.ExtraBy = money.Zero, ""
+	}
+	switch {
+	case d.Extra.Sign() < 0:
+		bad("extra", "Vedľajšie náklady nemôžu byť záporné")
+	case d.Extra.IsZero():
+		d.ExtraBy = ""
+	case d.ExtraBy == "":
+		d.ExtraBy = ExtraByValue
+	case d.ExtraBy != ExtraByValue && d.ExtraBy != ExtraByQuantity:
+		bad("extraBy", "Vyberte, podľa čoho sa náklady rozpočítajú")
+	}
 	if len(fe) > 0 {
 		return &invoice.ValidationError{Fields: fe}
 	}
+	d.allocateExtra()
 	return nil
+}
+
+// allocateExtra rozpočíta vedľajšie náklady obstarania na riadky príjemky
+// podľa hodnoty (alebo množstva) a pripočíta ich k hodnote riadku. Podiely
+// sa zaokrúhlia na centy; zvyšok po zaokrúhlení dostane riadok s najväčším
+// podielom, aby súčet sedel na cent. Ak majú všetky riadky nulovú hodnotu,
+// rozpočíta sa podľa množstva.
+func (d *Doc) allocateExtra() {
+	for i := range d.Lines {
+		d.Lines[i].Extra = money.Zero
+	}
+	if d.Extra.Sign() <= 0 || len(d.Lines) == 0 {
+		return
+	}
+	weight := func(l Line) money.Dec {
+		if d.ExtraBy == ExtraByQuantity {
+			return l.Quantity
+		}
+		return l.Quantity.Mul(l.UnitCost)
+	}
+	var sum money.Dec
+	for _, l := range d.Lines {
+		sum = sum.Add(weight(l))
+	}
+	if sum.Sign() <= 0 && d.ExtraBy != ExtraByQuantity {
+		// tovar zadarmo (vzorky): hodnota je nulová, rozpočíta sa podľa množstva
+		weight = func(l Line) money.Dec { return l.Quantity }
+		for _, l := range d.Lines {
+			sum = sum.Add(l.Quantity)
+		}
+	}
+	if sum.Sign() <= 0 {
+		return
+	}
+	var given money.Dec
+	big := 0
+	for i := range d.Lines {
+		l := &d.Lines[i]
+		l.Extra = d.Extra.MulRatio(weight(*l), sum).RoundCents()
+		given = given.Add(l.Extra)
+		if l.Extra.Cmp(d.Lines[big].Extra) > 0 {
+			big = i
+		}
+	}
+	d.Lines[big].Extra = d.Lines[big].Extra.Add(d.Extra.Sub(given))
+	for i := range d.Lines {
+		d.Lines[i].Total = d.Lines[i].Total.Add(d.Lines[i].Extra)
+	}
 }
 
 // Key je skladová karta: sklad a položka.
