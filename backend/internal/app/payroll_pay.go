@@ -38,6 +38,10 @@ type PayrollPaySettings struct {
 	ContactLast  string `json:"contactLast,omitempty"`
 	ContactPhone string `json:"contactPhone,omitempty"`
 	ContactEmail string `json:"contactEmail,omitempty"`
+	// RefundIBAN je účet, na ktorý má daňový úrad poukázať daňový bonus
+	// vyplatený z prostriedkov zamestnávateľa (III. časť mesačného prehľadu);
+	// prázdne = Fiškus o poukázanie nežiada.
+	RefundIBAN string `json:"refundIban,omitempty"`
 }
 
 // HealthPay sú platobné údaje zdravotnej poisťovne.
@@ -142,6 +146,7 @@ func (a *App) SavePayrollPaySettings(ctx context.Context, cid int64, s PayrollPa
 		}
 	}
 	s.Health = health
+	s.RefundIBAN = iban("refundIban", s.RefundIBAN)
 	s.TaxOUD = strings.TrimLeft(strings.TrimSpace(s.TaxOUD), "0")
 	if s.TaxOUD != "" && TaxIBAN(s.TaxOUD) == "" {
 		add("taxOud", "Osobný účet daňovníka má najviac 10 číslic")

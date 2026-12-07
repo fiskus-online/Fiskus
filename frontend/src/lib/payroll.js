@@ -161,7 +161,7 @@ export const payDefault = (payments = []) => payments.filter((p) => !p.problem).
 export function paySettingsForm(s = {}, codes = ['24', '25', '27']) {
   const health = {}
   for (const c of codes) health[c] = { iban: s.health?.[c]?.iban ?? '', vs: s.health?.[c]?.vs ?? '' }
-  return { socialIban: s.socialIban ?? '', socialVs: s.socialVs ?? '', taxOud: s.taxOud ?? '', payDay: s.payDay || null, contactFirst: s.contactFirst ?? '', contactLast: s.contactLast ?? '', contactPhone: s.contactPhone ?? '', contactEmail: s.contactEmail ?? '', health }
+  return { socialIban: s.socialIban ?? '', socialVs: s.socialVs ?? '', taxOud: s.taxOud ?? '', payDay: s.payDay || null, contactFirst: s.contactFirst ?? '', contactLast: s.contactLast ?? '', contactPhone: s.contactPhone ?? '', contactEmail: s.contactEmail ?? '', refundIban: s.refundIban ?? '', health }
 }
 
 /** Ročné zúčtovanie: hľadanie a filter „iba žiadosti“. */
@@ -557,7 +557,12 @@ export function overtimePaidHours(row = {}) {
 export function prehladToast(name, t) {
   const parts = [`preddavky ${formatAmount(t.r01)} €`]
   if (Number(t.a)) parts.push(`daňový bonus ${formatAmount(t.a)} €`)
-  if (Number(t.c)) parts.push(`z toho ${formatAmount(t.c)} € z vlastných prostriedkov — o vrátenie požiadajte v III. časti na portáli`)
+  if (Number(t.c)) {
+    const how = Number(t.refund)
+      ? 'o poukázanie na váš účet žiada III. časť prehľadu'
+      : 'o vrátenie požiadajte v III. časti na portáli, alebo zadajte účet na vrátenie bonusu v Platobných údajoch'
+    parts.push(`z toho ${formatAmount(t.c)} € z vlastných prostriedkov — ${how}`)
+  }
   parts.push(`odvod ${formatAmount(t.r08)} €`)
   return `${name} načítajte na portáli finančnej správy (formulár PREHLADv26). ${parts.join(', ')}.`
 }

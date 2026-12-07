@@ -62,6 +62,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 - **Daňové priznanie FO typ A.** Kto má za rok len príjmy zo zamestnania,
   stiahne na obrazovke Daň z príjmov aj XML pre formulár DPFOA (2025) —
   s deťmi, manželom/kou, DDS a vrátením preplatku.
+- **Žiadosť o vrátenie daňového bonusu.** Keď bonus presiahne preddavky
+  a v Platobných údajoch je účet na vrátenie, mesačný prehľad pre daňový
+  úrad požiada v III. časti o poukázanie rozdielu.
 
 ## 0.10.12
 
