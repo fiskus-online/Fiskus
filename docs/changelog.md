@@ -59,6 +59,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   zostavíte hlásenie pre daňový úrad (HLASENIEv23) ako XML — súčty
   mesačných prehľadov, zamestnanci bez ročného zúčtovania aj s ním;
   odvedené preddavky môžete zadať ručne.
+- **Žiadosť o vrátenie daňového bonusu.** Keď bonus presiahne preddavky
+  a v Platobných údajoch je účet na vrátenie, mesačný prehľad pre daňový
+  úrad požiada v III. časti o poukázanie rozdielu.
 
 ## 0.10.12
 

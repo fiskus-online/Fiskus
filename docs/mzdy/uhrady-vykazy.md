@@ -114,8 +114,16 @@ deň zistenia opravy.
 
 Daňový bonus sa vypláca z úhrnu preddavkov všetkých zamestnancov. Ak
 preddavky nestačia, zvyšok platí zamestnávateľ zo svojho (riadok C) —
-po stiahnutí na to Fiškus upozorní. O jeho vrátenie požiadate v III. časti
-prehľadu priamo na portáli; Fiškus ju nevypĺňa. Nevypĺňa ani riadky 1a,
+po stiahnutí na to Fiškus upozorní.
+
+**Vrátenie bonusu (III. časť).** Ak v **Platobných údajoch** v okne
+[príkazu na úhradu](#prikaz-na-uhradu) vyplníte *Účet na vrátenie daňového
+bonusu*, prehľad za mesiac s riadkom C požiada daňový úrad o poukázanie
+tejto sumy na váš účet. Bez účtu Fiškus III. časť nevypĺňa a o vrátenie
+požiadate priamo vo formulári na portáli. O zamestnaneckú prémiu a bonus
+na zaplatené úroky Fiškus nežiada.
+
+Fiškus nevypĺňa riadky 1a,
 1b, 3, 6 a 7 (príjmy podľa § 5 ods. 4, opravy podľa § 40, zamestnanecká
 prémia, bonus na zaplatené úroky).
 

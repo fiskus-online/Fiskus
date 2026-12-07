@@ -15,6 +15,9 @@ type TaxReport struct {
 	A money.Dec `json:"a"` // vyplatený spolu
 	B money.Dec `json:"b"` // z toho z úhrnu zrazených preddavkov
 	C money.Dec `json:"c"` // z toho z prostriedkov zamestnávateľa
+	// Refund je suma, o ktorej poukázanie žiada III. časť prehľadu (riadok C,
+	// keď je v nastaveniach účet na vrátenie); dopĺňa ju aplikácia.
+	Refund money.Dec `json:"refund"`
 }
 
 // NewTaxReport zostaví prehľad z výsledkov miezd mesiaca. Daňový bonus

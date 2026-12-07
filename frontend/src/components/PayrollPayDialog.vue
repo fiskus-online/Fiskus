@@ -123,6 +123,7 @@ const kindLabel = { wage: 'výplata', social: 'poistné', health: 'zdravotné po
         <FormField label="Priezvisko" :error="errors.contactLast"><InputText v-model="form.contactLast" size="small" fluid /></FormField>
         <FormField label="Telefón" :error="errors.contactPhone"><InputText v-model="form.contactPhone" size="small" inputmode="tel" fluid /></FormField>
         <FormField label="E-mail" :error="errors.contactEmail"><InputText v-model="form.contactEmail" size="small" inputmode="email" fluid /></FormField>
+        <FormField label="Účet na vrátenie daňového bonusu — IBAN" :error="errors.refundIban" hint="ak bonus presiahne preddavky, mesačný prehľad požiada daňový úrad o poukázanie rozdielu na tento účet; prázdne = nežiadať"><InputText v-model="form.refundIban" size="small" fluid /></FormField>
       </div>
       <div class="actions">
         <Button label="Zrušiť" text size="small" @click="editing = false" />

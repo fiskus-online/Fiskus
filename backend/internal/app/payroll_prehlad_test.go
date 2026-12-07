@@ -175,3 +175,87 @@ func TestPayrollPrehlad(t *testing.T) {
 		t.Errorf("fyzická osoba:\n%s", s)
 	}
 }
+
+// III. časť prehľadu: žiadosť o poukázanie bonusu vyplateného z prostriedkov
+// zamestnávateľa — iba keď je v nastaveniach účet na vrátenie.
+func TestPayrollPrehladRefund(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	c.ICO, c.DIC, c.Street, c.City, c.Zip = "36123455", "2020372640", "Hlavná 12", "Zvolen", "960 01"
+	if _, err := a.UpdateCompany(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	a.Today = func() invoice.Date { return invoice.MustDate("2026-11-20") }
+	var all [12]bool
+	for i := range all {
+		all[i] = true
+	}
+	// október: bonus na dve deti presiahne preddavok; november: bez detí v domácnosti
+	var oct [12]bool
+	oct[9] = true
+	if _, err := a.SaveEmployee(ctx, c.ID, payroll.Employee{FirstName: "Eva", LastName: "Malá", Contract: payroll.TPP, Insurer: "25", RC: "9053010010",
+		Start: "2026-01-01", Wage: m.MustParse("1000"), Hours: m.MustParse("40"), NCZD: true, Bonus: true,
+		Children: []dpfo.Child{{Name: "Ema Malá", RC: "155620/0008", Months: oct}, {Name: "Ján Malý", RC: "180101/0002", Months: oct}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, mo := range []int{10, 11} {
+		if _, err := a.ClosePayroll(ctx, c.ID, 2026, mo); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const iban = "SK3112000000198742637541"
+	base := PayrollPaySettings{PayDay: 12, ContactFirst: "Eva", ContactLast: "Mzdová", ContactPhone: "0900 000 000"}
+	if _, err := a.SavePayrollPaySettings(ctx, c.ID, PayrollPaySettings{PayDay: 12, RefundIBAN: "SK00"}); !fieldErr(err, "refundIban") {
+		t.Fatalf("neplatný IBAN: %v", err)
+	}
+	rep, err := a.PayrollTaxReport(ctx, c.ID, 2026, 10)
+	if err != nil || rep.C.Sign() <= 0 {
+		t.Fatalf("október má mať bonus z vlastných prostriedkov: %+v %v", rep, err)
+	}
+	own := rep.C.RoundCents().String()
+	cases := []struct {
+		name               string
+		iban               string
+		month              int
+		ask, sum, acc, out string
+	}{
+		{"bez účtu sa nežiada", "", 10, "0", "", "0", ""},
+		{"s účtom sa žiada o riadok C", "SK31 1200 0000 1987 4263 7541", 10, "1", own, "1", iban},
+		{"bonus z preddavkov — nič na vrátenie", iban, 11, "0", "", "0", ""},
+	}
+	for _, tt := range cases {
+		s := base
+		s.RefundIBAN = tt.iban
+		if _, err := a.SavePayrollPaySettings(ctx, c.ID, s); err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		rep, _ := a.PayrollTaxReport(ctx, c.ID, 2026, tt.month)
+		if (rep.Refund.Sign() > 0) != (tt.ask == "1") {
+			t.Errorf("%s: refund %s", tt.name, rep.Refund)
+		}
+		_, data, err := a.PayrollPrehlad(ctx, c.ID, 2026, tt.month, "R")
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		var doc struct {
+			C3 struct {
+				Bonus struct {
+					Ask string `xml:"ziadam"`
+					Sum string `xml:"suma"`
+				} `xml:"poukazatBonus"`
+				Premia struct {
+					Ask string `xml:"ziadam"`
+				} `xml:"poukazatPremiu"`
+				Acc  string `xml:"sposobPlatby>ucet"`
+				Post string `xml:"sposobPlatby>poukazka"`
+				IBAN string `xml:"IBAN"`
+			} `xml:"telo>cast3"`
+		}
+		if err := xml.Unmarshal(data, &doc); err != nil {
+			t.Fatal(err)
+		}
+		c3 := doc.C3
+		if c3.Bonus.Ask != tt.ask || c3.Bonus.Sum != tt.sum || c3.Acc != tt.acc || c3.IBAN != tt.out || c3.Premia.Ask != "0" || c3.Post != "0" {
+			t.Errorf("%s: %+v", tt.name, c3)
+		}
+	}
+}
