@@ -73,8 +73,55 @@ func TestTaxReturn(t *testing.T) {
 	if err != nil || len(saved.Input.Children) != 1 || saved.Input.Spouse != nil || len(saved.Input.Losses) != 1 {
 		t.Fatalf("rodina: %+v %v", saved.Input, err)
 	}
-	data, name, err := a.TaxReturnXML(ctx, c.ID, 2026)
+	data, name, err := a.TaxReturnXML(ctx, c.ID, 2026, "B")
 	if err != nil || name != "DPFOB-2026.xml" || !strings.Contains(string(data), "<k1>43</k1>") || !strings.Contains(string(data), "<r133>500.00</r133>") {
 		t.Fatalf("XML %s %v", name, err)
+	}
+}
+
+// Typ A: daňovník len s príjmami zo zamestnania.
+func TestTaxReturnTypeA(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	c.Name, c.DIC, c.Street, c.Zip, c.City = "Jana Nováková", "1020304050", "Hlavná 12", "960 01", "Zvolen"
+	if err := a.Store.UpdateCompany(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := a.TaxReturnFor(ctx, c.ID, 2025)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tr.TypeA || tr.RowsA != nil {
+		t.Fatal("bez príjmu zo zamestnania sa typ A neponúka")
+	}
+	if _, _, err := a.TaxReturnXML(ctx, c.ID, 2025, "A"); !fieldErr(err, "typ") {
+		t.Fatalf("chyba %v", err)
+	}
+	in := tr.Input
+	in.EmpIncome, in.EmpInsurance, in.EmpPrepaid, in.Date = money.MustParse("20000"), money.MustParse("2680"), money.MustParse("2000"), "20.03.2026"
+	tr, err = a.SaveTaxReturn(ctx, c.ID, 2025, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tr.TypeA || !tr.RowsA["45"].Equal(money.MustParse("2197.58")) || !tr.RowsA["71"].Equal(money.MustParse("197.58")) {
+		t.Fatalf("%v %v", tr.TypeA, tr.RowsA)
+	}
+	data, name, err := a.TaxReturnXML(ctx, c.ID, 2025, "A")
+	if err != nil || name != "DPFOA-2025.xml" {
+		t.Fatalf("%s %v", name, err)
+	}
+	for _, want := range []string{"<DICaleboRodneCislo>1020304050</DICaleboRodneCislo>", "<priezvisko>Nováková</priezvisko><meno>Jana</meno>",
+		"<r34>20000.00</r34>", "<r45>2197.58</r45>", "<r69>2000.00</r69>", "<r71>197.58</r71>"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("chýba %s", want)
+		}
+	}
+	// typ B sa dá stiahnuť stále
+	if _, name, err := a.TaxReturnXML(ctx, c.ID, 2025, ""); err != nil || name != "DPFOB-2025.xml" {
+		t.Fatalf("%s %v", name, err)
+	}
+	// s preddavkami z podnikania už typ A nie je
+	in.Prepaid = money.MustParse("100")
+	if tr, err = a.SaveTaxReturn(ctx, c.ID, 2025, in); err != nil || tr.TypeA {
+		t.Fatalf("%v %v", tr.TypeA, err)
 	}
 }

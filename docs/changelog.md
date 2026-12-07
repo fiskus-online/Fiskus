@@ -59,6 +59,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   zostavíte hlásenie pre daňový úrad (HLASENIEv23) ako XML — súčty
   mesačných prehľadov, zamestnanci bez ročného zúčtovania aj s ním;
   odvedené preddavky môžete zadať ručne.
+- **Daňové priznanie FO typ A.** Kto má za rok len príjmy zo zamestnania,
+  stiahne na obrazovke Daň z príjmov aj XML pre formulár DPFOA (2025) —
+  s deťmi, manželom/kou, DDS a vrátením preplatku.
 
 ## 0.10.12
 
