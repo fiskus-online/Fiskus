@@ -54,7 +54,14 @@ func TestOAuthRegister(t *testing.T) {
 		}
 	}
 	id, _, _ := o.a.RegisterOAuthClient(ctx, "Claude", []string{claudeCallback})
-	if _, err := o.a.OAuthClientByID(ctx, id[:len(id)-2]+"xx"); !isOAuth(err, "invalid_client") {
+	// zmena znaku v strede: posledné znaky base64 nesú aj nevyužité bity,
+	// takže ich prepis mohol náhodou dať ten istý podpis (test občas padal)
+	mid := len(id) / 2
+	flip := byte('A')
+	if id[mid] == flip {
+		flip = 'B'
+	}
+	if _, err := o.a.OAuthClientByID(ctx, id[:mid]+string(flip)+id[mid+1:]); !isOAuth(err, "invalid_client") {
 		t.Fatal("podvrhnutý client_id")
 	}
 	// desktop OAuth nemá
