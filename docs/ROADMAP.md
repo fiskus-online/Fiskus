@@ -131,7 +131,7 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Daň z príjmov PO: zaúčtovanie splatnej dane interným dokladom 591/341 (opakované zaúčtovanie doklad nahradí, upozornenie na rozdiel), prevzatie neodpočítanej straty a minimálnej dane z výpočtu minulého roka
 - [x] Daň z príjmov PO: XML priznania pre formulár DPPOv25 (rok 2025) — hlavička, II. časť, tabuľky A, D a K
 - [ ] Daňové priznanie PO ďalej: tlačivo za rok 2026 po vydaní, rozdelenie vlastných položiek do riadkov priznania, osoba oprávnená na podanie, podiel zaplatenej dane
-- [ ] Daňové priznanie FO typ A
+- [x] Daňové priznanie FO typ A: ponuka na obrazovke Daň z príjmov, keď sú len príjmy zo zamestnania; XML v štruktúre formulára DPFOA (DPFOAv25)
 
 ## Etapa 3 — sklad a majetok
 - [x] Sklad: skladové položky z cenníka, viac skladov, príjemky, výdajky, inventúrne rozdiely, ocenenie váženým priemerom, výdajka z vystavenej faktúry a vrátenie k dobropisu, zaúčtovanie (132/131, 504/132…), zásoby vo výkaze o majetku

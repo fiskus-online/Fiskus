@@ -31,6 +31,9 @@ type TaxReturn struct {
 	Notes        []string             `json:"notes"`
 	Form         string               `json:"form"`
 	Unclassified int                  `json:"unclassified"` // nerozpísané pohyby v denníku — sumy nie sú úplné
+	// TypeA: daňovník má len príjmy zo zamestnania — môže podať typ A.
+	TypeA bool                 `json:"typeA"`
+	RowsA map[string]money.Dec `json:"rowsA,omitempty"` // riadky priznania typ A
 }
 
 func taxReturnKey(companyID int64, year int) string {
@@ -128,6 +131,9 @@ func (a *App) TaxReturnFor(ctx context.Context, companyID int64, year int) (TaxR
 		return out, err
 	}
 	out.Rows, out.Notes, out.Form = res.Rows, res.Notes, res.Params.Form
+	if out.TypeA = dpfo.TypeA(in); out.TypeA {
+		out.RowsA = dpfo.RowsA(res)
+	}
 	if un > 0 {
 		out.Notes = append(out.Notes, fmt.Sprintf("V peňažnom denníku je %d nerozpísaných pohybov — príjmy a výdavky nie sú úplné", un))
 	}
@@ -255,8 +261,9 @@ func (a *App) SaveTaxReturn(ctx context.Context, companyID int64, year int, in d
 	return a.TaxReturnFor(ctx, companyID, year)
 }
 
-// TaxReturnXML vytvorí XML na načítanie do formulára DPFOB na portáli.
-func (a *App) TaxReturnXML(ctx context.Context, companyID int64, year int) ([]byte, string, error) {
+// TaxReturnXML vytvorí XML na načítanie do formulára na portáli: typ B,
+// alebo typ A (kind "A") pre daňovníka len s príjmami zo zamestnania.
+func (a *App) TaxReturnXML(ctx context.Context, companyID int64, year int, kind string) ([]byte, string, error) {
 	tr, err := a.TaxReturnFor(ctx, companyID, year)
 	if err != nil {
 		return nil, "", err
@@ -264,6 +271,16 @@ func (a *App) TaxReturnXML(ctx context.Context, companyID int64, year int) ([]by
 	res, err := dpfo.Compute(tr.Input)
 	if err != nil {
 		return nil, "", err
+	}
+	if kind == "A" {
+		data, err := dpfo.XMLA(tr.Input, res)
+		if errors.Is(err, dpfo.ErrNotTypeA) {
+			return nil, "", mfaFieldErr("typ", err.Error())
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		return data, fmt.Sprintf("DPFOA-%d.xml", year), nil
 	}
 	data, err := dpfo.XML(tr.Input, res)
 	if err != nil {

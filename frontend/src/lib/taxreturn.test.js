@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { allYear, businessRate, lossRows, lossesOut, rcHint, visibleRows, visibleRows as vis } from './taxreturn.js'
+import { describe, expect, it } from 'vitest'
+import { allYear, businessRate, lossRows, lossesOut, rcHint, typeASummary, visibleRows, visibleRows as vis } from './taxreturn.js'
 
 it.each([
   [{ 41: '18000', 135: '804.99' }, ['41', '135'], ['42', '136', '38', '75']],
@@ -37,4 +37,16 @@ it('straty za 5 rokov a rodné číslo', () => {
   expect(rcHint('131320/0005')).toMatch(/mesiac/)
   expect(rcHint('12')).toMatch(/9 alebo 10/)
   expect(rcHint('')).toBe('')
+})
+
+
+describe('typeASummary', () => {
+  it.each([
+    [null, ''],
+    [{ 56: '2197.58', 57: '0.00', 71: '197.58', 72: '0.00', 61: '0.00' }, 'Máte len príjmy zo zamestnania — môžete podať priznanie typ A: daň 2 197,58 €, na úhradu 197,58 €.'],
+    [{ 56: '2163.38', 57: '0.00', 71: '0.00', 72: '336.62' }, 'Máte len príjmy zo zamestnania — môžete podať priznanie typ A: daň 2 163,38 €, preplatok 336,62 €.'],
+    [{ 56: '0.00', 57: '1800.00', 71: '0.00', 72: '300.00', 61: '1200.00' }, 'Máte len príjmy zo zamestnania — môžete podať priznanie typ A: daň 0,00 €, daňový bonus 1 800,00 €, preplatok 300,00 €, bonus na vyplatenie 1 200,00 €.'],
+  ])('%j', (rows, want) => {
+    expect(typeASummary(rows).replace(/\s/g, ' ')).toBe(want)
+  })
 })

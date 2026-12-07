@@ -15,7 +15,7 @@ import { api, ApiError } from '../lib/api.js'
 import { session, can } from '../lib/session.js'
 import { formatAmount } from '../lib/format.js'
 import { saveBlob } from '../lib/export.js'
-import { allYear, businessRate, lossesOut, lossRows, monthLabels, newChild, rcHint, visibleRows } from '../lib/taxreturn.js'
+import { allYear, businessRate, lossesOut, lossRows, monthLabels, newChild, rcHint, typeASummary, visibleRows } from '../lib/taxreturn.js'
 
 const toast = useToast()
 const canWrite = computed(() => can('ledger.write'))
@@ -97,12 +97,12 @@ async function save(quiet = false) {
   }
 }
 
-async function downloadXML() {
+async function downloadXML(kind = 'B') {
   if (canWrite.value && !(await save(true))) return
   try {
-    const { blob, name } = await api.taxReturnXML(session.companyId, year.value)
+    const { blob, name } = await api.taxReturnXML(session.companyId, year.value, kind)
     saveBlob(blob, name)
-    toast.add({ severity: 'success', summary: `Uložené ${name}`, detail: 'Načítajte ho vo formulári DPFOB na portáli finančnej správy (Načítať zo súboru).', life: 8000 })
+    toast.add({ severity: 'success', summary: `Uložené ${name}`, detail: `Načítajte ho vo formulári DPFO${kind} na portáli finančnej správy (Načítať zo súboru).`, life: 8000 })
   } catch (e) {
     toast.add({ severity: 'error', summary: 'XML sa nevytvorilo', detail: e.message, life: 6000 })
   }
@@ -116,12 +116,14 @@ const err = (k) => errors.value[k]
       <h1>Daň z príjmov <span class="sub">priznanie FO typ B</span></h1>
       <Select v-model="year" :options="yearOptions" option-label="label" option-value="value" size="small" aria-label="Zdaňovacie obdobie" />
       <div class="spacer" />
-      <Button v-if="tr" label="Stiahnuť XML pre eDane" icon="pi pi-download" size="small" :loading="busy" @click="downloadXML" />
+      <Button v-if="tr?.typeA" label="XML typ A" icon="pi pi-download" size="small" severity="secondary" outlined :loading="busy" @click="downloadXML('A')" />
+      <Button v-if="tr" label="Stiahnuť XML pre eDane" icon="pi pi-download" size="small" :loading="busy" @click="downloadXML('B')" />
     </header>
 
     <p v-if="loadError" class="warn">{{ loadError }}</p>
 
     <template v-if="tr && form">
+      <p v-if="tr.typeA" class="type-a"><i class="pi pi-info-circle" aria-hidden="true" /> {{ typeASummary(tr.rowsA) }}</p>
       <ul v-if="tr.notes?.length" class="notes">
         <li v-for="n in tr.notes" :key="n"><i class="pi pi-exclamation-circle" aria-hidden="true" /> {{ n }}</li>
       </ul>
@@ -299,6 +301,12 @@ const err = (k) => errors.value[k]
 </template>
 
 <style scoped>
+.type-a {
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  background: var(--blue-wash);
+  font-size: var(--fs-sm);
+}
 .taxret {
   padding: 14px 16px 24px;
 }

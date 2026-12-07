@@ -126,6 +126,14 @@ Načítate ho vo formulári na portáli finančnej správy (Načítať zo súbor
 a formulár priznanie skontroluje. Zahraničné príjmy, prenájom a bonus na
 úroky z hypotéky doplníte priamo vo formulári.
 
+**Typ A — len zamestnanie.** Ak za rok nemáte príjmy ani výdavky zo
+živnosti, zaplatené preddavky ani straty z minulých rokov a zadali ste
+príjmy zo zamestnania, Fiškus nad výpočtom ukáže daň a preplatok podľa
+priznania typ A a pribudne tlačidlo **XML typ A**. Súbor je v štruktúre
+formulára DPFOA (za rok 2025) — deti, manžel/ka, DDS, podiel dane a
+vrátenie preplatku sa prenesú z tých istých údajov. Načítate ho vo
+formulári DPFOA na portáli finančnej správy, ktorý priznanie skontroluje.
+
 :::info[Prečo sa daň z podnikania počíta zvlášť]
 Základ dane z podnikania sa pri príjmoch do 100 000 € zdaňuje
 sadzbou 15 %, kým základ zo zamestnania progresívne. Nezdaniteľná časť sa

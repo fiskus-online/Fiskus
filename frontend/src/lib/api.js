@@ -384,7 +384,8 @@ export const api = {
   reopenYear: (cid, year, reason) => request('POST', `/api/companies/${cid}/year-close/${year}/reopen`, { reason }),
   taxReturn: (cid, year) => request('GET', `/api/companies/${cid}/tax-return/${year}`),
   saveTaxReturn: (cid, year, input) => request('PUT', `/api/companies/${cid}/tax-return/${year}`, input),
-  taxReturnXML: (cid, year, fetchImpl = globalThis.fetch) => download(`/api/companies/${cid}/tax-return/${year}/xml`, `DPFOB-${year}.xml`, fetchImpl),
+  taxReturnXML: (cid, year, kind = 'B', fetchImpl = globalThis.fetch) =>
+    download(`/api/companies/${cid}/tax-return/${year}/xml?typ=${kind}`, `DPFO${kind}-${year}.xml`, fetchImpl),
   callOff: (cid) => request('GET', `/api/companies/${cid}/call-off`),
   saveCallOff: (cid, e, id) => (id ? request('PUT', `/api/companies/${cid}/call-off/${id}`, e) : request('POST', `/api/companies/${cid}/call-off`, e)),
   deleteCallOff: (cid, id) => request('DELETE', `/api/companies/${cid}/call-off/${id}`),
