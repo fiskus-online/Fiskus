@@ -245,22 +245,39 @@ Fiškus vyplní:
   činnosť z časti **Hlavička priznania**, mikrodaňovníka a voľby
   minimálnej dane),
 - II. časť: výsledok hospodárenia (r. 100), nedaňové účty z rozvrhu
-  (r. 130), vlastné položky (r. 180 a r. 290), základ dane, odpočet
+  (r. 130), vlastné položky v zvolených riadkoch, základ dane, odpočet
   straty (r. 410), sadzbu, daň, minimálnu daň a jej zápočet, preddavky
   a daň na úhradu alebo preplatok,
 - tabuľku A (reprezentácia z účtu 513 v r. 6, ostatné v r. 16), tabuľku D
-  (straty po rokoch) a tabuľku K (zápočet minimálnej dane).
+  (straty po rokoch) a tabuľku K (zápočet minimálnej dane),
+- osobu oprávnenú na podanie (štatutár alebo splnomocnená osoba) z časti
+  **Osoba oprávnená na podanie** — vyplňte priezvisko, meno a vzťah
+  k firme (napr. konateľ), adresa a kontakt sú nepovinné.
+
+**Riadok priznania pri vlastnej položke.** Každej vlastnej položke
+vyberte riadok II. časti, kam patrí:
+
+| Zvyšujú výsledok | Znižujú výsledok |
+|---|---|
+| r. 110 — ceny medzi závislými osobami | r. 210 — príjmy, ktoré nie sú predmetom dane |
+| r. 140 — výdavky daňové až po zaplatení, nezaplatené | r. 230 — príjmy oslobodené podľa § 13 |
+| r. 150 — účtovné odpisy vyššie ako daňové | r. 240 — príjmy oslobodené podľa § 13a a 13b (príloha sa dopĺňa na portáli) |
+| r. 170 — likvidácia, konkurz, predaj podniku | r. 250 — daňové odpisy vyššie ako účtovné |
+| r. 180 — ostatné (predvolené) | r. 260 — predaj podielov oslobodený podľa § 13c |
+| | r. 270 — výdavky z minulých rokov zaplatené teraz |
+| | r. 290 — ostatné (predvolené) |
+
+Riadok 200 je súčet riadkov 110 až 180, riadok 300 súčet riadkov 210 až
+290. Na výpočet dane voľba riadku nemá vplyv.
 
 Do tabuliek D a K patrí aj pôvodná výška straty alebo rozdielu — ak sa
 líši od zostatku, zadajte ju do poľa **Pôvodná strata** (**Pôvodný
 rozdiel**).
 
 :::warning[Na portáli priznanie skontrolujte a doplňte]
-Fiškus nevypĺňa osobu oprávnenú na podanie, právnu formu, tabuľky B, C,
-E až J, transakcie závislých osôb, podiel zaplatenej dane (2 %) ani
-žiadosť o vrátenie preplatku. Vlastné položky idú súhrnne do riadkov 180
-a 290 — ak patria do iného riadku (napr. odpisy do r. 150 alebo 250),
-presuňte ich. Úľavy zadané v poli Úľavy idú do r. 610; zápočet dane
+Fiškus nevypĺňa právnu formu, tabuľky B, C, E až J (napr. rozpis
+odpisov k r. 150 a 250), transakcie závislých osôb, riadky 220 a 280,
+podiel zaplatenej dane (2 %) ani žiadosť o vrátenie preplatku. Úľavy zadané v poli Úľavy idú do r. 610; zápočet dane
 zaplatenej v zahraničí zapíšte do r. 710.
 :::
 

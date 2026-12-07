@@ -26,8 +26,8 @@ func TestRows(t *testing.T) {
 		want map[string]string
 	}{
 		{"zisk, nedaňové náklady a vlastné úpravy",
-			Input{Year: 2025, Result: d("10000"), Revenue: d("300000"), BooksAdd: []Item{{"513 Reprezentácia", d("400")}},
-				Add: []Item{{"Neuhradené služby", d("150")}}, Sub: []Item{{"Úhrada vlaňajších služieb", d("50")}}, Prepaid: d("500")},
+			Input{Year: 2025, Result: d("10000"), Revenue: d("300000"), BooksAdd: []Item{{Text: "513 Reprezentácia", Amount: d("400")}},
+				Add: []Item{{Text: "Neuhradené služby", Amount: d("150")}}, Sub: []Item{{Text: "Úhrada vlaňajších služieb", Amount: d("50")}}, Prepaid: d("500")},
 			map[string]string{"r100": "10000", "r130": "400", "r180": "150", "r200": "550", "r290": "50", "r300": "50", "r301": "10500", "r400": "10500",
 				"r410": "0", "r500": "10500", "r510": "10500", "r550": "21", "r560": "300000", "r600": "2205", "r700": "2205", "r800": "2205",
 				"r810": "1920", "r910": "285", "r1000": "2205", "r1010": "500", "r1040": "500", "r1050": "2205", "r1080": "2205", "r1100": "1705", "r1110": "2205"}},
@@ -77,7 +77,7 @@ var tp = Taxpayer{DIC: "2020372640", ICO: "36123455", Name: "Stavmont Zvolen, sp
 
 func TestXML(t *testing.T) {
 	in := Input{Year: 2025, Result: d("40000"), Revenue: d("400000"), NACE: "62.01.0", Activity: "Počítačové programovanie",
-		BooksAdd: []Item{{"513 Reprezentácia", d("400")}, {"545 Pokuty", d("100")}},
+		BooksAdd: []Item{{Text: "513 Reprezentácia", Amount: d("400")}, {Text: "545 Pokuty", Amount: d("100")}},
 		Losses:   []Carry{{Year: 2023, Left: d("6000"), Total: d("9000")}, {Year: 2021, Left: d("1000")}},
 		Credits:  []Carry{{Year: 2024, Left: d("1500"), Total: d("1700")}}, Prepaid: d("2000")}
 	r, err := Compute(in)
@@ -179,5 +179,78 @@ func TestXMLRefusals(t *testing.T) {
 	}
 	if err := Check(Input{Year: 2025, Losses: []Carry{{Year: 2024, Left: d("100"), Total: d("50")}}}); err == nil {
 		t.Error("pôvodná suma nižšia ako zostatok")
+	}
+}
+
+// Vlastné položky v riadkoch II. časti a osoba oprávnená na podanie.
+func TestRowsByItemRow(t *testing.T) {
+	in := Input{Year: 2025, Result: d("10000"), Revenue: d("300000"),
+		BooksAdd: []Item{{Text: "513 Reprezentácia", Amount: d("400")}}, BooksSub: []Item{{Text: "Kurzový zisk", Amount: d("30")}},
+		Add: []Item{{Text: "Nezaplatený nájom", Amount: d("150"), Row: "r140"}, {Text: "Odpisy nad daňové", Amount: d("200"), Row: "r150"}, {Text: "Iné", Amount: d("50")}},
+		Sub: []Item{{Text: "Vlaňajší nájom zaplatený", Amount: d("120"), Row: "r270"}, {Text: "Oslobodený príjem", Amount: d("80"), Row: "r230"}, {Text: "Iné", Amount: d("10"), Row: "r290"}}}
+	r, err := Compute(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := Rows(in, r)
+	want := map[string]string{"r130": "400", "r140": "150", "r150": "200", "r180": "50", "r200": "800",
+		"r230": "80", "r270": "120", "r290": "40", "r300": "240", "r301": "10560"}
+	for k, v := range want {
+		if rows[k].String() != d(v).RoundCents().String() {
+			t.Errorf("%s = %s, chcem %s", k, rows[k], v)
+		}
+	}
+	for _, k := range []string{"r110", "r170", "r210", "r250"} {
+		if _, ok := rows[k]; ok {
+			t.Errorf("%s nemá byť vyplnený", k)
+		}
+	}
+	in.NACE = "62010"
+	in.Signer = Signer{Last: " Nováková ", First: "Jana", Title: "Ing.", Role: "konateľka", Street: "Lesná", Number: "3", Zip: "974 01", City: "Banská Bystrica", Country: "Slovenská republika"}
+	data, err := XML(in, r, tp, "20.3.2026")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(data)
+	for _, w := range []string{"<r140>150.00</r140><r150>200.00</r150><r170></r170><r180>50.00</r180><r200>800.00</r200>",
+		"<r230>80.00</r230>", "<r270>120.00</r270><r280></r280><r290>40.00</r290><r300>240.00</r300>",
+		"<opravnenaOsoba><priezvisko>Nováková</priezvisko><meno>Jana</meno><titul>Ing.</titul><titulZa></titulZa><postavenie>konateľka</postavenie>" +
+			"<trvalyPobyt><ulica>Lesná</ulica><cislo>3</cislo><psc>97401</psc><obec>Banská Bystrica</obec><stat>Slovenská republika</stat><tel></tel><emailFax></emailFax></trvalyPobyt></opravnenaOsoba>"} {
+		if !strings.Contains(s, w) {
+			t.Errorf("chýba %s", w)
+		}
+	}
+}
+
+func TestCheckRowsAndSigner(t *testing.T) {
+	ok := Input{Year: 2025}
+	tests := []struct {
+		name  string
+		edit  func(*Input)
+		field string
+	}{
+		{"bez osoby je v poriadku", func(*Input) {}, ""},
+		{"riadok 130 nie je pre vlastné položky", func(in *Input) { in.Add = []Item{{Text: "x", Amount: d("1"), Row: "r130"}} }, "add.0.row"},
+		{"zvyšujúci riadok medzi znižujúcimi", func(in *Input) { in.Sub = []Item{{Text: "x", Amount: d("1"), Row: "r180"}} }, "sub.0.row"},
+		{"znižujúci riadok je v poriadku", func(in *Input) { in.Sub = []Item{{Text: "x", Amount: d("1"), Row: "r250"}} }, ""},
+		{"osoba bez priezviska", func(in *Input) { in.Signer = Signer{First: "Jana", Role: "konateľka"} }, "signer.last"},
+		{"osoba bez vzťahu", func(in *Input) { in.Signer = Signer{Last: "Nová", First: "Jana"} }, "signer.role"},
+		{"zlé PSČ", func(in *Input) { in.Signer = Signer{Last: "Nová", First: "Jana", Role: "konateľka", Zip: "974"} }, "signer.zip"},
+		{"medzery sú prázdna osoba", func(in *Input) { in.Signer = Signer{Last: "  "} }, ""},
+	}
+	for _, tt := range tests {
+		in := ok
+		tt.edit(&in)
+		err := Check(in)
+		var ve *invoice.ValidationError
+		got := ""
+		if errors.As(err, &ve) {
+			got = ve.Fields[0].Field
+		} else if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		if got != tt.field {
+			t.Errorf("%s: pole %q, chcem %q", tt.name, got, tt.field)
+		}
 	}
 }

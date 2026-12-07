@@ -29,11 +29,11 @@ func TestCompute(t *testing.T) {
 			in:   Input{Year: 2026, Result: d("-3000"), Revenue: d("120000")},
 			rate: 21, base: "-3000", due: "960", balance: "960", newCred: "960", lossUsed: "0", credUsed: "0", advance: "0"},
 		{name: "nedaňové náklady z rozvrhu a ručné položky",
-			in: Input{Year: 2026, Result: d("10000"), Revenue: d("300000"), BooksAdd: []Item{{"513 Reprezentácia", d("400")}},
-				Add: []Item{{"Neuhradené služby", d("150")}}, Sub: []Item{{"Úhrada vlaňajších služieb", d("50.004")}}},
+			in: Input{Year: 2026, Result: d("10000"), Revenue: d("300000"), BooksAdd: []Item{{Text: "513 Reprezentácia", Amount: d("400")}},
+				Add: []Item{{Text: "Neuhradené služby", Amount: d("150")}}, Sub: []Item{{Text: "Úhrada vlaňajších služieb", Amount: d("50.004")}}},
 			rate: 21, base: "10500", due: "2205", balance: "2205", newCred: "0", lossUsed: "0", credUsed: "0", advance: "0"},
 		{name: "nedaňové účty z rozvrhu vypnuté",
-			in:   Input{Year: 2026, Result: d("10000"), Revenue: d("300000"), BooksAdd: []Item{{"513 Reprezentácia", d("400")}}, IgnoreBook: true},
+			in:   Input{Year: 2026, Result: d("10000"), Revenue: d("300000"), BooksAdd: []Item{{Text: "513 Reprezentácia", Amount: d("400")}}, IgnoreBook: true},
 			rate: 21, base: "10000", due: "2100", balance: "2100", newCred: "0", lossUsed: "0", credUsed: "0", advance: "0"},
 		{name: "strata: nie mikrodaňovník najviac polovica základu, od najstaršej",
 			in: Input{Year: 2026, Result: d("22000"), Revenue: d("200000"),
@@ -119,8 +119,8 @@ func TestCheck(t *testing.T) {
 		in    Input
 		field string
 	}{
-		{"položka bez textu", Input{Year: 2026, Add: []Item{{"", d("1")}}}, "add.0.text"},
-		{"položka so zápornou sumou", Input{Year: 2026, Sub: []Item{{"x", d("-1")}}}, "sub.0.amount"},
+		{"položka bez textu", Input{Year: 2026, Add: []Item{{Text: "", Amount: d("1")}}}, "add.0.text"},
+		{"položka so zápornou sumou", Input{Year: 2026, Sub: []Item{{Text: "x", Amount: d("-1")}}}, "sub.0.amount"},
 		{"strata z roku priznania", Input{Year: 2026, Losses: []Carry{{Year: 2026, Left: d("1")}}}, "losses.0.year"},
 		{"strata dvakrát", Input{Year: 2026, Losses: []Carry{{Year: 2025, Left: d("1")}, {Year: 2025, Left: d("2")}}}, "losses.1.year"},
 		{"zápočet bez sumy", Input{Year: 2026, Credits: []Carry{{Year: 2025, Left: d("0")}}}, "credits.0.left"},

@@ -14,13 +14,36 @@ export const minTaxOptions = [
   { label: 'Neplatí sa', value: 'none' },
 ]
 
+/**
+ * Riadky II. časti priznania pre vlastné položky (kľúče ako na serveri).
+ * Hodnota 'other' = ostatné (r. 180 / r. 290); Select nezobrazí ''.
+ */
+export const addRowOptions = [
+  { label: 'r. 180 — ostatné', value: 'other' },
+  { label: 'r. 110 — ceny medzi závislými osobami (§ 17 ods. 5)', value: 'r110' },
+  { label: 'r. 140 — výdavky daňové až po zaplatení, nezaplatené (§ 17 ods. 19)', value: 'r140' },
+  { label: 'r. 150 — účtovné odpisy vyššie ako daňové', value: 'r150' },
+  { label: 'r. 170 — likvidácia, konkurz, predaj podniku (§ 17 ods. 8)', value: 'r170' },
+]
+export const subRowOptions = [
+  { label: 'r. 290 — ostatné', value: 'other' },
+  { label: 'r. 210 — príjmy, ktoré nie sú predmetom dane (§ 12 ods. 7)', value: 'r210' },
+  { label: 'r. 230 — príjmy oslobodené podľa § 13', value: 'r230' },
+  { label: 'r. 240 — príjmy oslobodené podľa § 13a a 13b (s prílohou)', value: 'r240' },
+  { label: 'r. 250 — daňové odpisy vyššie ako účtové', value: 'r250' },
+  { label: 'r. 260 — predaj podielov oslobodený podľa § 13c', value: 'r260' },
+  { label: 'r. 270 — výdavky z minulých rokov zaplatené teraz (§ 17 ods. 19)', value: 'r270' },
+]
+
+const signerKeys = ['last', 'first', 'title', 'titleAfter', 'role', 'street', 'number', 'zip', 'city', 'country', 'phone', 'email']
+
 const num = (s) => (s === undefined || s === null || s === '' || Number(s) === 0 ? null : Number(s))
 const opt = (s) => (s === undefined || s === null || s === '' ? null : Number(s))
 const str = (n) => (n === null || n === undefined || n === '' ? '0' : String(n))
 
 /** Údaje z API do formulára (sumy ako čísla pre InputNumber). */
 export function corpTaxForm(input = {}) {
-  const items = (a) => (a ?? []).map((i) => ({ text: i.text, amount: num(i.amount) }))
+  const items = (a) => (a ?? []).map((i) => ({ text: i.text, amount: num(i.amount), row: i.row || 'other' }))
   const carry = (a) => (a ?? []).map((c) => ({ year: c.year, left: num(c.left), total: num(c.total) }))
   return {
     ignoreBook: !!input.ignoreBook,
@@ -36,12 +59,14 @@ export function corpTaxForm(input = {}) {
     prepaid: num(input.prepaid),
     nace: input.nace ?? '',
     activity: input.activity ?? '',
+    signer: Object.fromEntries(signerKeys.map((k) => [k, input.signer?.[k] ?? ''])),
   }
 }
 
 /** Formulár do tela požiadavky; prázdne riadky sa vynechajú. */
 export function corpTaxPayload(form) {
-  const items = (a) => a.filter((i) => i.text?.trim() || i.amount).map((i) => ({ text: i.text ?? '', amount: str(i.amount) }))
+  const items = (a) =>
+    a.filter((i) => i.text?.trim() || i.amount).map((i) => ({ text: i.text ?? '', amount: str(i.amount), row: !i.row || i.row === 'other' ? '' : i.row }))
   const carry = (a) => a.filter((c) => c.left).map((c) => ({ year: c.year, left: str(c.left), total: str(c.total) }))
   return {
     ignoreBook: form.ignoreBook,
@@ -57,6 +82,7 @@ export function corpTaxPayload(form) {
     prepaid: str(form.prepaid),
     nace: form.nace ?? '',
     activity: form.activity ?? '',
+    signer: Object.fromEntries(signerKeys.map((k) => [k, (form.signer?.[k] ?? '').trim()])),
   }
 }
 

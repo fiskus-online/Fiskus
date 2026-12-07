@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { advanceText, applyPrev, carryYears, corpTaxForm, corpTaxPayload, nextCarryYear, postedText, prevApplied, prevText, usedText } from './corptax.js'
+import { addRowOptions, subRowOptions, advanceText, applyPrev, carryYears, corpTaxForm, corpTaxPayload, nextCarryYear, postedText, prevApplied, prevText, usedText } from './corptax.js'
 
 describe('corpTaxForm a corpTaxPayload', () => {
   it.each([
     ['prázdne', {}, { micro: 'auto', minTax: 'full', taxableRevenue: null, lossLimit: null, prepaid: null, add: [] }],
     ['voľby z API', { micro: 'no', minTax: 'half', taxableRevenue: '0', lossLimit: '1000.50', prepaid: '200' }, { micro: 'no', minTax: 'half', taxableRevenue: 0, lossLimit: 1000.5, prepaid: 200 }],
-    ['položky a prenosy', { add: [{ text: 'A', amount: '10' }], losses: [{ year: 2024, left: '500' }] }, { add: [{ text: 'A', amount: 10 }], losses: [{ year: 2024, left: 500, total: null }] }],
+    ['položky a prenosy', { add: [{ text: 'A', amount: '10' }, { text: 'B', amount: '5', row: 'r140' }], losses: [{ year: 2024, left: '500' }] }, { add: [{ text: 'A', amount: 10, row: 'other' }, { text: 'B', amount: 5, row: 'r140' }], losses: [{ year: 2024, left: 500, total: null }] }],
   ])('%s', (_, input, want) => {
     expect(corpTaxForm(input)).toMatchObject(want)
   })
 
   it('payload: predvolené voľby sú prázdne, sumy reťazce, prázdne riadky preč', () => {
     const f = corpTaxForm({})
-    f.add.push({ text: 'Neuhradené služby', amount: 150 }, { text: '', amount: null })
+    f.add.push({ text: 'Neuhradené služby', amount: 150, row: 'r140' }, { text: '', amount: null, row: 'other' })
+    f.signer.last = ' Nová '
     f.losses.push({ year: 2024, left: 5000 }, { year: 2023, left: null })
     f.prepaid = 200
     expect(corpTaxPayload(f)).toEqual({
       ignoreBook: false,
-      add: [{ text: 'Neuhradené služby', amount: '150' }],
+      add: [{ text: 'Neuhradené služby', amount: '150', row: 'r140' }],
       sub: [],
       taxableRevenue: null,
       micro: '',
@@ -29,7 +30,22 @@ describe('corpTaxForm a corpTaxPayload', () => {
       prepaid: '200',
       nace: '',
       activity: '',
+      signer: { last: 'Nová', first: '', title: '', titleAfter: '', role: '', street: '', number: '', zip: '', city: '', country: '', phone: '', email: '' },
     })
+  })
+
+  it('osoba oprávnená na podanie z API do formulára', () => {
+    expect(corpTaxForm({ signer: { last: 'Nová', role: 'konateľka' } }).signer).toMatchObject({ last: 'Nová', first: '', role: 'konateľka', zip: '' })
+    expect(Object.keys(corpTaxForm({}).signer)).toHaveLength(12)
+  })
+
+  it('voľby riadkov: hodnoty nie sú prázdne a ostatné sú prvé', () => {
+    for (const opts of [addRowOptions, subRowOptions]) {
+      expect(opts[0].value).toBe('other')
+      expect(opts.every((o) => o.value && o.label.startsWith('r. '))).toBe(true)
+    }
+    expect(addRowOptions.map((o) => o.value)).toEqual(['other', 'r110', 'r140', 'r150', 'r170'])
+    expect(subRowOptions.map((o) => o.value)).toEqual(['other', 'r210', 'r230', 'r240', 'r250', 'r260', 'r270'])
   })
 
   it('payload: zvolené hodnoty a nulový limit ostanú', () => {
@@ -40,7 +56,7 @@ describe('corpTaxForm a corpTaxPayload', () => {
   it('payload: riadok so sumou bez textu sa pošle (server vypýta text)', () => {
     const f = corpTaxForm({})
     f.sub.push({ text: '', amount: 5 })
-    expect(corpTaxPayload(f).sub).toEqual([{ text: '', amount: '5' }])
+    expect(corpTaxPayload(f).sub).toEqual([{ text: '', amount: '5', row: '' }])
   })
 })
 

@@ -13,7 +13,7 @@ import { api, ApiError } from '../lib/api.js'
 import { saveBlob } from '../lib/export.js'
 import { session, can } from '../lib/session.js'
 import { formatAmount } from '../lib/format.js'
-import { advanceText, applyPrev, carryYears, corpTaxForm, corpTaxPayload, microOptions, minTaxOptions, nextCarryYear, postedText, prevApplied, prevText, usedText } from '../lib/corptax.js'
+import { addRowOptions, subRowOptions, advanceText, applyPrev, carryYears, corpTaxForm, corpTaxPayload, microOptions, minTaxOptions, nextCarryYear, postedText, prevApplied, prevText, usedText } from '../lib/corptax.js'
 
 const toast = useToast()
 const canWrite = computed(() => can('ledger.write'))
@@ -48,7 +48,7 @@ const lossYears = computed(() => carryYears(year.value, ct.value?.params?.lossYe
 const creditYears = computed(() => carryYears(year.value, ct.value?.params?.creditYears ?? 3))
 const used = computed(() => [...(ct.value?.lossUsed ?? []), ...(ct.value?.credits ?? [])].length > 0)
 
-const addItem = (list) => list.push({ text: '', amount: null })
+const addItem = (list) => list.push({ text: '', amount: null, row: 'other' })
 function addCarry(list, count) {
   const y = nextCarryYear(year.value, count, list)
   if (y !== null) list.push({ year: y, left: null })
@@ -180,7 +180,7 @@ const print = () => window.print()
               <span>Nedaňové účty z rozvrhu nepoužiť — položky zadám sám</span>
             </label>
 
-            <template v-for="g in [{ key: 'add', title: 'Zvyšujú výsledok hospodárenia', list: form.add }, { key: 'sub', title: 'Znižujú výsledok hospodárenia', list: form.sub }]" :key="g.key">
+            <template v-for="g in [{ key: 'add', title: 'Zvyšujú výsledok hospodárenia', list: form.add, rows: addRowOptions }, { key: 'sub', title: 'Znižujú výsledok hospodárenia', list: form.sub, rows: subRowOptions }]" :key="g.key">
               <h3>{{ g.title }}</h3>
               <div v-for="(it, i) in g.list" :key="i" class="item">
                 <FormField label="Položka" :error="err(`${g.key}.${i}.text`)">
@@ -190,6 +190,9 @@ const print = () => window.print()
                   <InputNumber v-model="it.amount" :min="0" :min-fraction-digits="2" locale="sk-SK" suffix=" €" size="small" :invalid="!!err(`${g.key}.${i}.amount`)" :disabled="!canWrite" />
                 </FormField>
                 <Button v-if="canWrite" icon="pi pi-times" text rounded size="small" severity="secondary" aria-label="Odstrániť položku" @click="g.list.splice(i, 1)" />
+                <FormField label="Riadok priznania" class="row-pick" :error="err(`${g.key}.${i}.row`)">
+                  <Select v-model="it.row" :options="g.rows" option-label="label" option-value="value" size="small" fluid :disabled="!canWrite" />
+                </FormField>
               </div>
               <Button v-if="canWrite" label="Pridať položku" icon="pi pi-plus" text size="small" @click="addItem(g.list)" />
             </template>
@@ -274,6 +277,25 @@ const print = () => window.print()
               <FormField label="Hlavná činnosť" :span="2" :error="err('activity')">
                 <InputText v-model="form.activity" size="small" :disabled="!canWrite" />
               </FormField>
+            </div>
+          </fieldset>
+
+          <fieldset class="sheet form-section">
+            <legend>Osoba oprávnená na podanie</legend>
+            <p class="lead">Štatutár (napr. konateľ) alebo splnomocnená osoba, ktorá priznanie podpisuje. Do XML priznania; nemusíte vypĺňať.</p>
+            <div class="form-grid">
+              <FormField label="Priezvisko" :span="2" :error="err('signer.last')"><InputText v-model="form.signer.last" size="small" :invalid="!!err('signer.last')" :disabled="!canWrite" /></FormField>
+              <FormField label="Meno" :span="2" :error="err('signer.first')"><InputText v-model="form.signer.first" size="small" :invalid="!!err('signer.first')" :disabled="!canWrite" /></FormField>
+              <FormField label="Titul pred" :error="err('signer.title')"><InputText v-model="form.signer.title" size="small" :disabled="!canWrite" /></FormField>
+              <FormField label="Titul za" :error="err('signer.titleAfter')"><InputText v-model="form.signer.titleAfter" size="small" :disabled="!canWrite" /></FormField>
+              <FormField label="Vzťah k firme" :span="2" :error="err('signer.role')" hint="napr. konateľ, prokurista, daňový poradca"><InputText v-model="form.signer.role" size="small" :invalid="!!err('signer.role')" :disabled="!canWrite" /></FormField>
+              <FormField label="Ulica (trvalý pobyt)" :span="2" :error="err('signer.street')"><InputText v-model="form.signer.street" size="small" :disabled="!canWrite" /></FormField>
+              <FormField label="Číslo" :error="err('signer.number')"><InputText v-model="form.signer.number" size="small" :disabled="!canWrite" /></FormField>
+              <FormField label="PSČ" :error="err('signer.zip')"><InputText v-model="form.signer.zip" size="small" inputmode="numeric" :invalid="!!err('signer.zip')" :disabled="!canWrite" /></FormField>
+              <FormField label="Obec" :span="2" :error="err('signer.city')"><InputText v-model="form.signer.city" size="small" :disabled="!canWrite" /></FormField>
+              <FormField label="Štát" :span="2" :error="err('signer.country')"><InputText v-model="form.signer.country" size="small" :disabled="!canWrite" /></FormField>
+              <FormField label="Telefón" :span="2" :error="err('signer.phone')"><InputText v-model="form.signer.phone" size="small" inputmode="tel" :disabled="!canWrite" /></FormField>
+              <FormField label="E-mail" :span="2" :error="err('signer.email')"><InputText v-model="form.signer.email" size="small" inputmode="email" :invalid="!!err('signer.email')" :disabled="!canWrite" /></FormField>
             </div>
           </fieldset>
 
@@ -440,6 +462,10 @@ const print = () => window.print()
   gap: 8px;
   align-items: end;
   margin-bottom: 6px;
+}
+.item .row-pick {
+  grid-column: 1 / 3;
+  margin-top: -2px;
 }
 .item.carry {
   grid-template-columns: 6rem minmax(0, 10rem) minmax(0, 10rem) 2rem;

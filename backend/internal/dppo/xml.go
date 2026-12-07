@@ -39,10 +39,36 @@ func Rows(in Input, r Result) map[string]money.Dec {
 	set := func(k string, v money.Dec) { rows[k] = v.RoundCents() }
 	set("r100", in.Result)
 	set("r130", sum(booksAdd))
-	set("r180", sum(in.Add))
-	set("r200", rows["r130"].Add(rows["r180"]))
-	set("r290", sum(booksSub).Add(sum(in.Sub)))
-	set("r300", rows["r290"])
+	// vlastné položky podľa riadku; bez riadku ostatné (r. 180, r. 290)
+	byRow := func(items []Item, other string) map[string]money.Dec {
+		out := map[string]money.Dec{}
+		for _, it := range items {
+			k := it.Row
+			if k == "" {
+				k = other
+			}
+			out[k] = out[k].Add(it.Amount)
+		}
+		return out
+	}
+	add, sub := byRow(in.Add, "r180"), byRow(in.Sub, "r290")
+	sub["r290"] = sub["r290"].Add(sum(booksSub))
+	total := rows["r130"]
+	for _, k := range AddRows {
+		if v, ok := add[k]; ok {
+			set(k, v)
+			total = total.Add(v)
+		}
+	}
+	set("r200", total)
+	total = money.Zero
+	for _, k := range SubRows {
+		if v, ok := sub[k]; ok || k == "r290" {
+			set(k, v)
+			total = total.Add(v)
+		}
+	}
+	set("r300", total)
 	set("r301", r.Base)
 	set("r310", r.Base)
 	set("r400", r.Base)
@@ -436,9 +462,20 @@ func XML(in Input, r Result, tp Taxpayer, today string) ([]byte, error) {
 	w.close("c7prijimatel1")
 	w.el("osobitneZaznamy", "")
 	w.open("opravnenaOsoba")
-	w.empty("priezvisko", "meno", "titul", "titulZa", "postavenie")
+	sg := in.Signer.Normalize()
+	w.el("priezvisko", cut(sg.Last, 60))
+	w.el("meno", cut(sg.First, 60))
+	w.el("titul", cut(sg.Title, 10))
+	w.el("titulZa", cut(sg.TitleAfter, 10))
+	w.el("postavenie", cut(sg.Role, 60))
 	w.open("trvalyPobyt")
-	w.empty("ulica", "cislo", "psc", "obec", "stat", "tel", "emailFax")
+	w.el("ulica", cut(sg.Street, 60))
+	w.el("cislo", cut(sg.Number, 10))
+	w.el("psc", sg.Zip)
+	w.el("obec", cut(sg.City, 60))
+	w.el("stat", cut(sg.Country, 60))
+	w.el("tel", cut(sg.Phone, 20))
+	w.el("emailFax", cut(sg.Email, 60))
 	w.close("trvalyPobyt")
 	w.close("opravnenaOsoba")
 	w.el("pocetPriloh", "")
