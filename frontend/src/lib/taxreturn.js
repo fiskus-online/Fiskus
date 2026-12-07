@@ -1,3 +1,4 @@
+import { formatAmount } from './format.js'
 // Daňové priznanie FO typ B: riadky na zobrazenie (výpočet robí server).
 
 /** Riadky priznania v poradí, ako idú vo formulári; sum = medzisúčet. */
@@ -84,4 +85,16 @@ export function rcHint(rc) {
   if (mm < 1 || mm > 12) return 'Rodné číslo nemá platný mesiac'
   if (d.length === 10 && BigInt(d) % 11n !== 0n && !(BigInt(d.slice(0, 9)) % 11n === 10n && d[9] === '0')) return 'Rodné číslo nemá správny kontrolný súčet'
   return ''
+}
+
+/** Súhrn priznania typ A (len zamestnanie): daň a čo z nej vychádza. */
+export function typeASummary(rowsA) {
+  if (!rowsA) return ''
+  const n = (k) => Number(rowsA[k] ?? 0)
+  const parts = [`daň ${formatAmount(rowsA['56'] ?? '0')} €`]
+  if (n('57')) parts.push(`daňový bonus ${formatAmount(rowsA['57'])} €`)
+  if (n('72')) parts.push(`preplatok ${formatAmount(rowsA['72'])} €`)
+  else parts.push(`na úhradu ${formatAmount(rowsA['71'] ?? '0')} €`)
+  if (n('61')) parts.push(`bonus na vyplatenie ${formatAmount(rowsA['61'])} €`)
+  return `Máte len príjmy zo zamestnania — môžete podať priznanie typ A: ${parts.join(', ')}.`
 }

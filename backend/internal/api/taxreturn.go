@@ -66,7 +66,7 @@ func (s *Server) taxReturnXML(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	data, name, err := s.App.TaxReturnXML(r.Context(), cid, year)
+	data, name, err := s.App.TaxReturnXML(r.Context(), cid, year, r.URL.Query().Get("typ"))
 	if err != nil {
 		fail(w, err)
 		return

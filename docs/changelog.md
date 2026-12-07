@@ -52,6 +52,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   s voľbou Daň uvádzam v priznaní ide do r. 11c – 12e a odpočet do
   r. 23a – 23c; colnému úradu sa platí iba clo. Pre platiteľov so
   statusom schváleného hospodárskeho subjektu.
+- **Daňové priznanie FO typ A.** Kto má za rok len príjmy zo zamestnania,
+  stiahne na obrazovke Daň z príjmov aj XML pre formulár DPFOA (2025) —
+  s deťmi, manželom/kou, DDS a vrátením preplatku.
 
 ## 0.10.12
 
