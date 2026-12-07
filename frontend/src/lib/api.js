@@ -386,6 +386,7 @@ export const api = {
   deleteCallOff: (cid, id) => request('DELETE', `/api/companies/${cid}/call-off/${id}`),
   corpTax: (cid, year) => request('GET', `/api/companies/${cid}/corp-tax/${year}`),
   saveCorpTax: (cid, year, input) => request('PUT', `/api/companies/${cid}/corp-tax/${year}`, input),
+  corpTaxXML: (cid, year, fetchImpl = globalThis.fetch) => download(`/api/companies/${cid}/corp-tax/${year}/xml`, `dppo-${year}.xml`, fetchImpl),
   postCorpTax: (cid, year) => request('POST', `/api/companies/${cid}/corp-tax/${year}/post`, {}),
   einvoice: (cid, id, fetchImpl = globalThis.fetch) => download(`/api/companies/${cid}/invoices/${id}/ubl`, 'e-faktura.xml', fetchImpl),
 

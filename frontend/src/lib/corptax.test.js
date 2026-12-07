@@ -5,7 +5,7 @@ describe('corpTaxForm a corpTaxPayload', () => {
   it.each([
     ['prázdne', {}, { micro: 'auto', minTax: 'full', taxableRevenue: null, lossLimit: null, prepaid: null, add: [] }],
     ['voľby z API', { micro: 'no', minTax: 'half', taxableRevenue: '0', lossLimit: '1000.50', prepaid: '200' }, { micro: 'no', minTax: 'half', taxableRevenue: 0, lossLimit: 1000.5, prepaid: 200 }],
-    ['položky a prenosy', { add: [{ text: 'A', amount: '10' }], losses: [{ year: 2024, left: '500' }] }, { add: [{ text: 'A', amount: 10 }], losses: [{ year: 2024, left: 500 }] }],
+    ['položky a prenosy', { add: [{ text: 'A', amount: '10' }], losses: [{ year: 2024, left: '500' }] }, { add: [{ text: 'A', amount: 10 }], losses: [{ year: 2024, left: 500, total: null }] }],
   ])('%s', (_, input, want) => {
     expect(corpTaxForm(input)).toMatchObject(want)
   })
@@ -21,12 +21,14 @@ describe('corpTaxForm a corpTaxPayload', () => {
       sub: [],
       taxableRevenue: null,
       micro: '',
-      losses: [{ year: 2024, left: '5000' }],
+      losses: [{ year: 2024, left: '5000', total: '0' }],
       lossLimit: null,
       reliefs: '0',
       minTax: '',
       credits: [],
       prepaid: '200',
+      nace: '',
+      activity: '',
     })
   })
 
@@ -72,7 +74,7 @@ describe('advanceText', () => {
 })
 
 describe('prenos z minulého roka', () => {
-  const prev = { year: 2025, losses: [{ year: 2024, left: '500.00' }, { year: 2025, left: '2000.00' }], credits: [{ year: 2025, left: '340.00' }] }
+  const prev = { year: 2025, losses: [{ year: 2024, left: '500.00', total: '900.00' }, { year: 2025, left: '2000.00' }], credits: [{ year: 2025, left: '340.00' }] }
   it.each([
     [prev, 'Z výpočtu za rok 2025 zostáva: neodpočítaná strata 2 500,00 €, minimálna daň na zápočet 340,00 €.'],
     [{ year: 2025, losses: [], credits: [{ year: 2025, left: '340.00' }] }, 'Z výpočtu za rok 2025 zostáva: minimálna daň na zápočet 340,00 €.'],
@@ -82,8 +84,8 @@ describe('prenos z minulého roka', () => {
   })
   it('prevzatie nahradí zadané riadky, najnovší rok prvý', () => {
     const f = applyPrev({ ...corpTaxForm({}), losses: [{ year: 2023, left: 1 }], prepaid: 5 }, prev)
-    expect(f.losses).toEqual([{ year: 2025, left: 2000 }, { year: 2024, left: 500 }])
-    expect(f.credits).toEqual([{ year: 2025, left: 340 }])
+    expect(f.losses).toEqual([{ year: 2025, left: 2000, total: null }, { year: 2024, left: 500, total: 900 }])
+    expect(f.credits).toEqual([{ year: 2025, left: 340, total: null }])
     expect(f.prepaid).toBe(5)
     expect(prevApplied(f, prev)).toBe(true)
   })
@@ -102,5 +104,13 @@ describe('postedText', () => {
     [{ posted: 'ID2026004', postedAmount: '1260' }, 'Daň 1 260,00 € je zaúčtovaná dokladom ID2026004 (591/341).'],
   ])('%#', (ct, want) => {
     expect(postedText(ct).replace(/\s/g, ' ')).toBe(want)
+  })
+})
+
+describe('údaje do hlavičky priznania a pôvodné sumy', () => {
+  it('SK NACE, činnosť a pôvodná výška straty tam a späť', () => {
+    const f = corpTaxForm({ nace: '62.01.0', activity: 'Programovanie', losses: [{ year: 2023, left: '6000', total: '9000' }] })
+    expect(f).toMatchObject({ nace: '62.01.0', activity: 'Programovanie', losses: [{ year: 2023, left: 6000, total: 9000 }] })
+    expect(corpTaxPayload(f)).toMatchObject({ nace: '62.01.0', activity: 'Programovanie', losses: [{ year: 2023, left: '6000', total: '9000' }] })
   })
 })
