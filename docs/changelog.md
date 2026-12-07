@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Daň z príjmov PO: XML priznania.** Za rok 2025 stiahnete priznanie
+  právnickej osoby ako XML pre formulár DPPOv25 — hlavička, II. časť,
+  tabuľka nedaňových výdavkov, strát a zápočtu minimálnej dane.
 - **Mesačný prehľad pre daňový úrad.** Pri uzavretých mzdách stiahnete
   Prehľad o zrazených a odvedených preddavkoch na daň (PREHLADv26) ako
   XML — riadny aj opravný, s rekapituláciou daňového bonusu.

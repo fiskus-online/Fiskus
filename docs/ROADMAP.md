@@ -129,7 +129,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [ ] Závierka ďalej: uloženie do RÚZ
 - [x] Daň z príjmov právnickej osoby — výpočet: výsledok hospodárenia a nedaňové účty z hlavnej knihy, úpravy základu dane, odpočet straty (mikrodaňovník / polovica základu), sadzba 10/21/24 %, minimálna daň a zápočet, preddavky; mikrodaňovník a výnimky z minimálnej dane ako nastavenie
 - [x] Daň z príjmov PO: zaúčtovanie splatnej dane interným dokladom 591/341 (opakované zaúčtovanie doklad nahradí, upozornenie na rozdiel), prevzatie neodpočítanej straty a minimálnej dane z výpočtu minulého roka
-- [ ] Daňové priznanie PO ďalej: XML pre formulár DPPO
+- [x] Daň z príjmov PO: XML priznania pre formulár DPPOv25 (rok 2025) — hlavička, II. časť, tabuľky A, D a K
+- [ ] Daňové priznanie PO ďalej: tlačivo za rok 2026 po vydaní, rozdelenie vlastných položiek do riadkov priznania, osoba oprávnená na podanie, podiel zaplatenej dane
 - [ ] Daňové priznanie FO typ A
 
 ## Etapa 3 — sklad a majetok

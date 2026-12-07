@@ -39,6 +39,8 @@ type CorpTax struct {
 	// Prev: straty a minimálna daň, ktoré zostali z uloženého výpočtu
 	// minulého roka — návrh na prevzatie.
 	Prev *CorpTaxCarry `json:"prev,omitempty"`
+	// XML: pre tento rok je vydané tlačivo, priznanie sa dá stiahnuť ako XML.
+	XML bool `json:"xml"`
 	dppo.Result
 }
 
@@ -57,7 +59,7 @@ func carryFrom(prev dppo.Result, year int) CorpTaxCarry {
 	keep := func(us []dppo.Used) (cs []dppo.Carry) {
 		for _, u := range us {
 			if u.Left.Sign() > 0 && u.Last >= year {
-				cs = append(cs, dppo.Carry{Year: u.Year, Left: u.Left})
+				cs = append(cs, dppo.Carry{Year: u.Year, Left: u.Left, Total: u.Total})
 			}
 		}
 		return cs
@@ -119,8 +121,9 @@ func corpTaxBooks(accounts []ledger.Turnover, c chart.Chart) (result, revenue, t
 }
 
 func (a *App) corpTax(ctx context.Context, companyID int64, year int, in dppo.Input) (CorpTax, error) {
-	out := CorpTax{Year: year, Years: dppo.Years()}
+	out := CorpTax{Year: year, Years: dppo.Years(), XML: year == dppo.FormYear}
 	in.Year = year
+	in.NACE, in.Activity = strings.TrimSpace(in.NACE), strings.TrimSpace(in.Activity)
 	for _, items := range [][]dppo.Item{in.Add, in.Sub} {
 		for i := range items {
 			items[i].Text = strings.TrimSpace(items[i].Text)
@@ -294,4 +297,29 @@ func (a *App) SaveCorpTax(ctx context.Context, companyID int64, year int, in dpp
 	a.record(ctx, companyID, audit.CatLedger, "update", "corp_tax", int64(year), fmt.Sprintf("Daň z príjmov právnickej osoby za %d — úpravy základu dane", year), nil, nil)
 	out.Prev = a.corpTaxPrev(ctx, companyID, year)
 	return out, nil
+}
+
+// CorpTaxXML vráti priznanie právnickej osoby ako XML pre portál finančnej
+// správy (tlačivo DPPOv25) z uloženého výpočtu.
+func (a *App) CorpTaxXML(ctx context.Context, companyID int64, year int) ([]byte, string, error) {
+	ct, err := a.CorpTaxFor(ctx, companyID, year)
+	if err != nil {
+		return nil, "", err
+	}
+	co, err := a.Store.GetCompany(ctx, companyID)
+	if err != nil {
+		return nil, "", err
+	}
+	street, number := splitStreet(co.Street)
+	t := a.Today()
+	data, err := dppo.XML(ct.Input, ct.Result, dppo.Taxpayer{DIC: co.DIC, ICO: co.ICO, Name: co.Name, Street: street, Number: number,
+		Zip: co.Zip, City: co.City, Phone: co.Phone, Email: co.Email}, fmt.Sprintf("%d.%d.%d", t.Day(), int(t.Month()), t.Year()))
+	if err != nil {
+		if errors.Is(err, dppo.ErrFormYear) {
+			return nil, "", mfaFieldErr("year", err.Error())
+		}
+		return nil, "", err
+	}
+	a.record(ctx, companyID, audit.CatLedger, "export", "corp_tax", int64(year), fmt.Sprintf("Priznanie k dani z príjmov právnickej osoby za %d — XML", year), nil, nil)
+	return data, fmt.Sprintf("dppo-%d.xml", year), nil
 }

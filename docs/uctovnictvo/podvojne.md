@@ -237,9 +237,36 @@ sumu dane za rok. Ďalšie zaúčtovanie doklad nahradí. Ak sa výpočet po
 zaúčtovaní zmení, obrazovka na rozdiel upozorní. Zaplatené preddavky
 a úhradu dane účtujete z banky na účet 341.
 
+**XML pre eDane.** Za rok 2025 stiahnete priznanie tlačidlom **XML pre
+eDane** a načítate ho do formulára DPPOv25 na portáli finančnej správy.
+Fiškus vyplní:
+
+- hlavičku (DIČ, IČO, názov a sídlo z nastavení firmy, SK NACE a hlavnú
+  činnosť z časti **Hlavička priznania**, mikrodaňovníka a voľby
+  minimálnej dane),
+- II. časť: výsledok hospodárenia (r. 100), nedaňové účty z rozvrhu
+  (r. 130), vlastné položky (r. 180 a r. 290), základ dane, odpočet
+  straty (r. 410), sadzbu, daň, minimálnu daň a jej zápočet, preddavky
+  a daň na úhradu alebo preplatok,
+- tabuľku A (reprezentácia z účtu 513 v r. 6, ostatné v r. 16), tabuľku D
+  (straty po rokoch) a tabuľku K (zápočet minimálnej dane).
+
+Do tabuliek D a K patrí aj pôvodná výška straty alebo rozdielu — ak sa
+líši od zostatku, zadajte ju do poľa **Pôvodná strata** (**Pôvodný
+rozdiel**).
+
+:::warning[Na portáli priznanie skontrolujte a doplňte]
+Fiškus nevypĺňa osobu oprávnenú na podanie, právnu formu, tabuľky B, C,
+E až J, transakcie závislých osôb, podiel zaplatenej dane (2 %) ani
+žiadosť o vrátenie preplatku. Vlastné položky idú súhrnne do riadkov 180
+a 290 — ak patria do iného riadku (napr. odpisy do r. 150 alebo 250),
+presuňte ich. Úľavy zadané v poli Úľavy idú do r. 610; zápočet dane
+zaplatenej v zahraničí zapíšte do r. 710.
+:::
+
 :::note[Obmedzenia]
-Výpočet je pre zdaňovacie obdobie kalendárny rok 2025 a 2026. XML na
-načítanie do formulára DPPO zatiaľ nie je.
+Výpočet je pre zdaňovacie obdobie kalendárny rok 2025 a 2026. XML je pre
+rok 2025; tlačivo za rok 2026 finančná správa ešte nevydala.
 :::
 
 :::tip[Úloha: od faktúry k súvahe]

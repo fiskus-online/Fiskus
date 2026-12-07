@@ -79,6 +79,9 @@ type Item struct {
 type Carry struct {
 	Year int       `json:"year"`
 	Left money.Dec `json:"left"`
+	// Total je pôvodná výška (celá strata alebo celý rozdiel minimálnej
+	// dane) — do tabuliek D a K priznania; 0 = rovnaká ako Left.
+	Total money.Dec `json:"total"`
 }
 
 // Voľby, ktoré zákon viaže na ďalšie podmienky — rozhoduje daňovník.
@@ -112,6 +115,9 @@ type Input struct {
 	MinTax         string     `json:"minTax"`
 	Credits        []Carry    `json:"credits"` // minimálna daň z minulých rokov na zápočet
 	Prepaid        money.Dec  `json:"prepaid"` // zaplatené preddavky
+	// do hlavičky priznania (XML)
+	NACE     string `json:"nace"`     // hlavná činnosť SK NACE, 5 číslic
+	Activity string `json:"activity"` // názov hlavnej činnosti
 }
 
 // Row je riadok výpočtu na obrazovku a tlač.
@@ -130,6 +136,9 @@ type Used struct {
 	Used money.Dec `json:"used"`
 	Left money.Dec `json:"left"` // zostáva do ďalších rokov
 	Last int       `json:"last"` // posledný rok, keď ju možno uplatniť
+	// Total je pôvodná výška, Before časť uplatnená v minulých rokoch.
+	Total  money.Dec `json:"total"`
+	Before money.Dec `json:"before"`
 }
 
 // Advance sú preddavky na ďalšie zdaňovacie obdobie.
@@ -183,6 +192,9 @@ func checkCarry(field string, year int, cs []Carry) error {
 		if c.Left.Sign() <= 0 {
 			return fieldErr(fmt.Sprintf("%s.%d.left", field, i), "Suma musí byť kladná")
 		}
+		if !c.Total.IsZero() && c.Total.Cmp(c.Left) < 0 {
+			return fieldErr(fmt.Sprintf("%s.%d.total", field, i), "Pôvodná suma nemôže byť nižšia ako zostatok")
+		}
 	}
 	return nil
 }
@@ -226,7 +238,19 @@ func Check(in Input) error {
 	if in.Prepaid.Sign() < 0 {
 		return fieldErr("prepaid", "Suma nemôže byť záporná")
 	}
+	if n := digits(in.NACE); in.NACE != "" && len(n) != 5 {
+		return fieldErr("nace", "Kód SK NACE má 5 číslic (napr. 62010)")
+	}
 	return nil
+}
+
+func digits(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, s)
 }
 
 func sum(items []Item) money.Dec {
@@ -262,7 +286,11 @@ func spend(cs []Carry, year, years int, limit money.Dec) (used []Used, total mon
 		u := minDec(left, limit)
 		limit = limit.Sub(u)
 		total = total.Add(u)
-		used = append(used, Used{Year: c.Year, Used: u, Left: left.Sub(u), Last: c.Year + years})
+		orig := c.Total.RoundCents()
+		if orig.IsZero() {
+			orig = left
+		}
+		used = append(used, Used{Year: c.Year, Used: u, Left: left.Sub(u), Last: c.Year + years, Total: orig, Before: orig.Sub(left)})
 	}
 	return used, total, expired
 }

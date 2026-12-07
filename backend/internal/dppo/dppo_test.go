@@ -37,20 +37,20 @@ func TestCompute(t *testing.T) {
 			rate: 21, base: "10000", due: "2100", balance: "2100", newCred: "0", lossUsed: "0", credUsed: "0", advance: "0"},
 		{name: "strata: nie mikrodaňovník najviac polovica základu, od najstaršej",
 			in: Input{Year: 2026, Result: d("22000"), Revenue: d("200000"),
-				Losses: []Carry{{2025, d("15000")}, {2023, d("4000")}, {2020, d("9000")}}},
+				Losses: []Carry{{Year: 2025, Left: d("15000")}, {Year: 2023, Left: d("4000")}, {Year: 2020, Left: d("9000")}}},
 			rate: 21, base: "22000", lossUsed: "11000", due: "2310", balance: "2310", newCred: "0", credUsed: "0", advance: "0"},
 		{name: "strata: mikrodaňovník do výšky základu",
-			in:   Input{Year: 2026, Result: d("8000"), Revenue: d("40000"), Losses: []Carry{{2024, d("15000")}}},
+			in:   Input{Year: 2026, Result: d("8000"), Revenue: d("40000"), Losses: []Carry{{Year: 2024, Left: d("15000")}}},
 			rate: 10, micro: true, base: "8000", lossUsed: "8000", due: "340", balance: "340", newCred: "340", credUsed: "0", advance: "0"},
 		{name: "strata: mikrodaňovník podľa príjmov, ale daňovník zvolil nie",
-			in:   Input{Year: 2026, Result: d("8000"), Revenue: d("40000"), Micro: MicroNo, Losses: []Carry{{2024, d("15000")}}},
+			in:   Input{Year: 2026, Result: d("8000"), Revenue: d("40000"), Micro: MicroNo, Losses: []Carry{{Year: 2024, Left: d("15000")}}},
 			rate: 10, base: "8000", lossUsed: "4000", due: "400", balance: "400", newCred: "0", credUsed: "0", advance: "0"},
 		{name: "strata: odpočítať najviac",
-			in:   Input{Year: 2026, Result: d("8000"), Revenue: d("40000"), Losses: []Carry{{2024, d("15000")}}, LossLimit: ptr("1000")},
+			in:   Input{Year: 2026, Result: d("8000"), Revenue: d("40000"), Losses: []Carry{{Year: 2024, Left: d("15000")}}, LossLimit: ptr("1000")},
 			rate: 10, micro: true, base: "8000", lossUsed: "1000", due: "700", balance: "700", newCred: "0", credUsed: "0", advance: "0"},
 		{name: "zápočet minimálnej dane na časť nad minimálnu daň",
 			in: Input{Year: 2026, Result: d("14285.71"), Revenue: d("400000"),
-				Credits: []Carry{{2025, d("1720")}, {2022, d("500")}}},
+				Credits: []Carry{{Year: 2025, Left: d("1720")}, {Year: 2022, Left: d("500")}}},
 			rate: 21, base: "14285.71", due: "1920", balance: "1920", newCred: "0", lossUsed: "0", credUsed: "1080", advance: "0"},
 		{name: "polovičná minimálna daň",
 			in:   Input{Year: 2026, Result: d("0"), Revenue: d("600000"), MinTax: MinTaxHalf},
@@ -99,7 +99,7 @@ func TestCompute(t *testing.T) {
 
 func TestLossOrderAndExpiry(t *testing.T) {
 	r, err := Compute(Input{Year: 2026, Result: d("22000"), Revenue: d("200000"),
-		Losses: []Carry{{2025, d("15000")}, {2023, d("4000")}, {2020, d("9000")}}})
+		Losses: []Carry{{Year: 2025, Left: d("15000")}, {Year: 2023, Left: d("4000")}, {Year: 2020, Left: d("9000")}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,9 +121,9 @@ func TestCheck(t *testing.T) {
 	}{
 		{"položka bez textu", Input{Year: 2026, Add: []Item{{"", d("1")}}}, "add.0.text"},
 		{"položka so zápornou sumou", Input{Year: 2026, Sub: []Item{{"x", d("-1")}}}, "sub.0.amount"},
-		{"strata z roku priznania", Input{Year: 2026, Losses: []Carry{{2026, d("1")}}}, "losses.0.year"},
-		{"strata dvakrát", Input{Year: 2026, Losses: []Carry{{2025, d("1")}, {2025, d("2")}}}, "losses.1.year"},
-		{"zápočet bez sumy", Input{Year: 2026, Credits: []Carry{{2025, d("0")}}}, "credits.0.left"},
+		{"strata z roku priznania", Input{Year: 2026, Losses: []Carry{{Year: 2026, Left: d("1")}}}, "losses.0.year"},
+		{"strata dvakrát", Input{Year: 2026, Losses: []Carry{{Year: 2025, Left: d("1")}, {Year: 2025, Left: d("2")}}}, "losses.1.year"},
+		{"zápočet bez sumy", Input{Year: 2026, Credits: []Carry{{Year: 2025, Left: d("0")}}}, "credits.0.left"},
 		{"neznámy mikrodaňovník", Input{Year: 2026, Micro: "maybe"}, "micro"},
 		{"neznáma minimálna daň", Input{Year: 2026, MinTax: "x"}, "minTax"},
 		{"záporné preddavky", Input{Year: 2026, Prepaid: d("-1")}, "prepaid"},
