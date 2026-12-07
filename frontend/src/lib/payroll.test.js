@@ -146,6 +146,8 @@ describe('mzdy', () => {
     expect(f.health['24']).toEqual({ iban: '', vs: '' })
     expect(f.payDay).toBe(null)
     expect(paySettingsForm({ payDay: 10 }).payDay).toBe(10)
+    expect(paySettingsForm().refundIban).toBe('')
+    expect(paySettingsForm({ refundIban: 'SK31' }).refundIban).toBe('SK31')
   })
   it('ročné zúčtovanie: filter, výsledok, formulár', () => {
     const list = [
@@ -434,7 +436,8 @@ describe('prehladToast', () => {
   it.each([
     [{ r01: '170.10', a: '0', c: '0', r08: '170.10' }, 'prehlad-2026-10.xml načítajte na portáli finančnej správy (formulár PREHLADv26). preddavky 170,10 €, odvod 170,10 €.'],
     [{ r01: '290', a: '100', c: '0', r08: '190' }, 'prehlad-2026-10.xml načítajte na portáli finančnej správy (formulár PREHLADv26). preddavky 290,00 €, daňový bonus 100,00 €, odvod 190,00 €.'],
-    [{ r01: '30', a: '200', c: '170', r08: '0' }, 'prehlad-2026-10.xml načítajte na portáli finančnej správy (formulár PREHLADv26). preddavky 30,00 €, daňový bonus 200,00 €, z toho 170,00 € z vlastných prostriedkov — o vrátenie požiadajte v III. časti na portáli, odvod 0,00 €.'],
+    [{ r01: '30', a: '200', c: '170', r08: '0' }, 'prehlad-2026-10.xml načítajte na portáli finančnej správy (formulár PREHLADv26). preddavky 30,00 €, daňový bonus 200,00 €, z toho 170,00 € z vlastných prostriedkov — o vrátenie požiadajte v III. časti na portáli, alebo zadajte účet na vrátenie bonusu v Platobných údajoch, odvod 0,00 €.'],
+    [{ r01: '30', a: '200', c: '170', refund: '170', r08: '0' }, 'prehlad-2026-10.xml načítajte na portáli finančnej správy (formulár PREHLADv26). preddavky 30,00 €, daňový bonus 200,00 €, z toho 170,00 € z vlastných prostriedkov — o poukázanie na váš účet žiada III. časť prehľadu, odvod 0,00 €.'],
   ])('%j', (t, want) => {
     expect(prehladToast('prehlad-2026-10.xml', t).replace(/\s/g, ' ')).toBe(want)
   })

@@ -59,7 +59,15 @@ func (a *App) PayrollTaxReport(ctx context.Context, cid int64, year, month int) 
 	for i, r := range v.Rows {
 		res[i] = r.Result
 	}
-	return payroll.NewTaxReport(res), nil
+	t := payroll.NewTaxReport(res)
+	s, err := a.payrollPaySettings(ctx, cid)
+	if err != nil {
+		return t, err
+	}
+	if s.RefundIBAN != "" {
+		t.Refund = t.C
+	}
+	return t, nil
 }
 
 // PayrollPrehlad zostaví XML mesačného prehľadu; kind je R (riadny) alebo
@@ -114,6 +122,9 @@ func (a *App) PayrollPrehlad(ctx context.Context, cid int64, year, month int, ki
 		res[i] = r.Result
 	}
 	t := payroll.NewTaxReport(res)
+	if s.RefundIBAN != "" {
+		t.Refund = t.C
+	}
 	next := invoice.NewDate(year, time.Month(month)+1, 1)
 	paid := payDate(next.Year(), time.Month(next.Month()), s.PayDay)
 	bit := func(b bool) string {
@@ -207,7 +218,13 @@ func (a *App) PayrollPrehlad(ctx context.Context, cid int64, year, month int, ki
 	}
 	w.close("cast2")
 	w.open("cast3")
-	for _, n := range []string{"poukazatBonus", "poukazatPremiu", "poukazatBonusNaUroky"} {
+	// žiadosť o poukázanie bonusu vyplateného z prostriedkov zamestnávateľa
+	refund := t.Refund.Sign() > 0
+	w.open("poukazatBonus")
+	w.el("ziadam", bit(refund))
+	w.el("suma", optAmt(t.Refund))
+	w.close("poukazatBonus")
+	for _, n := range []string{"poukazatPremiu", "poukazatBonusNaUroky"} {
 		w.open(n)
 		w.el("ziadam", "0")
 		w.el("suma", "")
@@ -215,9 +232,13 @@ func (a *App) PayrollPrehlad(ctx context.Context, cid int64, year, month int, ki
 	}
 	w.open("sposobPlatby")
 	w.el("poukazka", "0")
-	w.el("ucet", "0")
+	w.el("ucet", bit(refund))
 	w.close("sposobPlatby")
-	w.el("IBAN", "")
+	if refund {
+		w.el("IBAN", s.RefundIBAN)
+	} else {
+		w.el("IBAN", "")
+	}
 	w.close("cast3")
 	w.close("telo")
 	w.open("vyhotovil")
