@@ -124,6 +124,7 @@ func (a *App) corpTax(ctx context.Context, companyID int64, year int, in dppo.In
 	out := CorpTax{Year: year, Years: dppo.Years(), XML: year == dppo.FormYear}
 	in.Year = year
 	in.NACE, in.Activity = strings.TrimSpace(in.NACE), strings.TrimSpace(in.Activity)
+	in.Signer = in.Signer.Normalize()
 	for _, items := range [][]dppo.Item{in.Add, in.Sub} {
 		for i := range items {
 			items[i].Text = strings.TrimSpace(items[i].Text)

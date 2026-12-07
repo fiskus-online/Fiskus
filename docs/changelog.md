@@ -62,6 +62,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 - **Daňové priznanie FO typ A.** Kto má za rok len príjmy zo zamestnania,
   stiahne na obrazovke Daň z príjmov aj XML pre formulár DPFOA (2025) —
   s deťmi, manželom/kou, DDS a vrátením preplatku.
+- **Priznanie PO: riadky vlastných položiek a osoba oprávnená na podanie.**
+  Vlastnú úpravu výsledku hospodárenia zaradíte do riadku priznania
+  (napr. r. 140, 150, 250, 270) a XML vyplní aj osobu, ktorá priznanie
+  podpisuje.
 
 ## 0.10.12
 

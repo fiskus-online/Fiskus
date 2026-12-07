@@ -8,6 +8,7 @@ package dppo
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -72,7 +73,48 @@ func ParamsFor(year int) (Params, bool) { p, ok := params[year]; return p, ok }
 type Item struct {
 	Text   string    `json:"text"`
 	Amount money.Dec `json:"amount"`
+	// Row je riadok II. časti priznania, do ktorého položka patrí
+	// (AddRows, SubRows); prázdne = ostatné (r. 180, r. 290).
+	Row string `json:"row,omitempty"`
 }
+
+// AddRows sú riadky priznania, do ktorých možno zaradiť vlastnú položku
+// zvyšujúcu výsledok hospodárenia; SubRows znižujúcu. Riadok 130 je
+// rozpis tabuľky A z nedaňových účtov rozvrhu.
+var (
+	AddRows = []string{"r110", "r140", "r150", "r170", "r180"}
+	SubRows = []string{"r210", "r230", "r240", "r250", "r260", "r270", "r290"}
+)
+
+// Signer je osoba oprávnená podať priznanie za právnickú osobu
+// (štatutár alebo splnomocnená osoba).
+type Signer struct {
+	Last       string `json:"last"`
+	First      string `json:"first"`
+	Title      string `json:"title"`
+	TitleAfter string `json:"titleAfter"`
+	Role       string `json:"role"` // vzťah k právnickej osobe, napr. konateľ
+	// trvalý pobyt
+	Street  string `json:"street"`
+	Number  string `json:"number"`
+	Zip     string `json:"zip"`
+	City    string `json:"city"`
+	Country string `json:"country"`
+	Phone   string `json:"phone"`
+	Email   string `json:"email"`
+}
+
+// Normalize oreže medzery a z PSČ ponechá číslice.
+func (s Signer) Normalize() Signer {
+	for _, p := range []*string{&s.Last, &s.First, &s.Title, &s.TitleAfter, &s.Role, &s.Street, &s.Number, &s.City, &s.Country, &s.Phone, &s.Email} {
+		*p = strings.TrimSpace(*p)
+	}
+	s.Zip = digits(s.Zip)
+	return s
+}
+
+// Empty: osoba nie je zadaná.
+func (s Signer) Empty() bool { return s.Normalize() == Signer{} }
 
 // Carry je suma prenášaná z minulého roka: neodpočítaná daňová strata
 // alebo nezapočítaná minimálna daň.
@@ -118,6 +160,7 @@ type Input struct {
 	// do hlavičky priznania (XML)
 	NACE     string `json:"nace"`     // hlavná činnosť SK NACE, 5 číslic
 	Activity string `json:"activity"` // názov hlavnej činnosti
+	Signer   Signer `json:"signer"`   // osoba oprávnená na podanie
 }
 
 // Row je riadok výpočtu na obrazovku a tlač.
@@ -167,8 +210,11 @@ func fieldErr(field, msg string) error {
 	return &invoice.ValidationError{Fields: []invoice.FieldError{{Field: field, Message: msg}}}
 }
 
-func checkItems(field string, items []Item) error {
+func checkItems(field string, items []Item, rows []string) error {
 	for i, it := range items {
+		if it.Row != "" && !slices.Contains(rows, it.Row) {
+			return fieldErr(fmt.Sprintf("%s.%d.row", field, i), "Neznámy riadok priznania")
+		}
 		if strings.TrimSpace(it.Text) == "" {
 			return fieldErr(fmt.Sprintf("%s.%d.text", field, i), "Doplňte, o akú položku ide")
 		}
@@ -204,10 +250,10 @@ func Check(in Input) error {
 	if _, ok := params[in.Year]; !ok {
 		return ErrYear
 	}
-	if err := checkItems("add", in.Add); err != nil {
+	if err := checkItems("add", in.Add, AddRows); err != nil {
 		return err
 	}
-	if err := checkItems("sub", in.Sub); err != nil {
+	if err := checkItems("sub", in.Sub, SubRows); err != nil {
 		return err
 	}
 	if in.TaxableRevenue != nil && in.TaxableRevenue.Sign() < 0 {
@@ -237,6 +283,20 @@ func Check(in Input) error {
 	}
 	if in.Prepaid.Sign() < 0 {
 		return fieldErr("prepaid", "Suma nemôže byť záporná")
+	}
+	if sg := in.Signer.Normalize(); !sg.Empty() {
+		switch {
+		case sg.Last == "":
+			return fieldErr("signer.last", "Doplňte priezvisko osoby oprávnenej na podanie")
+		case sg.First == "":
+			return fieldErr("signer.first", "Doplňte meno osoby oprávnenej na podanie")
+		case sg.Role == "":
+			return fieldErr("signer.role", "Doplňte vzťah k firme, napr. konateľ")
+		case sg.Zip != "" && len(sg.Zip) != 5:
+			return fieldErr("signer.zip", "PSČ má 5 číslic")
+		case sg.Email != "" && !strings.Contains(sg.Email, "@"):
+			return fieldErr("signer.email", "Neplatný e-mail")
+		}
 	}
 	if n := digits(in.NACE); in.NACE != "" && len(n) != 5 {
 		return fieldErr("nace", "Kód SK NACE má 5 číslic (napr. 62010)")
