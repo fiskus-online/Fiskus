@@ -52,6 +52,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   s voľbou Daň uvádzam v priznaní ide do r. 11c – 12e a odpočet do
   r. 23a – 23c; colnému úradu sa platí iba clo. Pre platiteľov so
   statusom schváleného hospodárskeho subjektu.
+- **Ročné hlásenie o vyúčtovaní dane.** Na obrazovke Ročné zúčtovanie
+  zostavíte hlásenie pre daňový úrad (HLASENIEv23) ako XML — súčty
+  mesačných prehľadov, zamestnanci bez ročného zúčtovania aj s ním;
+  odvedené preddavky môžete zadať ručne.
 
 ## 0.10.12
 

@@ -567,3 +567,45 @@ export function careText(e) {
   if (!e?.careFrom) return ''
   return `od ${formatDate(e.careFrom)}${e.careTo ? ` do ${formatDate(e.careTo)}` : ', trvá'}`
 }
+
+/**
+ * Riadky I. a III. časti ročného hlásenia o vyúčtovaní dane na kontrolu.
+ * Sumy sú hotové zo servera; nulové riadky bonusu a rozdielu sa vynechajú.
+ */
+export function annualReportLines(t) {
+  if (!t) return []
+  const rows = [
+    ['0', 'Zúčtované a vyplatené zdaniteľné príjmy', t.r00, true],
+    ['1', 'Zrazené preddavky na daň', t.r01, true],
+    ['2', 'Z ročného zúčtovania za minulý rok (+ nedoplatky, − preplatky)', t.r02],
+    ['4', 'Daň (r. 1 + r. 2)', t.r04, true],
+    ['5', 'Daňový bonus (− vyplatený, + vybratý)', t.r05],
+    ['8', 'Odvodová povinnosť (r. 4 + r. 5)', t.r08, true],
+    ['9', 'Odvedené preddavky za celý rok', t.r09, true],
+    ['10', 'Daňový preplatok', t.r10],
+    ['11', 'Daňový nedoplatok', t.r11],
+    ['A', 'Daňový bonus vyplatený spolu', t.a],
+    ['B', 'z toho z úhrnu zrazených preddavkov', t.b],
+    ['C', 'z toho z prostriedkov zamestnávateľa', t.c],
+  ]
+  return rows
+    .filter(([, , v, always]) => always || Number(v))
+    .map(([row, label, v]) => ({ row, label, amount: formatAmount(v), strong: row === '8' || row === '10' || row === '11' }))
+}
+
+/** Súhrn pod hlásením: koľko zamestnancov ide do IV. a V. časti a kedy bolo ročné zúčtovanie. */
+export function annualReportSummary(v) {
+  if (!v) return ''
+  const parts = [`IV. časť (bez ročného zúčtovania): ${v.partIV}`, `V. časť (s ročným zúčtovaním): ${v.partV}`]
+  if (v.settledOn) parts.push(`ročné zúčtovanie vykonané ${formatDate(v.settledOn)}`)
+  return `Zamestnanci — ${parts.join(', ')}.`
+}
+
+/** Text po stiahnutí ročného hlásenia: kam s ním a hlavné sumy. */
+export function hlasenieToast(name, v) {
+  const t = v.report
+  const parts = [`odvodová povinnosť ${formatAmount(t.r08)} €`, `odvedené ${formatAmount(t.r09)} €`]
+  if (Number(t.r10)) parts.push(`preplatok ${formatAmount(String(t.r10).replace('-', ''))} €`)
+  if (Number(t.r11)) parts.push(`nedoplatok ${formatAmount(t.r11)} €`)
+  return `${name} načítajte na portáli finančnej správy (formulár HLASENIEv23) do ${formatDate(v.deadline)}. ${parts.join(', ')}.`
+}

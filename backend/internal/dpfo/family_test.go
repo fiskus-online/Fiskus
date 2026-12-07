@@ -216,3 +216,35 @@ func TestXMLFamily(t *testing.T) {
 		}
 	}
 }
+
+func TestBonusMonths(t *testing.T) {
+	p, _ := ParamsFor(2025)
+	var summer [12]bool
+	summer[5], summer[6], summer[7] = true, true, true
+	cases := []struct {
+		name  string
+		child Child
+		want  string // mesiace 1 – 12 ako x/.
+		err   bool
+	}{
+		{"malé dieťa celý rok", Child{RC: "155620/0008"}, "xxxxxxxxxxxx", false},
+		{"narodené v júli", Child{RC: "250701/0011"}, "......xxxxxx", false},
+		{"18 rokov v marci", Child{RC: "070315/0008"}, "xxx.........", false},
+		{"v domácnosti len cez leto", Child{RC: "155620/0008", Months: summer}, ".....xxx....", false},
+		{"chybné rodné číslo", Child{RC: "123"}, "............", true},
+	}
+	for _, c := range cases {
+		got, err := BonusMonths(c.child, p)
+		s := ""
+		for _, m := range got {
+			if m {
+				s += "x"
+			} else {
+				s += "."
+			}
+		}
+		if s != c.want || (err != nil) != c.err {
+			t.Errorf("%s: %s (%v), chcem %s", c.name, s, err, c.want)
+		}
+	}
+}

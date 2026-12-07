@@ -409,3 +409,61 @@ func (s *Server) payrollPrehlad(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	_, _ = w.Write(data)
 }
+
+// payrollHlasenie: GET …/payroll-settlement/{year}/hlasenie — ročné hlásenie
+// o vyúčtovaní dane ako XML (?typ=R|O) alebo na kontrolu (?format=json)
+func (s *Server) payrollHlasenie(w http.ResponseWriter, r *http.Request) {
+	cid, year, ok := s.yearCloseYear(w, r)
+	if !ok {
+		return
+	}
+	if r.URL.Query().Get("format") == "json" {
+		out, err := s.App.PayrollAnnualReport(r.Context(), cid, year)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
+	kind := r.URL.Query().Get("typ")
+	if kind == "" {
+		kind = "R"
+	}
+	name, data, err := s.App.PayrollHlasenie(r.Context(), cid, year, kind)
+	var me *app.MVPPError
+	if errors.As(err, &me) {
+		writeErr(w, http.StatusUnprocessableEntity, me.Error(), nil)
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	_, _ = w.Write(data)
+}
+
+// putPayrollHlasenie: PUT …/payroll-settlement/{year}/hlasenie — odvedené
+// preddavky zadané ručne
+func (s *Server) putPayrollHlasenie(w http.ResponseWriter, r *http.Request) {
+	cid, year, ok := s.yearCloseYear(w, r)
+	if !ok {
+		return
+	}
+	var in app.AnnualReportInput
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := s.App.SaveAnnualReport(r.Context(), cid, year, in); err != nil {
+		fail(w, err)
+		return
+	}
+	out, err := s.App.PayrollAnnualReport(r.Context(), cid, year)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}

@@ -21,7 +21,8 @@ import { api, ApiError } from '../lib/api.js'
 import { can, session } from '../lib/session.js'
 import { formatAmount, formatDate, formatMoney, fromISODate, toISODate } from '../lib/format.js'
 import { settlementColumns } from '../lib/columns.js'
-import { contractShort, employeeName, filterSettlements, settleMonthOptions, settlementFromForm, settlementLines, settlementOutcome, settlementToForm } from '../lib/payroll.js'
+import { saveBlob } from '../lib/export.js'
+import { annualReportLines, annualReportSummary, hlasenieToast, contractShort, employeeName, filterSettlements, settleMonthOptions, settlementFromForm, settlementLines, settlementOutcome, settlementToForm } from '../lib/payroll.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -79,6 +80,50 @@ async function save() {
     busy.value = false
   }
 }
+// ---- ročné hlásenie o vyúčtovaní dane (HLASENIEv23) ----
+const report = ref(null)
+const reportOpen = ref(false)
+const reportBusy = ref(false)
+const paid = ref('')
+const paidError = ref('')
+async function openReport() {
+  reportBusy.value = true
+  try {
+    report.value = await api.annualReport(session.companyId, year.value)
+    paid.value = report.value.paid
+    paidError.value = ''
+    reportOpen.value = true
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Hlásenie sa nenačítalo', detail: e.fields?.[0]?.message ?? e.message, life: 6000 })
+  } finally {
+    reportBusy.value = false
+  }
+}
+async function savePaid() {
+  reportBusy.value = true
+  try {
+    report.value = await api.saveAnnualReport(session.companyId, year.value, { paid: String(paid.value ?? '').replace(',', '.').trim() })
+    paid.value = report.value.paid
+    paidError.value = ''
+    toast.add({ severity: 'success', summary: 'Uložené', life: 2500 })
+  } catch (e) {
+    paidError.value = e instanceof ApiError ? (e.fieldMap().paid ?? e.message) : e.message
+  } finally {
+    reportBusy.value = false
+  }
+}
+async function downloadReport(kind) {
+  reportBusy.value = true
+  try {
+    const { blob, name } = await api.annualReportXML(session.companyId, year.value, kind)
+    saveBlob(blob, name)
+    toast.add({ severity: 'success', summary: 'Hlásenie stiahnuté', detail: hlasenieToast(name, report.value), life: 10000 })
+  } catch (e) {
+    toast.add({ severity: 'error', summary: 'Hlásenie sa nedá zostaviť', detail: e.message, life: 12000 })
+  } finally {
+    reportBusy.value = false
+  }
+}
 const printOne = (r) => router.push({ path: '/rocne-zuctovanie/tlac', query: { rok: year.value, id: r.employee.id } })
 const printCert = (r) =>
   router.push({ path: '/rocne-zuctovanie/potvrdenie', query: r ? { rok: year.value, id: r.employee.id } : { rok: year.value } })
@@ -95,6 +140,7 @@ const printCert = (r) =>
         <InputText v-model="search" placeholder="Hľadať zamestnanca" size="small" aria-label="Hľadať" />
       </IconField>
       <label class="only"><ToggleSwitch v-model="onlyRequested" /> iba žiadosti</label>
+      <Button label="Hlásenie pre DÚ" icon="pi pi-file-export" severity="secondary" size="small" :disabled="!view?.list.length" :loading="reportBusy && !reportOpen" @click="openReport" />
       <Button label="Potvrdenia o príjmoch" icon="pi pi-print" severity="secondary" size="small" :disabled="!view?.list.length" @click="printCert()" />
       <ExportButton :name="`Ročné zúčtovanie ${year}`" :columns="settlementColumns" :rows="visible" />
     </header>
@@ -141,6 +187,36 @@ const printCert = (r) =>
         </tbody>
       </table>
     </div>
+
+    <Dialog v-model:visible="reportOpen" :header="`Hlásenie o vyúčtovaní dane ${year}`" modal :style="{ width: '40rem' }" :breakpoints="{ '760px': '96vw' }">
+      <div v-if="report" class="hl">
+        <p class="info">
+          Hlásenie (tlačivo HLASENIEv23) podáte do {{ formatDate(report.deadline) }}. I. a III. časť je súčet mesačných prehľadov, v IV. časti sú
+          zamestnanci bez ročného zúčtovania a v V. časti tí, ktorým ste ho vykonali.
+          <strong v-if="report.open.length" class="warn">Neuzavreté mesiace: {{ report.open.join(', ') }} — najprv ich uzavrite.</strong>
+        </p>
+        <table class="rz">
+          <tbody>
+            <tr v-for="l in annualReportLines(report.report)" :key="l.row" :class="{ strong: l.strong }">
+              <td class="no">{{ l.row }}</td>
+              <td>{{ l.label }}</td>
+              <td class="num">{{ l.amount }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="info">{{ annualReportSummary(report) }}</p>
+        <form class="paid" @submit.prevent="savePaid">
+          <FormField label="Odvedené preddavky za rok (r. 9) €" :error="paidError" hint="prázdne = podľa mesačných prehľadov; vyplňte, ak ste daňovému úradu odviedli inú sumu">
+            <InputText v-model="paid" size="small" inputmode="decimal" fluid :disabled="!canWrite" />
+          </FormField>
+          <Button v-if="canWrite" type="submit" label="Uložiť" size="small" severity="secondary" :loading="reportBusy" />
+        </form>
+        <div class="hl-actions">
+          <Button label="Opravné hlásenie" icon="pi pi-replay" size="small" severity="secondary" outlined :loading="reportBusy" @click="downloadReport('O')" />
+          <Button label="XML pre eDane" icon="pi pi-download" size="small" :loading="reportBusy" @click="downloadReport('R')" />
+        </div>
+      </div>
+    </Dialog>
 
     <Dialog :visible="!!current" :header="current ? `Ročné zúčtovanie ${year} — ${employeeName(current.employee)}` : ''" modal :style="{ width: '52rem' }"
       :breakpoints="{ '760px': '96vw' }" @update:visible="(v) => !v && (current = null)">
@@ -359,5 +435,34 @@ th.num {
   .search {
     flex: 1 1 10rem;
   }
+}
+.hl {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hl .rz .no {
+  width: 2.5rem;
+  color: var(--ink-soft);
+}
+.hl .rz tr.strong td {
+  font-weight: 600;
+}
+.paid {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.paid > :first-child {
+  flex: 1;
+}
+.paid > button {
+  margin-top: 1.45rem;
+}
+.hl-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 </style>

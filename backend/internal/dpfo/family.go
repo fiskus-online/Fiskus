@@ -46,6 +46,21 @@ func (c Child) allYear() bool {
 	return true
 }
 
+// BonusMonths vráti mesiace roka, za ktoré je na dieťa nárok na daňový
+// bonus: dieťa žilo v domácnosti a je vo veku na bonus.
+func BonusMonths(c Child, p Params) ([12]bool, error) {
+	var out [12]bool
+	born, err := BirthDate(c.RC)
+	if err != nil {
+		return out, err
+	}
+	all := c.allYear()
+	for m := 1; m <= 12; m++ {
+		out[m-1] = (all || c.Months[m-1]) && !childMonth(born, p.Year, m, p).IsZero()
+	}
+	return out, nil
+}
+
 // BirthDate určí dátum narodenia z rodného čísla (aj s lomkou). Kontroluje
 // formát a pri 10-miestnom čísle deliteľnosť 11.
 func BirthDate(rc string) (time.Time, error) {
