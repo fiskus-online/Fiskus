@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, addSickSpells, attendanceSick, sickSpellText, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee, careText, prehladToast,
+  activeIn, addSickSpells, attendanceSick, sickSpellText, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee, careText, prehladToast, annualReportLines, annualReportSummary, hlasenieToast,
   oopAllowed, periodLabel, shiftMonth,
   compPayOptions, overtimeFundOptions, roundOptions, compTimeNote, monthsText, overtimePaidHours, overtimePercent, rateFields, rateHint, ratesFromForm, ratesSummary, ratesToForm,
 } from './payroll.js'
@@ -437,5 +437,37 @@ describe('prehladToast', () => {
     [{ r01: '30', a: '200', c: '170', r08: '0' }, 'prehlad-2026-10.xml načítajte na portáli finančnej správy (formulár PREHLADv26). preddavky 30,00 €, daňový bonus 200,00 €, z toho 170,00 € z vlastných prostriedkov — o vrátenie požiadajte v III. časti na portáli, odvod 0,00 €.'],
   ])('%j', (t, want) => {
     expect(prehladToast('prehlad-2026-10.xml', t).replace(/\s/g, ' ')).toBe(want)
+  })
+})
+
+describe('ročné hlásenie o vyúčtovaní dane', () => {
+  const base = { r00: '8100.00', r01: '620.40', r02: '0.00', r04: '620.40', r05: '0.00', r08: '620.40', r09: '620.40', r10: '0.00', r11: '0.00', a: '0.00', b: '0.00', c: '0.00' }
+  it.each([
+    ['bez bonusu a rozdielu', base, ['0', '1', '4', '8', '9']],
+    ['bonus z vlastných prostriedkov', { ...base, r05: '-120.00', a: '300.00', b: '120.00', c: '180.00' }, ['0', '1', '4', '5', '8', '9', 'A', 'B', 'C']],
+    ['ročné zúčtovanie a nedoplatok', { ...base, r02: '-15.30', r11: '10.00' }, ['0', '1', '2', '4', '8', '9', '11']],
+    ['preplatok', { ...base, r10: '-30.00' }, ['0', '1', '4', '8', '9', '10']],
+  ])('riadky: %s', (_, t, rows) => {
+    expect(annualReportLines(t).map((l) => l.row)).toEqual(rows)
+  })
+  it('riadky majú sumy a zvýraznenie', () => {
+    const lines = annualReportLines({ ...base, r11: '10.00' })
+    expect({ ...lines[0], amount: lines[0].amount.replace(/\s/g, ' ') }).toEqual({ row: '0', label: 'Zúčtované a vyplatené zdaniteľné príjmy', amount: '8 100,00', strong: false })
+    expect(lines.filter((l) => l.strong).map((l) => l.row)).toEqual(['8', '11'])
+    expect(annualReportLines(null)).toEqual([])
+  })
+  it.each([
+    [{ partIV: 2, partV: 1, settledOn: '2026-03-20' }, 'Zamestnanci — IV. časť (bez ročného zúčtovania): 2, V. časť (s ročným zúčtovaním): 1, ročné zúčtovanie vykonané 20. 3. 2026.'],
+    [{ partIV: 3, partV: 0, settledOn: '' }, 'Zamestnanci — IV. časť (bez ročného zúčtovania): 3, V. časť (s ročným zúčtovaním): 0.'],
+    [null, ''],
+  ])('súhrn %j', (v, want) => {
+    expect(annualReportSummary(v).replace(/\s/g, ' ')).toBe(want)
+  })
+  it.each([
+    [base, 'hlasenie-2025.xml načítajte na portáli finančnej správy (formulár HLASENIEv23) do 30. 4. 2026. odvodová povinnosť 620,40 €, odvedené 620,40 €.'],
+    [{ ...base, r09: '650.40', r10: '-30.00' }, 'hlasenie-2025.xml načítajte na portáli finančnej správy (formulár HLASENIEv23) do 30. 4. 2026. odvodová povinnosť 620,40 €, odvedené 650,40 €, preplatok 30,00 €.'],
+    [{ ...base, r09: '610.40', r11: '10.00' }, 'hlasenie-2025.xml načítajte na portáli finančnej správy (formulár HLASENIEv23) do 30. 4. 2026. odvodová povinnosť 620,40 €, odvedené 610,40 €, nedoplatok 10,00 €.'],
+  ])('správa po stiahnutí %#', (report, want) => {
+    expect(hlasenieToast('hlasenie-2025.xml', { report, deadline: '2026-04-30' }).replace(/\s/g, ' ')).toBe(want)
   })
 })

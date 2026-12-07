@@ -1,6 +1,10 @@
 package payroll
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/fiskus-online/fiskus/backend/internal/money"
+)
 
 func TestNewTaxReport(t *testing.T) {
 	tests := []struct {
@@ -43,5 +47,36 @@ func TestNewTaxReport(t *testing.T) {
 				t.Errorf("súčty nesedia: %+v", r)
 			}
 		})
+	}
+}
+
+func TestNewAnnualReport(t *testing.T) {
+	d := money.MustParse
+	months := []TaxReport{
+		{R00: d("2400"), R01: d("250"), R04: d("250"), R05: d("-100"), R08: d("150"), A: d("100"), B: d("100")},
+		{R00: d("900"), R01: d("20"), R02: d("-15"), R04: d("5"), R05: d("-5"), R08: d("0"), A: d("200"), B: d("5"), C: d("195")},
+	}
+	paid := func(s string) *money.Dec { v := d(s); return &v }
+	cases := []struct {
+		name          string
+		paid          *money.Dec
+		r09, r10, r11 string
+	}{
+		{"odvedené podľa prehľadov", nil, "150.00", "0.00", "0.00"},
+		{"odviedol viac — preplatok", paid("180"), "180.00", "-30.00", "0.00"},
+		{"odviedol menej — nedoplatok", paid("100.004"), "100.00", "0.00", "50.00"},
+	}
+	for _, c := range cases {
+		r := NewAnnualReport(months, c.paid)
+		got := []string{r.R00.String(), r.R01.String(), r.R02.String(), r.R04.String(), r.R05.String(), r.R08.String(), r.A.String(), r.B.String(), r.C.String()}
+		want := []string{"3300.00", "270.00", "-15.00", "255.00", "-105.00", "150.00", "300.00", "105.00", "195.00"}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Errorf("%s: súčet %d = %s, chcem %s", c.name, i, got[i], want[i])
+			}
+		}
+		if r.R09.RoundCents().String() != c.r09 || r.R10.RoundCents().String() != c.r10 || r.R11.RoundCents().String() != c.r11 {
+			t.Errorf("%s: r9 %s r10 %s r11 %s", c.name, r.R09, r.R10, r.R11)
+		}
 	}
 }
