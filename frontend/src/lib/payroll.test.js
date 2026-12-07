@@ -5,7 +5,7 @@ import {
   settleLines, settleMonthOptions,
   filterSettlements, settlementFromForm, settlementOutcome, settlementToForm,
   postingPairs, payTotal, payDefault, paySettingsForm,
-  activeIn, addSickSpells, attendanceSick, sickSpellText, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee, careText,
+  activeIn, addSickSpells, attendanceSick, sickSpellText, attendanceObstacle, isAgreement, attendanceOvertime, attendanceLeave, attendanceManual, attendanceNote, surchargeLines, surchargeText, contractLabel, dec4, hasAttendanceHours, employeeFromForm, filterLeaves, healthInsurersOf, leaveDays, leaveFromForm, leaveKindLabel, leaveToForm, weeksLabel, employeeName, employeeState, employeeToForm, filterEmployees, inputFromForm, inputToForm, newEmployee, careText, prehladToast,
   oopAllowed, periodLabel, shiftMonth,
   compPayOptions, overtimeFundOptions, roundOptions, compTimeNote, monthsText, overtimePaidHours, overtimePercent, rateFields, rateHint, ratesFromForm, ratesSummary, ratesToForm,
 } from './payroll.js'
@@ -427,5 +427,15 @@ describe('náhradné voľno za nadčas', () => {
     expect(compPayOptions.map((o) => o.value)).toEqual([false, true])
     expect(overtimeFundOptions.map((o) => o.value)).toEqual([false, true])
     expect(roundOptions.map((o) => o.value)).toEqual([false, true])
+  })
+})
+
+describe('prehladToast', () => {
+  it.each([
+    [{ r01: '170.10', a: '0', c: '0', r08: '170.10' }, 'prehlad-2026-10.xml načítajte na portáli finančnej správy (formulár PREHLADv26). preddavky 170,10 €, odvod 170,10 €.'],
+    [{ r01: '290', a: '100', c: '0', r08: '190' }, 'prehlad-2026-10.xml načítajte na portáli finančnej správy (formulár PREHLADv26). preddavky 290,00 €, daňový bonus 100,00 €, odvod 190,00 €.'],
+    [{ r01: '30', a: '200', c: '170', r08: '0' }, 'prehlad-2026-10.xml načítajte na portáli finančnej správy (formulár PREHLADv26). preddavky 30,00 €, daňový bonus 200,00 €, z toho 170,00 € z vlastných prostriedkov — o vrátenie požiadajte v III. časti na portáli, odvod 0,00 €.'],
+  ])('%j', (t, want) => {
+    expect(prehladToast('prehlad-2026-10.xml', t).replace(/\s/g, ' ')).toBe(want)
   })
 })

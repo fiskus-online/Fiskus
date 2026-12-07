@@ -374,3 +374,38 @@ func (s *Server) putLeave(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, v)
 }
+
+// payrollPrehlad: GET …/payroll/{year}/{month}/prehlad?typ=R|O — mesačný
+// prehľad o preddavkoch na daň (XML); ?format=json vráti riadky na kontrolu.
+func (s *Server) payrollPrehlad(w http.ResponseWriter, r *http.Request) {
+	cid, year, month, ok := s.payrollPeriod(w, r)
+	if !ok {
+		return
+	}
+	if r.URL.Query().Get("format") == "json" {
+		out, err := s.App.PayrollTaxReport(r.Context(), cid, year, month)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
+	kind := r.URL.Query().Get("typ")
+	if kind == "" {
+		kind = "R"
+	}
+	name, data, err := s.App.PayrollPrehlad(r.Context(), cid, year, month, kind)
+	var me *app.MVPPError
+	if errors.As(err, &me) {
+		writeErr(w, http.StatusUnprocessableEntity, me.Error(), nil)
+		return
+	}
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	_, _ = w.Write(data)
+}

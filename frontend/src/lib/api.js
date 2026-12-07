@@ -281,6 +281,9 @@ export const api = {
     download(`/api/companies/${cid}/payroll/${year}/${month}/payment-order`, 'mzdy-prikaz.xml', fetchImpl, { keys, date }),
   payrollMVPP: (cid, year, month, kind = 'R', fetchImpl = globalThis.fetch) =>
     download(`/api/companies/${cid}/payroll/${year}/${month}/mvpp?typ=${kind}`, 'mvpp.xml', fetchImpl),
+  payrollPrehlad: (cid, year, month, kind = 'R', fetchImpl = globalThis.fetch) =>
+    download(`/api/companies/${cid}/payroll/${year}/${month}/prehlad?typ=${kind}`, 'prehlad.xml', fetchImpl),
+  payrollTaxReport: (cid, year, month) => request('GET', `/api/companies/${cid}/payroll/${year}/${month}/prehlad?format=json`),
   payrollHealthReport: (cid, year, month, insurer, kind = 'N', fetchImpl = globalThis.fetch) =>
     download(`/api/companies/${cid}/payroll/${year}/${month}/zp/${insurer}?typ=${kind}`, `${kind}514.txt`, fetchImpl),
   settlements: (cid, year) => request('GET', `/api/companies/${cid}/payroll-settlement/${year}`),

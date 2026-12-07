@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Mesačný prehľad pre daňový úrad.** Pri uzavretých mzdách stiahnete
+  Prehľad o zrazených a odvedených preddavkoch na daň (PREHLADv26) ako
+  XML — riadny aj opravný, s rekapituláciou daňového bonusu.
 - **Mesačný výkaz SP: vylúčené doby a prevádzkové dôvody.** Karta
   zamestnanca má obdobie rodičovskej dovolenky, mzdy nové pole
   Prevádzkové dôvody (hod.) s náhradou 60 – 100 % priemerného zárobku

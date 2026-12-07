@@ -553,6 +553,15 @@ export function overtimePaidHours(row = {}) {
   return Number(row.result?.overtimePaidHours) > 0 ? row.result.overtimePaidHours : row.input?.overtimeHours
 }
 
+/** Text po stiahnutí mesačného prehľadu pre daňový úrad: kam s ním a hlavné sumy. */
+export function prehladToast(name, t) {
+  const parts = [`preddavky ${formatAmount(t.r01)} €`]
+  if (Number(t.a)) parts.push(`daňový bonus ${formatAmount(t.a)} €`)
+  if (Number(t.c)) parts.push(`z toho ${formatAmount(t.c)} € z vlastných prostriedkov — o vrátenie požiadajte v III. časti na portáli`)
+  parts.push(`odvod ${formatAmount(t.r08)} €`)
+  return `${name} načítajte na portáli finančnej správy (formulár PREHLADv26). ${parts.join(', ')}.`
+}
+
 /** Vylúčená doba (starostlivosť o dieťa) pri zamestnancovi: „od 26. 10. 2026, trvá“. */
 export function careText(e) {
   if (!e?.careFrom) return ''

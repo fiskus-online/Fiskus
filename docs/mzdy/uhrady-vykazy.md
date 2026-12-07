@@ -93,6 +93,37 @@ Ak niečo chýba, Fiškus výkaz nezostaví a napíše čo. Počet dní štrajku
 a údaj o trénerovi zapísanom v registri výkaz nevypĺňa — v týchto
 prípadoch ho doplňte na portáli.
 
+## Mesačný prehľad pre daňový úrad
+
+Prehľad o zrazených a odvedených preddavkoch na daň z príjmov zo závislej
+činnosti (tlačivo PREHLADv26) podáva zamestnávateľ do konca nasledujúceho
+mesiaca. Pri uzavretých mzdách ho stiahnete tlačidlom **Prehľad DÚ →
+Riadny prehľad** ako XML a načítate do formulára na portáli finančnej
+správy. **Opravný prehľad** nahrádza už podaný a uvedie dnešný dátum ako
+deň zistenia opravy.
+
+| Riadok | Odkiaľ |
+|---|---|
+| 0 — zúčtované zdaniteľné príjmy | hrubé mzdy mesiaca (bez náhrady príjmu pri PN) |
+| 1 — zrazené preddavky a dátum | preddavky pred daňovým bonusom; dátum je deň výplaty z **Platobných údajov** v nasledujúcom mesiaci |
+| 2 — ročné zúčtovanie | zrazené nedoplatky (+) a vrátené preplatky (−) zúčtované v mesiaci |
+| 4 | súčet riadkov 1 a 2 |
+| 5 — daňový bonus | bonus vyplatený z preddavkov (−), bonus vybratý späť (+) |
+| 8 — odvodová povinnosť | riadok 4 + riadok 5 |
+| A, B, C | bonus spolu; z preddavkov; z prostriedkov zamestnávateľa |
+
+Daňový bonus sa vypláca z úhrnu preddavkov všetkých zamestnancov. Ak
+preddavky nestačia, zvyšok platí zamestnávateľ zo svojho (riadok C) —
+po stiahnutí na to Fiškus upozorní. O jeho vrátenie požiadate v III. časti
+prehľadu priamo na portáli; Fiškus ju nevypĺňa. Nevypĺňa ani riadky 1a,
+1b, 3, 6 a 7 (príjmy podľa § 5 ods. 4, opravy podľa § 40, zamestnanecká
+prémia, bonus na zaplatené úroky).
+
+Zamestnávateľa – fyzickú osobu Fiškus spozná podľa DIČ (začína číslicou 1)
+a namiesto obchodného mena uvedie meno a priezvisko. Ak niečo chýba (DIČ,
+adresa, deň výplaty, osoba, ktorá prehľad zostavila), prehľad nezostaví
+a napíše čo.
+
 ## Výkazy zdravotných poisťovní
 
 Pri uzavretom mesiaci tlačidlo **Výkazy ZP** ponúkne za každú zdravotnú
