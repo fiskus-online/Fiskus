@@ -13,6 +13,9 @@ etapách je v [pláne vývoja](./ROADMAP.md).
 
 ## 0.10.13
 
+- **Daň z príjmov PO: XML priznania.** Za rok 2025 stiahnete priznanie
+  právnickej osoby ako XML pre formulár DPPOv25 — hlavička, II. časť,
+  tabuľka nedaňových výdavkov, strát a zápočtu minimálnej dane.
 - **Mesačný prehľad pre daňový úrad.** Pri uzavretých mzdách stiahnete
   Prehľad o zrazených a odvedených preddavkoch na daň (PREHLADv26) ako
   XML — riadny aj opravný, s rekapituláciou daňového bonusu.
@@ -52,6 +55,10 @@ etapách je v [pláne vývoja](./ROADMAP.md).
   s voľbou Daň uvádzam v priznaní ide do r. 11c – 12e a odpočet do
   r. 23a – 23c; colnému úradu sa platí iba clo. Pre platiteľov so
   statusom schváleného hospodárskeho subjektu.
+- **Ročné hlásenie o vyúčtovaní dane.** Na obrazovke Ročné zúčtovanie
+  zostavíte hlásenie pre daňový úrad (HLASENIEv23) ako XML — súčty
+  mesačných prehľadov, zamestnanci bez ročného zúčtovania aj s ním;
+  odvedené preddavky môžete zadať ručne.
 - **Daňové priznanie FO typ A.** Kto má za rok len príjmy zo zamestnania,
   stiahne na obrazovke Daň z príjmov aj XML pre formulár DPFOA (2025) —
   s deťmi, manželom/kou, DDS a vrátením preplatku.

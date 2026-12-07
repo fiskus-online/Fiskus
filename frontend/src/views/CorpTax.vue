@@ -10,6 +10,7 @@ import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
 import FormField from '../components/FormField.vue'
 import { api, ApiError } from '../lib/api.js'
+import { saveBlob } from '../lib/export.js'
 import { session, can } from '../lib/session.js'
 import { formatAmount } from '../lib/format.js'
 import { advanceText, applyPrev, carryYears, corpTaxForm, corpTaxPayload, microOptions, minTaxOptions, nextCarryYear, postedText, prevApplied, prevText, usedText } from '../lib/corptax.js'
@@ -90,6 +91,21 @@ async function post() {
     busy.value = false
   }
 }
+// XML priznania: najprv uloží úpravy, aby súbor zodpovedal obrazovke
+async function downloadXML() {
+  if (canWrite.value && !(await save(true))) return
+  busy.value = true
+  try {
+    const { blob, name } = await api.corpTaxXML(session.companyId, year.value)
+    saveBlob(blob, name)
+    toast.add({ severity: 'success', summary: 'Priznanie stiahnuté', detail: `${name} načítajte na portáli finančnej správy (formulár DPPOv25), skontrolujte a doplňte ostatné časti.`, life: 9000 })
+  } catch (e) {
+    if (e instanceof ApiError && e.fields.length) errors.value = e.fieldMap()
+    toast.add({ severity: 'error', summary: 'Priznanie sa nedá zostaviť', detail: e.fields?.[0]?.message ?? e.message, life: 8000 })
+  } finally {
+    busy.value = false
+  }
+}
 const err = (k) => errors.value[k]
 const print = () => window.print()
 </script>
@@ -100,6 +116,7 @@ const print = () => window.print()
       <h1>Daň z príjmov <span class="sub">právnická osoba</span></h1>
       <Select v-model="year" :options="yearOptions" option-label="label" option-value="value" size="small" aria-label="Zdaňovacie obdobie" class="noprint" />
       <div class="spacer" />
+      <Button v-if="ct?.xml" label="XML pre eDane" icon="pi pi-file-export" size="small" severity="secondary" outlined class="noprint" :loading="busy" @click="downloadXML" />
       <Button v-if="ct" label="Tlačiť" icon="pi pi-print" size="small" severity="secondary" outlined class="noprint" @click="print" />
     </header>
 
@@ -195,6 +212,9 @@ const print = () => window.print()
               <FormField label="Neodpočítaná strata" :error="err(`losses.${i}.left`)">
                 <InputNumber v-model="l.left" :min="0" :min-fraction-digits="2" locale="sk-SK" suffix=" €" size="small" :disabled="!canWrite" />
               </FormField>
+              <FormField label="Pôvodná strata" :error="err(`losses.${i}.total`)" hint="ak sa líši">
+                <InputNumber v-model="l.total" :min="0" :min-fraction-digits="2" locale="sk-SK" suffix=" €" size="small" :disabled="!canWrite" />
+              </FormField>
               <Button v-if="canWrite" icon="pi pi-times" text rounded size="small" severity="secondary" aria-label="Odstrániť stratu" @click="form.losses.splice(i, 1)" />
             </div>
             <Button v-if="canWrite && form.losses.length < lossYears.length" label="Pridať stratu" icon="pi pi-plus" text size="small" @click="addCarry(form.losses, lossYears.length)" />
@@ -236,9 +256,25 @@ const print = () => window.print()
               <FormField label="Nezapočítaná suma" :error="err(`credits.${i}.left`)">
                 <InputNumber v-model="c.left" :min="0" :min-fraction-digits="2" locale="sk-SK" suffix=" €" size="small" :disabled="!canWrite" />
               </FormField>
+              <FormField label="Pôvodný rozdiel" :error="err(`credits.${i}.total`)" hint="ak sa líši">
+                <InputNumber v-model="c.total" :min="0" :min-fraction-digits="2" locale="sk-SK" suffix=" €" size="small" :disabled="!canWrite" />
+              </FormField>
               <Button v-if="canWrite" icon="pi pi-times" text rounded size="small" severity="secondary" aria-label="Odstrániť zápočet" @click="form.credits.splice(i, 1)" />
             </div>
             <Button v-if="canWrite && form.credits.length < creditYears.length" label="Pridať rok" icon="pi pi-plus" text size="small" @click="addCarry(form.credits, creditYears.length)" />
+          </fieldset>
+
+          <fieldset class="sheet form-section">
+            <legend>Hlavička priznania</legend>
+            <p class="lead">Do XML priznania. Názov, sídlo, IČO a DIČ sú z nastavení firmy.</p>
+            <div class="form-grid">
+              <FormField label="SK NACE hlavnej činnosti" :span="2" :error="err('nace')" hint="5 číslic, napr. 62.01.0">
+                <InputText v-model="form.nace" size="small" :invalid="!!err('nace')" :disabled="!canWrite" />
+              </FormField>
+              <FormField label="Hlavná činnosť" :span="2" :error="err('activity')">
+                <InputText v-model="form.activity" size="small" :disabled="!canWrite" />
+              </FormField>
+            </div>
           </fieldset>
 
           <div v-if="canWrite" class="actions">
@@ -406,7 +442,11 @@ const print = () => window.print()
   margin-bottom: 6px;
 }
 .item.carry {
-  grid-template-columns: 7rem minmax(0, 12rem) 2rem;
+  grid-template-columns: 6rem minmax(0, 10rem) minmax(0, 10rem) 2rem;
+  align-items: start;
+}
+.item.carry > button {
+  margin-top: 1.4rem;
 }
 .item :deep(input) {
   width: 100%;
@@ -444,6 +484,12 @@ const print = () => window.print()
   }
 }
 @media (max-width: 760px) {
+  .item.carry {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2rem;
+  }
+  .item.carry > :first-child {
+    grid-column: 1 / -1;
+  }
   .corptax {
     padding: 10px 10px 20px;
   }

@@ -132,3 +132,22 @@ func (s *Server) postCorpTax(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+func (s *Server) corpTaxXML(w http.ResponseWriter, r *http.Request) {
+	cid, ok := s.company(w, r)
+	if !ok {
+		return
+	}
+	year, ok := taxYear(w, r)
+	if !ok {
+		return
+	}
+	data, name, err := s.App.CorpTaxXML(r.Context(), cid, year)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	_, _ = w.Write(data)
+}

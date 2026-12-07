@@ -1,6 +1,7 @@
 package app
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/fiskus-online/fiskus/backend/internal/chart"
@@ -182,6 +183,49 @@ func TestPostCorpTaxAndPrev(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := a.PostCorpTax(ctx, c.ID, 2025); !fieldErr(err, "due") {
+		t.Fatalf("chyba %v", err)
+	}
+}
+
+func TestCorpTaxXML(t *testing.T) {
+	a, c := newApp(t, edition.Desktop)
+	c.DIC, c.ICO, c.Street, c.City, c.Zip = "2020372640", "36123455", "Hlavná 12", "Zvolen", "960 01"
+	if _, err := a.UpdateCompany(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	a.Today = func() invoice.Date { return invoice.MustDate("2026-03-20") }
+	if _, err := a.SaveInternal(ctx, c.ID, 2025, InternalDoc{Date: invoice.MustDate("2025-06-30"), Text: "Tržby",
+		Lines: []ledger.Line{{Account: "311", Debit: m.MustParse("20000")}, {Account: "602", Credit: m.MustParse("20000")}}}); err != nil {
+		t.Fatal(err)
+	}
+	// bez kódu SK NACE sa XML nezostaví
+	if _, _, err := a.CorpTaxXML(ctx, c.ID, 2025); !fieldErr(err, "nace") {
+		t.Fatalf("chyba %v", err)
+	}
+	if _, err := a.SaveCorpTax(ctx, c.ID, 2025, dppo.Input{NACE: "620"}); !fieldErr(err, "nace") {
+		t.Fatalf("krátky kód: %v", err)
+	}
+	ct, err := a.SaveCorpTax(ctx, c.ID, 2025, dppo.Input{NACE: " 62.01.0 ", Activity: "Počítačové programovanie", Prepaid: m.MustParse("500")})
+	if err != nil || !ct.XML || ct.Input.NACE != "62.01.0" {
+		t.Fatalf("%+v %v", ct.Input, err)
+	}
+	data, name, err := a.CorpTaxXML(ctx, c.ID, 2025)
+	if err != nil || name != "dppo-2025.xml" {
+		t.Fatalf("%s %v", name, err)
+	}
+	// 20 000 × 10 % = 2 000, mikrodaňovník, preddavky 500 → 1 500 na úhradu
+	for _, want := range []string{"<dic>2020372640</dic>", "<ulica>Hlavná</ulica><cislo>12</cislo><psc>96001</psc>", "<k1>62</k1><k2>01</k2><k3>0</k3>",
+		"<mikrodanovnikPar2w>1</mikrodanovnikPar2w>", "<r100>20000.00</r100>", "<r550>10.00</r550>", "<r600>2000.00</r600>", "<r810>340.00</r810>",
+		"<r1010>500.00</r1010>", "<r1100>1500.00</r1100>", "<datumVyhlasenia>20.3.2026</datumVyhlasenia>"} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("chýba %s", want)
+		}
+	}
+	// rok 2026 ešte nemá tlačivo
+	if ct, _ := a.CorpTaxFor(ctx, c.ID, 2026); ct.XML {
+		t.Error("2026 nemá ponúkať XML")
+	}
+	if _, _, err := a.CorpTaxXML(ctx, c.ID, 2026); !fieldErr(err, "year") {
 		t.Fatalf("chyba %v", err)
 	}
 }

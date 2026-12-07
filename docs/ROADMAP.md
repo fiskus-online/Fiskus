@@ -129,7 +129,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [ ] Závierka ďalej: uloženie do RÚZ
 - [x] Daň z príjmov právnickej osoby — výpočet: výsledok hospodárenia a nedaňové účty z hlavnej knihy, úpravy základu dane, odpočet straty (mikrodaňovník / polovica základu), sadzba 10/21/24 %, minimálna daň a zápočet, preddavky; mikrodaňovník a výnimky z minimálnej dane ako nastavenie
 - [x] Daň z príjmov PO: zaúčtovanie splatnej dane interným dokladom 591/341 (opakované zaúčtovanie doklad nahradí, upozornenie na rozdiel), prevzatie neodpočítanej straty a minimálnej dane z výpočtu minulého roka
-- [ ] Daňové priznanie PO ďalej: XML pre formulár DPPO
+- [x] Daň z príjmov PO: XML priznania pre formulár DPPOv25 (rok 2025) — hlavička, II. časť, tabuľky A, D a K
+- [ ] Daňové priznanie PO ďalej: tlačivo za rok 2026 po vydaní, rozdelenie vlastných položiek do riadkov priznania, osoba oprávnená na podanie, podiel zaplatenej dane
 - [x] Daňové priznanie FO typ A: ponuka na obrazovke Daň z príjmov, keď sú len príjmy zo zamestnania; XML v štruktúre formulára DPFOA (DPFOAv25)
 
 ## Etapa 3 — sklad a majetok
@@ -182,7 +183,8 @@ Všetky časti (podvojné účtovníctvo, sklad, majetok, EPO, mzdy) píšeme od
 - [x] Vrátenie preplatku a zrazenie nedoplatku z ročného zúčtovania vo mzde (január až apríl), odvod dane, zaúčtovanie, výplatná páska
 - [x] Potvrdenie o zdaniteľných príjmoch zo závislej činnosti (§ 39 ods. 5, POT395v26) na tlač
 - [x] Mesačný prehľad o zrazených a odvedených preddavkoch na daň (PREHLADv26, XML): riadny a opravný, preddavky, ročné zúčtovanie, daňový bonus z preddavkov a z prostriedkov zamestnávateľa
-- [ ] Ročné hlásenie o vyúčtovaní dane pre finančnú správu; III. časť mesačného prehľadu (žiadosť o poukázanie bonusu)
+- [x] Ročné hlásenie o vyúčtovaní dane pre finančnú správu (HLASENIEv23): I. a III. časť zo súčtu mesačných prehľadov, IV. a V. časť po zamestnancoch, odvedené preddavky nastaviteľné, riadne aj opravné
+- [ ] III. časť mesačného prehľadu (žiadosť o poukázanie bonusu)
 - [x] Priemerný zárobok (§ 134 ZP) a náhrada mzdy za dovolenku z hodín; náhrada príjmu pri PN (dni 1 – 14) z DVZ predchádzajúceho roka; krátenie mesačnej mzdy
 - [x] Evidencia dovoleniek: výmera (33 rokov, starostlivosť o dieťa), nárok za rok alebo pomerná časť, prenos, čerpanie z miezd, zostatok
 - [x] Krátenie dovolenky (§ 109 ZP): zameškané pracovné dni (PN z miezd alebo ručne), neospravedlnené zmeny, minimum jeden týždeň

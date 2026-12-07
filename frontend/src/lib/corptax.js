@@ -21,7 +21,7 @@ const str = (n) => (n === null || n === undefined || n === '' ? '0' : String(n))
 /** Údaje z API do formulára (sumy ako čísla pre InputNumber). */
 export function corpTaxForm(input = {}) {
   const items = (a) => (a ?? []).map((i) => ({ text: i.text, amount: num(i.amount) }))
-  const carry = (a) => (a ?? []).map((c) => ({ year: c.year, left: num(c.left) }))
+  const carry = (a) => (a ?? []).map((c) => ({ year: c.year, left: num(c.left), total: num(c.total) }))
   return {
     ignoreBook: !!input.ignoreBook,
     add: items(input.add),
@@ -34,13 +34,15 @@ export function corpTaxForm(input = {}) {
     minTax: input.minTax || 'full',
     credits: carry(input.credits),
     prepaid: num(input.prepaid),
+    nace: input.nace ?? '',
+    activity: input.activity ?? '',
   }
 }
 
 /** Formulár do tela požiadavky; prázdne riadky sa vynechajú. */
 export function corpTaxPayload(form) {
   const items = (a) => a.filter((i) => i.text?.trim() || i.amount).map((i) => ({ text: i.text ?? '', amount: str(i.amount) }))
-  const carry = (a) => a.filter((c) => c.left).map((c) => ({ year: c.year, left: str(c.left) }))
+  const carry = (a) => a.filter((c) => c.left).map((c) => ({ year: c.year, left: str(c.left), total: str(c.total) }))
   return {
     ignoreBook: form.ignoreBook,
     add: items(form.add),
@@ -53,6 +55,8 @@ export function corpTaxPayload(form) {
     minTax: form.minTax === 'full' ? '' : form.minTax,
     credits: carry(form.credits),
     prepaid: str(form.prepaid),
+    nace: form.nace ?? '',
+    activity: form.activity ?? '',
   }
 }
 
@@ -92,7 +96,7 @@ export function prevText(prev) {
 
 /** Prevezme straty a minimálnu daň z minulého roka do formulára (nahradí zadané). */
 export function applyPrev(form, prev) {
-  const rows = (a) => a.map((c) => ({ year: c.year, left: Number(c.left) })).sort((x, y) => y.year - x.year)
+  const rows = (a) => a.map((c) => ({ year: c.year, left: Number(c.left), total: num(c.total) })).sort((x, y) => y.year - x.year)
   return { ...form, losses: rows(prev.losses), credits: rows(prev.credits) }
 }
 

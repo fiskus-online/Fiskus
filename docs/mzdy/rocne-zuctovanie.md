@@ -1,7 +1,7 @@
 ---
 title: Ročné zúčtovanie
 sidebar_position: 3
-description: Ročné zúčtovanie preddavkov na daň zo závislej činnosti a potvrdenie o zdaniteľných príjmoch zamestnanca.
+description: Ročné zúčtovanie preddavkov na daň, potvrdenie o zdaniteľných príjmoch zamestnanca a ročné hlásenie o vyúčtovaní dane.
 tags: [mzdy, ročné zúčtovanie, daň]
 ---
 
@@ -62,3 +62,38 @@ Príjmy od iných zamestnávateľov zadané pri ročnom zúčtovaní do
 potvrdenia nepatria. Oslobodené príjmy (r. 05 až 10) a príspevky na
 III. pilier zrazené zo mzdy (r. 12) Fiškus nevedie, potvrdenie ich
 nevypĺňa.
+
+## Hlásenie o vyúčtovaní dane
+
+Zamestnávateľ podáva do konca apríla nasledujúceho roka ročné hlásenie
+o vyúčtovaní dane a o úhrne príjmov zo závislej činnosti (tlačivo
+HLASENIEv23). Na obrazovke **Mzdy → Ročné zúčtovanie** ho otvorí
+tlačidlo **Hlásenie pre DÚ**.
+
+| Časť hlásenia | Odkiaľ |
+|---|---|
+| I. Vyúčtovanie dane, III. Rekapitulácia bonusu | súčet [mesačných prehľadov](uhrady-vykazy.md#mesacny-prehlad-pre-danovy-urad) uzavretých miezd roka |
+| IV. Zamestnanci bez ročného zúčtovania | príjmy, poistné, preddavky, mesiace a vyplatený daňový bonus s deťmi — ako v potvrdení o príjmoch |
+| V. Zamestnanci s ročným zúčtovaním | riadky ročného zúčtovania: príjmy od všetkých zamestnávateľov, nezdaniteľné časti, bonus, nedoplatok alebo preplatok |
+
+Do V. časti ide zamestnanec, ktorý má pri ročnom zúčtovaní označenú
+žiadosť; dátum vykonania sa prenesie do hlavičky (pri viacerých
+dátumoch posledný). Ostatní zamestnanci s príjmom v roku sú v IV. časti.
+
+**Odvedené preddavky (r. 9).** Fiškus predpokladá, že ste daňovému úradu
+odviedli presne to, čo vyšlo v mesačných prehľadoch. Ak ste odviedli inú
+sumu, zadajte ju do poľa *Odvedené preddavky za rok* — hlásenie potom
+vykáže preplatok (r. 10) alebo nedoplatok (r. 11). Prázdne pole znamená
+sumu podľa prehľadov.
+
+**XML pre eDane** stiahne súbor `hlasenie-RRRR.xml`, ktorý načítate vo
+formulári HLASENIEv23 na portáli finančnej správy; formulár hlásenie
+skontroluje. **Opravné hlásenie** nahrádza už podané. Pred stiahnutím
+musia byť uzavreté mzdy za všetky mesiace so zamestnancami, vyplnené
+rodné čísla zamestnancov a osoba, ktorá hlásenie zostavila
+(*Platobné údaje* v okne [príkazu na úhradu](uhrady-vykazy.md#prikaz-na-uhradu)).
+
+Fiškus nevedie daňový bonus na zaplatené úroky (§ 33a), príspevok na
+rekreáciu, zamestnaneckú prémiu ani plnenia oslobodené podľa § 5 ods. 7
+písm. q); tieto polia, žiadosť o vrátenie preplatku a dodatočné
+hlásenie doplníte priamo vo formulári na portáli.

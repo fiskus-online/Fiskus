@@ -288,6 +288,10 @@ export const api = {
     download(`/api/companies/${cid}/payroll/${year}/${month}/zp/${insurer}?typ=${kind}`, `${kind}514.txt`, fetchImpl),
   settlements: (cid, year) => request('GET', `/api/companies/${cid}/payroll-settlement/${year}`),
   saveSettlement: (cid, year, emp, body) => request('PUT', `/api/companies/${cid}/payroll-settlement/${year}/${emp}`, body),
+  annualReport: (cid, year) => request('GET', `/api/companies/${cid}/payroll-settlement/${year}/hlasenie?format=json`),
+  saveAnnualReport: (cid, year, body) => request('PUT', `/api/companies/${cid}/payroll-settlement/${year}/hlasenie`, body),
+  annualReportXML: (cid, year, kind = 'R', fetchImpl = globalThis.fetch) =>
+    download(`/api/companies/${cid}/payroll-settlement/${year}/hlasenie?typ=${kind}`, 'hlasenie.xml', fetchImpl),
   attendance: (cid, year, month) => request('GET', `/api/companies/${cid}/attendance/${year}/${month}`),
   saveAttendanceEvent: (cid, year, month, id, body) =>
     request(id ? 'PUT' : 'POST', `/api/companies/${cid}/attendance/${year}/${month}/events${id ? `/${id}` : ''}`, body),
@@ -387,6 +391,7 @@ export const api = {
   deleteCallOff: (cid, id) => request('DELETE', `/api/companies/${cid}/call-off/${id}`),
   corpTax: (cid, year) => request('GET', `/api/companies/${cid}/corp-tax/${year}`),
   saveCorpTax: (cid, year, input) => request('PUT', `/api/companies/${cid}/corp-tax/${year}`, input),
+  corpTaxXML: (cid, year, fetchImpl = globalThis.fetch) => download(`/api/companies/${cid}/corp-tax/${year}/xml`, `dppo-${year}.xml`, fetchImpl),
   postCorpTax: (cid, year) => request('POST', `/api/companies/${cid}/corp-tax/${year}/post`, {}),
   einvoice: (cid, id, fetchImpl = globalThis.fetch) => download(`/api/companies/${cid}/invoices/${id}/ubl`, 'e-faktura.xml', fetchImpl),
 
